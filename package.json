@@ -84,6 +84,7 @@
     "@types/qrcode": "^1.5.6",
     "@types/sanitize-html": "^2.16.1",
     "cross-env": "^10.1.0",
+    "esbuild": "0.28.1",
     "jsdom": "^29.1.1",
     "markdown-it": "^14.2.0",
     "miniflare": "5.20261001.0-alpha",

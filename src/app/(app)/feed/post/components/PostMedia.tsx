@@ -29,6 +29,7 @@ export default function PostMedia({ mediaFiles, isLiveStream = false, lcpCandida
               key={video.id || video.url} 
               video={video} 
               isLiveStream={isLiveStream}
+              preload="none"
             />
           ))}
         </div>

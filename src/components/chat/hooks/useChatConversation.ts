@@ -110,7 +110,7 @@ export function useChatConversation({ contactId, conversationId: explicitConvId 
 
         // Step B: revalidate history. If we already painted cached messages,
         // this happens silently behind them (stale-while-revalidate).
-        const result = await chatService.getConversationMessages(convId, 50, 0);
+        const result = await chatService.getRecentConversationMessages(convId);
         if (!isMounted) return;
         setMessages((prev) => mergeMessages(prev, result.messages));
         setIsLoadingMessages(false);

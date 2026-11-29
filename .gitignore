@@ -104,6 +104,7 @@ dist/
 *.sql
 # Keep applied schema changes visible to Git; do not hide new migrations.
 !supabase/migrations/*.sql
+!scripts/perf/chat-history.sql
 !supabase/tests/communities/articles.sql
 
 # MCP config (contains API keys)
@@ -156,6 +157,7 @@ tokens.json
 *.md
 !README.md
 !PRODUCT.md
+!/RENDIMIENTO-YEBAAM.md
 !.impeccable/surfaces/community-articles.md
 !docs/architecture/community-profile.md
 # Reviewed schema and authorization contracts belong with application changes.

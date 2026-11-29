@@ -137,6 +137,16 @@ class ChatService {
     return Array.isArray(payload.data) ? payload.data : [];
   }
 
+  async getRecentConversationMessages(conversationId: string): Promise<{ messages: Message[] }> {
+    if (!conversationId || conversationId === 'undefined' || conversationId === 'null') {
+      throw new Error('conversationId es requerido para obtener mensajes');
+    }
+    const payload = await jsonFetch<{ data: Message[] }>(
+      `${this.baseUrl}/${conversationId}/messages?view=recent`,
+    );
+    return { messages: payload.data ?? [] };
+  }
+
   async getConversationMessages(
     conversationId: string,
     limit: number = 50,

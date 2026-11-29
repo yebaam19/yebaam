@@ -73,7 +73,7 @@ export default function ChatPageClient({ contactId }: ChatPageClientProps) {
 
         let resolvedConversationId: string;
         let conversationSnapshot: Conversation | null = null;
-        let historyRequest: ReturnType<typeof chatService.getConversationMessages>;
+        let historyRequest: ReturnType<typeof chatService.getRecentConversationMessages>;
 
         const known = useChatStore.getState().conversations.find((item) => item.id === contactId);
         const cachedId = known?.id ?? conversationCache.getConvId(contactId);
@@ -84,21 +84,21 @@ export default function ChatPageClient({ contactId }: ChatPageClientProps) {
           setConversationId(cachedId);
           const cached = conversationCache.getMessages(cachedId);
           if (cached) { setMessages(cached); setIsLoading(false); }
-          historyRequest = chatService.getConversationMessages(cachedId, 50, 0);
+          historyRequest = chatService.getRecentConversationMessages(cachedId);
         } else if (direct) {
           conversationSnapshot = direct;
           resolvedConversationId = direct.id;
-          historyRequest = chatService.getConversationMessages(resolvedConversationId, 50, 0);
+          historyRequest = chatService.getRecentConversationMessages(resolvedConversationId);
         } else {
           try {
-            const probed = await chatService.getConversationMessages(contactId, 50, 0);
+            const probed = await chatService.getRecentConversationMessages(contactId);
             historyRequest = Promise.resolve(probed);
             resolvedConversationId = contactId;
           } catch {
             const conversation = await chatService.createOrGetConversation(contactId);
             conversationSnapshot = conversation;
             resolvedConversationId = conversation.id;
-            historyRequest = chatService.getConversationMessages(resolvedConversationId, 50, 0);
+            historyRequest = chatService.getRecentConversationMessages(resolvedConversationId);
           }
         }
 

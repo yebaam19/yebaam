@@ -102,12 +102,14 @@ export function createMediaUploads(uploadToCloudflare: MultipartUpload) {
     options?.onUploaded?.(uid);
 
     // Poll until Stream reports readyToStream.
-    const intervalMs = options?.pollIntervalMs ?? 3000;
+    let intervalMs = options?.pollIntervalMs ?? 3000;
     const timeoutMs = options?.pollTimeoutMs ?? 10 * 60 * 1000; // 10 min
     const deadline = Date.now() + timeoutMs;
 
     while (Date.now() < deadline) {
-      await new Promise((r) => setTimeout(r, intervalMs));
+      await new Promise((r) => setTimeout(r, Math.min(intervalMs, Math.max(0, deadline - Date.now()))));
+      // Long transcodes share the provider's status API with new uploads.
+      if (options?.pollIntervalMs === undefined) intervalMs = Math.min(intervalMs * 1.5, 15_000);
       const statusRes = await fetch(`/api/upload/video-status/${uid}`);
       const statusPayload = await statusRes.json().catch(() => null);
       if (!statusRes.ok || !statusPayload?.data) continue;

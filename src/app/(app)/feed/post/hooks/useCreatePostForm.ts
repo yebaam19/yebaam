@@ -90,12 +90,14 @@ export const useCreatePostForm = () => {
     setUploadProgress(0);
 
     try {
+      const progressByFile = selectedFiles.map(() => 0);
       const uploadResults = await uploadService.uploadMultipleFiles(
         selectedFiles,
         undefined,
         (fileIndex: number, progress: number) => {
+          progressByFile[fileIndex] = progress;
           const totalProgress = Math.round(
-            ((fileIndex * 100) + progress) / selectedFiles.length
+            progressByFile.reduce((sum, value) => sum + value, 0) / selectedFiles.length
           );
           setUploadProgress(totalProgress);
         }

@@ -131,11 +131,29 @@ export class UploadService {
     postId?: string,
     onProgress?: (fileIndex: number, progress: number) => void,
   ): Promise<UploadResult[]> {
-    return Promise.all(
-      files.map((file, index) =>
-        this.uploadFile(file, postId, onProgress ? (p) => onProgress(index, p) : undefined),
-      ),
-    );
+    const results: UploadResult[] = new Array(files.length);
+    let next = 0;
+    let stopped = false;
+    const worker = async () => {
+      while (!stopped && next < files.length) {
+        const index = next++;
+        try {
+          results[index] = await this.uploadFile(
+            files[index], postId, onProgress && ((percent) => onProgress(index, percent)),
+          );
+        } catch (error) {
+          stopped = true;
+          throw error;
+        }
+      }
+    };
+    // Let transfers already underway settle before the form enables retry.
+    const workers = Array.from({ length: Math.min(3, files.length) }, worker);
+    const outcomes = await Promise.allSettled(workers);
+    for (const outcome of outcomes) {
+      if (outcome.status === 'rejected') throw outcome.reason;
+    }
+    return results;
   }
 }
 

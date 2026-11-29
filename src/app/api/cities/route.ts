@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { getServerClient } from '@/utils/supabase/server';
+import { getPublicServerClient } from '@/utils/supabase/public-server';
 
 type CityRow = {
   id: string;
@@ -51,7 +51,7 @@ export async function GET(request: NextRequest) {
   const limit = Math.min(Math.max(Number(searchParams.get('limit') ?? '12') || 12, 1), 100);
   const offset = Math.max(Number(searchParams.get('offset') ?? '0') || 0, 0);
 
-  const client = await getServerClient();
+  const client = getPublicServerClient();
   const { data, error, count } = await client
     .from('cities')
     .select(

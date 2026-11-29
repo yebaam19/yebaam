@@ -51,6 +51,7 @@ export async function GET(
   }
 
   const { searchParams } = new URL(request.url);
+  const recent = searchParams.get('view') === 'recent';
   const limitRaw = Number(searchParams.get('limit') ?? '50');
   const offsetRaw = Number(searchParams.get('offset') ?? '0');
   const limit = Number.isFinite(limitRaw) && limitRaw > 0 && limitRaw <= 200 ? limitRaw : 50;
@@ -85,18 +86,20 @@ export async function GET(
 
   // Deleted messages are kept (is_deleted=true) and returned so the UI can show
   // a "Mensaje eliminado" tombstone (Facebook-style) that survives reloads.
-  const { data, error, count } = await client
+  const history = client
     .from('messages')
-    .select('*', { count: 'exact' })
+    .select('id,conversation_id,sender_id,content,media,status,reply_to_id,is_deleted,edited_at,created_at,updated_at',
+      recent ? {} : { count: 'exact' })
     .eq('conversation_id', conversationId)
-    .order('created_at', { ascending: false })
-    .range(offset, offset + limit - 1);
+    .order('created_at', { ascending: false });
+  const { data, error, count } = await (recent ? history.limit(50) : history.range(offset, offset + limit - 1));
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
   const messages = ((data ?? []) as MessageRow[]).map(mapMessage);
+  if (recent) return NextResponse.json({ success: true, data: messages });
   const total = typeof count === 'number' ? count : messages.length;
 
   return NextResponse.json({

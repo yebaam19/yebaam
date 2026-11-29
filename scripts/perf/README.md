@@ -1,0 +1,67 @@
+# Medir sesiones concurrentes en YEBAAM
+
+Ejecutar en un entorno de staging dedicado, con Next en modo producción, un proyecto Supabase separado y medios sintéticos que se puedan reproducir desde ese entorno. Ambos recorridos envían mensajes que quedan en las conversaciones de prueba. Una URL de preview que usa la base de producción sigue generando escrituras en producción.
+
+Las dos sondas comparten un manifiesto local. Guardarlo fuera de Git con permisos de lectura sólo para su dueño. Usar un par de cuentas de prueba distintas por conversación privada y una conversación distinta por par. Cada cookie se obtiene iniciando sesión normalmente en el navegador de staging y copiando el valor del encabezado Cookie de una petición autenticada al mismo host. Las sondas descartan las cookies ajenas a Supabase y cotejan el proyecto, la cuenta y la expiración del token local antes de enviar la cookie. Contrastan el usuario y el token devueltos por la API antes de abrir la prueba. La duración de las sesiones debe cubrir la prueba. Usar la clave pública del proyecto de staging. Los resultados JSONL sólo contienen métricas y estados agregados, en línea con el artículo 2 del Macro Reglamento.
+
+```json
+{
+  "environment": "staging",
+  "origin": "https://staging.example.org",
+  "projectOrigin": "https://STAGING_PROJECT.supabase.co",
+  "publicKey": "CLAVE_PUBLICA_STAGING",
+  "imagePost": "11111111-1111-4111-8111-111111111111",
+  "imageId": "ID_CLOUDFLARE_IMAGES",
+  "videoPost": "22222222-2222-4222-8222-222222222222",
+  "videoUid": "UID_CLOUDFLARE_STREAM",
+  "pairs": [
+    {
+      "conversation": "33333333-3333-4333-8333-333333333333",
+      "accounts": [
+        {"id": "44444444-4444-4444-8444-444444444444", "cookie": "sb-REF-auth-token=SESION_A"},
+        {"id": "55555555-5555-4555-8555-555555555555", "cookie": "sb-REF-auth-token=SESION_B"}
+      ]
+    }
+  ],
+  "stages": [2],
+  "rounds": 3,
+  "p95Ms": {"chatDelivered": 2000, "videoPlaybackStarted": 4000},
+  "socketStages": [2],
+  "holdSeconds": 60,
+  "messagesPerSecond": 1,
+  "deliveryP95Ms": 2000
+}
+```
+
+Añadir pares para incrementar los escalones. Los identificadores y presupuestos del ejemplo deben sustituirse por los del entorno y el objetivo de servicio acordado. Publicar una imagen y un video como **primer medio** de dos posts que los usuarios sintéticos puedan abrir. Elegir imágenes y clips representativos del móvil objetivo. El video debe estar listo en Stream. Para comparar cambios, conservar los mismos posts, región, mezcla de salas, tamaño del historial, dispositivo y estado de caché del CDN.
+
+## Experiencia real en Chrome
+
+```sh
+export CHROME_BIN="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+node scripts/perf/browser-capacity.mjs /ruta/privada/staging.json > browser.jsonl
+```
+
+Abre un contexto independiente por usuario y comprueba su identidad con `/api/auth/me`. Mide navegación a la publicación hasta imagen decodificada, clic en reproducir hasta avance del reloj del video, apertura del historial de chat, confirmación del POST y tiempo hasta observar el mensaje en el otro navegador. Cada par alterna emisor y receptor. Los tiempos de entrega de esta sonda incluyen esperar la confirmación HTTP. Los tiempos de imagen incluyen cargar el documento, sesión y consultas del post.
+
+Cada escalón abre un Chrome nuevo, espera a que todos los usuarios abran el chat y luego ejecuta las rondas simultáneamente. El límite por generador es de 20 usuarios y 30 rondas. Un error de sesión, medio, historial o entrega, o un p95 superior al presupuesto, detiene los escalones y produce código de salida 1. Un fallo concurrente corta la fase y sus contadores reflejan lo observado hasta el corte. Leer siempre el número de muestras junto con cada percentil. Con dos muestras el p95 es el máximo.
+
+## Conexiones sostenidas a Realtime
+
+```sh
+node scripts/perf/realtime-capacity.mjs /ruta/privada/staging.json > realtime.jsonl
+```
+
+Requiere Node 24. Conserva los sockets al subir de escalón. Comprueba la identidad de cada cuenta con Next, verifica que el emisor del token corresponde a `projectOrigin` y exige que Supabase confirme los cuatro enlaces de cambios de la bandeja y de la conversación abierta. Cada cliente conserva un WebSocket con heartbeat. Las escrituras usan la ruta de mensajes de Next, el token y RLS del usuario se aplican en la entrega y cada muestra enlaza el UUID de la escritura con su recepción en la otra cuenta. El p95 cubre desde el inicio del POST hasta el evento de fila observado. La sonda comprueba también la confirmación HTTP y el remitente. El escenario contabiliza desconexiones, mensajes perdidos y envíos que la máquina generadora no alcanzó a programar. Un fallo detiene la escalada. [Protocolo Realtime](https://supabase.com/docs/guides/realtime/protocol)
+
+Un proceso admite hasta 1.000 cuentas, 50 escrituras/s y escalones de hasta diez minutos. En cada escalón, los remitentes rotan entre las parejas. Para medir entrega en todas, programar al menos una escritura por pareja. Ejecutar durante al menos 60 s para observar más de un heartbeat. Cada conexión abre tres canales de chat. La bandeja escucha inserciones de mensajes y confirmaciones de lectura del usuario, y el hilo escucha inserciones y actualizaciones de su conversación. El campo `channels` cuenta los canales aceptados. Sólo una entrega por el canal del hilo completa la muestra. El navegador completo también monta las suscripciones del shell, historial, descifrado y notificaciones.
+
+## Interpretación de capacidad
+
+Registrar por escalón el número real de conexiones, duración, escrituras/s, tamaño de salas, geografías, bytes servidos y porcentaje de usuarios activos en chat y video. Repetir con un conjunto representativo de medios y conversaciones. Durante cada ventana, cotejar resultados con conexiones y retraso de replicación en Supabase, CPU e I/O de Postgres, solicitudes y duración en Next, y bytes y aciertos de caché de Cloudflare. Conservar SHA del build y hora UTC con las métricas. Si la CPU, ancho de banda o el número de descriptores del generador llegan al límite, repetir con generadores separados.
+
+Para validar un objetivo mayor, repartir cuentas y conversaciones **disjuntas** entre generadores con relojes sincronizados. Superponer los intervalos sostenidos y comprobar en los informes del servicio cuántas conexiones estuvieron activas a la vez. Los p95 de distintas máquinas no se pueden promediar. Para estimar el percentil global de Realtime, sumar `bucketCounts` de escalones simultáneos con el mismo `bucketBoundsMs`; cada posición cuenta las entregas dentro del intervalo y la última cuenta las que superan el límite final. Ubicar el percentil en el histograma acumulado. `generator` registra memoria RSS, CPU consumida y retraso p99 del bucle de eventos durante el escalón. Las alertas locales por generador permiten detectar una región lenta. Las conexiones ociosas, el pico de usuarios, las entregas por segundo y los espectadores de video describen cargas distintas. Comparar con el tráfico de la app antes de asignar esas proporciones.
+
+## Comprobación local de las sondas
+
+Con Node 24, las dependencias del repositorio y `CHROME_BIN` configurado, ejecutar `node scripts/perf/local-smoke.mjs`. Arranca un servicio efímero en loopback, ejercita la imagen, la reproducción y la entrega en dos sesiones, y comprueba el rechazo de una identidad incorrecta y de un token emitido por otro proyecto. Los tiempos de esta corrida sólo describen el servidor de prueba local.

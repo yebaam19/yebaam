@@ -6,6 +6,8 @@ import { XMarkIcon, ChevronLeftIcon, ChevronRightIcon } from '@/components/icons
 import { cn } from '@/lib/utils';
 import type { MediaFile } from '../interfaces/post.interfaces';
 
+const MAX_GRID_IMAGES = 6;
+
 interface PostImageGalleryProps {
   images: MediaFile[];
   /** Solo el primer post visible del timeline es candidato a LCP; el resto carga lazy. */
@@ -64,12 +66,13 @@ export default function PostImageGallery({ images, lcpCandidate = false }: PostI
     <>
       {/* Grid de imágenes */}
       <div className={cn('grid gap-1', getImageGridLayout(images.length))}>
-        {images.map((image, index) => {
-          const showMoreOverlay = index === 5 && images.length > 6;
+        {images.slice(0, MAX_GRID_IMAGES).map((image, index) => {
+          const showMoreOverlay = index === MAX_GRID_IMAGES - 1 && images.length > MAX_GRID_IMAGES;
           const isLcp = lcpCandidate && index === 0;
 
           return (
-            <div
+            <button
+              type="button"
               key={image.id || image.url}
               className={cn(
                 'relative overflow-hidden bg-neutral-100 dark:bg-neutral-800 cursor-pointer group',
@@ -93,13 +96,13 @@ export default function PostImageGallery({ images, lcpCandidate = false }: PostI
               />
               
               {showMoreOverlay && (
-                <div className="absolute inset-0 bg-black/70 flex items-center justify-center">
+                <span className="absolute inset-0 bg-black/70 flex items-center justify-center">
                   <span className="text-white text-4xl font-bold">
-                    +{images.length - 6}
+                    +{images.length - MAX_GRID_IMAGES}
                   </span>
-                </div>
+                </span>
               )}
-            </div>
+            </button>
           );
         })}
       </div>
@@ -109,6 +112,7 @@ export default function PostImageGallery({ images, lcpCandidate = false }: PostI
         <div className="fixed inset-0 z-50 bg-black/95 flex items-center justify-center">
           {/* Cerrar */}
           <button
+            aria-label="Cerrar galería"
             onClick={closeLightbox}
             className="absolute top-4 right-4 p-2 text-white hover:bg-white/10 rounded-full transition-colors z-50"
           >
@@ -119,14 +123,16 @@ export default function PostImageGallery({ images, lcpCandidate = false }: PostI
           {images.length > 1 && (
             <>
               <button
+                aria-label="Imagen anterior"
                 onClick={prevImage}
-                className="absolute left-4 p-2 text-white hover:bg-white/10 rounded-full transition-colors"
+                className="absolute left-4 z-10 p-2 text-white hover:bg-white/10 rounded-full transition-colors"
               >
                 <ChevronLeftIcon className="w-8 h-8" />
               </button>
               <button
+                aria-label="Imagen siguiente"
                 onClick={nextImage}
-                className="absolute right-4 p-2 text-white hover:bg-white/10 rounded-full transition-colors"
+                className="absolute right-4 z-10 p-2 text-white hover:bg-white/10 rounded-full transition-colors"
               >
                 <ChevronRightIcon className="w-8 h-8" />
               </button>

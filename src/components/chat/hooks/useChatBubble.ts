@@ -41,7 +41,7 @@ export function useChatBubble({ contactId }: UseChatBubbleProps) {
         setConversationId(conversation.id);
         
         // Cargar mensajes
-        const result = await chatService.getConversationMessages(conversation.id, 50, 0);
+        const result = await chatService.getRecentConversationMessages(conversation.id);
         console.log(' [useChatBubble] Mensajes recibidos:', result.messages.map((m) => ({ id: m.id?.slice(0, 8), media: m.media })));
         const sortedMessages = result.messages.sort((a, b) => {
           return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();

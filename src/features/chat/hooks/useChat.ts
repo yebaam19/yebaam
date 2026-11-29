@@ -1,168 +1,59 @@
-import { useEffect } from 'react';
-import { useChatSocket } from './useChatSocket';
-import { useChatStore } from '../store/chat.store';
-import { useAuthStore } from '@/features/auth/store/auth.store';
-import type { MessageMedia } from '../types';
-
+import { useAuthStore } from '@/features/auth/store/auth.store'
+import { useEffect, useMemo } from 'react'
+import { chatActions } from '../lib/chatActions'
+import { applyInboxMessage, retainInboxRealtime } from '../lib/inboxRealtime'
+import { useChatStore } from '../store/chat.store'
+import type { MessageMedia } from '../types'
 
 export function useChat() {
-  const user = useAuthStore((state) => state.user);
-  const {
-    conversations,
-    activeConversationId,
-    isLoadingConversations,
-    loadConversations,
-    setActiveConversation,
-    updateConversation,
-    resetUnreadCount,
-  } = useChatStore();
-
-  const totalUnreadCount = conversations.reduce((total, conv) => total + conv.unreadCount, 0);
-
-  const {
-    chatSocket,
-    joinConversation,
-    leaveConversation,
-    sendMessage: sendMessageSocket,
-    markAsRead,
-    isConnected,
-  } = useChatSocket({
-    // Cuando llega un mensaje, SOLO actualizar metadata en Zustand
-    onMessageReceived: (event) => {
-      const { message, conversationId } = event;
-
-      console.log('📨 [useChat] Mensaje recibido:', {
-        messageId: message.id,
-        senderId: message.senderId,
-        myId: user?.id,
-        isMyMessage: message.senderId === user?.id,
-      });
-
-      // Buscar conversación
-      const conversation = conversations.find(c => c.id === conversationId);
-      if (conversation) {
-  
-        const isMyMessage = message.senderId === user?.id;
-        const shouldIncrementUnread = !isMyMessage && conversation.id !== activeConversationId;
-        
-        console.log(`unreadCount: ${conversation.unreadCount} → ${shouldIncrementUnread ? conversation.unreadCount + 1 : conversation.unreadCount}`);
-
-        // Actualizar lastMessage y unreadCount en Zustand
-        updateConversation({
-          ...conversation,
-          lastMessage: {
-            id: message.id,
-            content: message.content,
-            senderId: message.senderId,
-            createdAt: message.createdAt,
-            media: message.media ?? null,
-          },
-          updatedAt: message.createdAt,
-          unreadCount: shouldIncrementUnread
-            ? conversation.unreadCount + 1
-            : conversation.unreadCount,
-        });
-      } else {
-        // Conversación nueva, recargar lista
-        console.log('[useChat] Conversación nueva detectada, recargando...');
-        loadConversations(true);
-      }
-    },
-    
-    // Cuando se leen mensajes, resetear contador
-    onMessagesRead: (event) => {
-      console.log(' Mensajes marcados como leídos:', event.conversationId);
-      resetUnreadCount(event.conversationId);
-    },
-  });
+  const userId = useAuthStore((state) => state.user?.id)
+  const conversations = useChatStore((state) => state.conversations)
+  const activeConversationId = useChatStore((state) => state.activeConversationId)
+  const isLoadingConversations = useChatStore((state) => state.isLoadingConversations)
+  const { loadConversations, setActiveConversation, resetUnreadCount } = useChatStore.getState()
+  const totalUnreadCount = useMemo(
+    () => conversations.reduce((total, conv) => total + conv.unreadCount, 0),
+    [conversations]
+  )
+  const { chatSocket, sendMessage: sendMessageSocket, markAsRead } = chatActions
+  const isConnected = Boolean(userId)
   useEffect(() => {
-    if (user?.id) void loadConversations();
-  }, [loadConversations, user?.id]);
-  const sendMessage = async (
-    conversationId: string,
-    content?: string,
-    media?: MessageMedia
-  ) => {
+    if (!userId) return
+    const release = retainInboxRealtime(userId)
+    void loadConversations()
+    return release
+  }, [loadConversations, userId])
+  const sendMessage = async (conversationId: string, content?: string, media?: MessageMedia) => {
     // Validar que haya al menos contenido o media
     if (!content?.trim() && !media) {
-      throw new Error('El mensaje debe tener contenido o media');
+      throw new Error('El mensaje debe tener contenido o media')
     }
 
-    try {
-      
-      // Enviar por WebSocket
-      const message = await sendMessageSocket({
-        conversationId,
-        content: content || undefined,
-        media,
-      });
-
-      
-      const conversation = conversations.find(c => c.id === conversationId);
-      if (conversation && message) {
-        updateConversation({
-          ...conversation,
-          lastMessage: {
-            id: message.id,
-            content: message.content,
-            senderId: message.senderId,
-            createdAt: message.createdAt,
-            media: message.media ?? null,
-          },
-          updatedAt: message.createdAt,
-        });
-      }
-      
-      return message;
-    } catch (error) {
-      console.error(' Error sending message:', error);
-      throw error;
-    }
-  };
+    const message = await sendMessageSocket({ conversationId, content: content || undefined, media })
+    if (message && userId) applyInboxMessage(userId, message)
+    return message
+  }
 
   const openConversation = async (conversationId: string) => {
-    try {
-
-      setActiveConversation(conversationId);
-      await joinConversation(conversationId);
-      try {
-        await markAsRead(conversationId);
-        resetUnreadCount(conversationId);
-      } catch (error) {
-        console.error('Error marking as read:', error);
-      }
-      
-      console.log(' Conversación abierta');
-    } catch (error) {
-      console.error(' Error opening conversation:', error);
-      throw error;
-    }
-  };
+    setActiveConversation(conversationId)
+    await markAsRead(conversationId)
+    if (useAuthStore.getState().user?.id === userId) resetUnreadCount(conversationId)
+  }
 
   const closeConversation = async (conversationId: string) => {
-    try {
-      
-      await leaveConversation(conversationId);
-      
-      if (activeConversationId === conversationId) {
-        setActiveConversation(null);
-      }
-    } catch (error) {
-      console.error('Error closing conversation:', error);
-    }
-  };
+    if (useChatStore.getState().activeConversationId === conversationId) setActiveConversation(null)
+  }
 
   return {
-
     conversations,
     activeConversationId,
     isLoadingConversations,
     isConnected,
-    totalUnreadCount, 
+    totalUnreadCount,
     openConversation,
     closeConversation,
     sendMessage,
     loadConversations,
     chatSocket,
-  };
+  }
 }

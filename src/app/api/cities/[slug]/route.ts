@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { getServerClient } from '@/utils/supabase/server';
+import { getPublicServerClient } from '@/utils/supabase/public-server';
 
 type CityRow = {
   id: string;
@@ -29,7 +29,7 @@ export async function GET(
   context: { params: Promise<{ slug: string }> }
 ) {
   const { slug } = await context.params;
-  const client = await getServerClient();
+  const client = getPublicServerClient();
 
   const { data, error } = await client
     .from('cities')

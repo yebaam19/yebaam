@@ -6,9 +6,10 @@ import type { MediaFile } from '../interfaces/post.interfaces';
 interface PostVideoPlayerProps {
   video: MediaFile;
   isLiveStream?: boolean;
+  preload?: 'metadata' | 'none';
 }
 
-export default function PostVideoPlayer({ video, isLiveStream = false }: PostVideoPlayerProps) {
+export default function PostVideoPlayer({ video, isLiveStream = false, preload = 'metadata' }: PostVideoPlayerProps) {
   const isHLS = video.mimeType === 'application/x-mpegURL' || video.url.includes('.m3u8');
 
   // Cloudflare Stream path — iframe player handles HLS, captions, analytics.
@@ -34,7 +35,7 @@ export default function PostVideoPlayer({ video, isLiveStream = false }: PostVid
           <video
             controls
             className="w-full h-full max-h-[600px] object-contain"
-            preload="metadata"
+            preload={preload}
             playsInline
           >
             <source src={video.url} type="application/x-mpegURL" />
@@ -52,7 +53,8 @@ export default function PostVideoPlayer({ video, isLiveStream = false }: PostVid
         <video
           controls
           className="w-full h-full max-h-[600px] object-contain"
-          preload="metadata"
+          preload={preload}
+          poster={video.thumbnailUrl || undefined}
           playsInline
           src={video.url}
         >

@@ -1,4 +1,5 @@
 import Image from 'next/image';
+import { withImageVariant } from '@/lib/media/urls';
 import Link from 'next/link';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { ArrowTrendingUpIcon } from '@/components/icons/heroicons-shim';
@@ -59,7 +60,7 @@ export async function CityTrendingList({ citySlug, items }: CityTrendingListProp
                 <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-neutral-200 dark:bg-neutral-800">
                   {item.coverImageUrl && (
                     <Image
-                      src={item.coverImageUrl}
+                      src={withImageVariant(item.coverImageUrl, 'avatar')}
                       alt=""
                       fill
                       unoptimized
