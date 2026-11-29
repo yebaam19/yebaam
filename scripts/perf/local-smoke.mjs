@@ -95,6 +95,8 @@ wsServer.on('connection', ws => {
       payload.response = { postgres_changes: frame.payload.config.postgres_changes.filter(row => !omitRoomUpdates || row.table !== 'messages' || row.event !== 'UPDATE') };
     }
     ws.send(JSON.stringify({ event: 'phx_reply', ref: frame.ref, topic: frame.topic, payload }));
+    if (frame.event === 'phx_join') ws.send(JSON.stringify({ event: 'system', topic: frame.topic,
+      payload: { status: 'ok', extension: 'postgres_changes' } }));
   });
   ws.on('close', () => sockets.delete(ws));
 });

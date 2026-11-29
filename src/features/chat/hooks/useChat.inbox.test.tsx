@@ -55,3 +55,44 @@ it('shares one message and one viewer receipt subscription between inbox surface
   sidebar.unmount()
   expect(unsubscribe).toHaveBeenCalledTimes(2)
 })
+
+it('discovers incoming memberships and restores the latest snapshot after a reconnect', async () => {
+  vi.useFakeTimers()
+  try {
+    const { chatService } = await import('../services/chat.service')
+    const load = vi.spyOn(chatService, 'getConversations')
+    useChatStore.setState({ conversations: [conversation] })
+    const mounted = renderHook(useChat)
+    const currentBindings = () => vi.mocked(subscribeToTable).mock.calls.map(([options]) => options)
+    const membership = currentBindings().findLast((s) => s.table === 'conversation_participants')!
+    const second = { ...conversation, id: 'new-thread' }
+    load.mockResolvedValue([conversation, second])
+    act(() =>
+      membership.onChange({
+        schema: 'public',
+        table: 'conversation_participants',
+        eventType: 'INSERT',
+        old: {},
+        new: { conversation_id: second.id, user_id: 'viewer' },
+      })
+    )
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300)
+    })
+    expect(useChatStore.getState().conversations.map((c) => c.id)).toContain(second.id)
+    const latest = currentBindings().findLast((s) => s.table === 'messages')!
+    expect(latest.filter).toBe('conversation_id=in.(new-thread,thread)')
+    const removed = { ...conversation, name: 'Updated during disconnect' }
+    load.mockResolvedValue([removed])
+    act(() => latest.onReplicationReady?.())
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300)
+    })
+    expect(useChatStore.getState().conversations).toEqual([removed])
+    expect(currentBindings().findLast((s) => s.table === 'messages')?.filter).toBe('conversation_id=in.(thread)')
+    mounted.unmount()
+    load.mockRestore()
+  } finally {
+    vi.useRealTimers()
+  }
+})

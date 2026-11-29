@@ -16,10 +16,13 @@ export async function join(config, account, conversation, onFailure) {
   const roomFilter = 'conversation_id=eq.' + conversation;
   const channels = [
     { topic, changes: ['INSERT', 'UPDATE'].map(event => ({ schema: 'public', table: 'messages', event, filter: roomFilter })) },
-    { topic: inbox + ':messages:' + randomUUID(), changes: [{ schema: 'public', table: 'messages', event: 'INSERT' }] },
-    { topic: inbox + ':reads:' + randomUUID(), changes: [{ schema: 'public', table: 'conversation_participants', event: 'UPDATE', filter: 'user_id=eq.' + account.id }] },
+    { topic: inbox + ':messages:' + randomUUID(), changes: [{ schema: 'public', table: 'messages', event: 'INSERT',
+      filter: 'conversation_id=in.(' + conversation + ')' }] },
+    { topic: inbox + ':reads:' + randomUUID(), changes: ['UPDATE', 'INSERT'].map(event => ({
+      schema: 'public', table: 'conversation_participants', event, filter: 'user_id=eq.' + account.id })) },
   ];
   const joining = new Map();
+  const awaitingReplication = new Set(channels.map(channel => channel.topic));
   const pending = new Map();
   let closed = false;
   let joined = false;
@@ -73,11 +76,9 @@ export async function join(config, account, conversation, onFailure) {
               binding.schema === row.schema && binding.table === row.table &&
               binding.event === row.event && (binding.filter ?? '') === (row.filter ?? '')))) return fail();
         joining.delete(msg.ref);
-        if (!joining.size) {
-          joined = true;
-          clearTimeout(timeout);
-          ack.resolve();
-        }
+
+      } else if (msg.event === 'system' && payload.status === 'ok' && payload.extension === 'postgres_changes') {
+        awaitingReplication.delete(msg.topic);
       } else if (msg.event === 'phx_reply' && msg.topic === 'phoenix' && msg.ref === lastHeartbeat && payload.status === 'ok') {
         lastHeartbeat = null;
       } else if (msg.event === 'phx_error' || msg.event === 'phx_close' ||
@@ -86,6 +87,11 @@ export async function join(config, account, conversation, onFailure) {
       } else if (msg.topic === topic && msg.event === 'postgres_changes' && payload.data.type === 'INSERT') {
         const row = payload.data.record;
         if (row.conversation_id === conversation) pending.get(row.id)?.resolve({ sender: row.sender_id, at: performance.now() });
+      }
+      if (!joined && !joining.size && !awaitingReplication.size) {
+        joined = true;
+        clearTimeout(timeout);
+        ack.resolve();
       }
     } catch {
       fail();

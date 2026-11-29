@@ -3,6 +3,7 @@ import { devtools } from 'zustand/middleware';
 import { Conversation, ConversationType } from '../types';
 import { chatService } from '../services/chat.service';
 import { conversationCache } from '../lib/conversation-cache';
+import { reconcileInboxSnapshot } from '../lib/reconcileInboxSnapshot';
 import { useAuthStore } from '@/features/auth/store/auth.store';
 
 export interface OpenBubble {
@@ -33,13 +34,13 @@ interface ChatState {
   conversations: Conversation[];
   activeConversationId: string | null;
   isLoadingConversations: boolean;
-  loadConversations: (force?: boolean) => Promise<void>;
+  loadConversations: (force?: boolean, reconcile?: boolean) => Promise<void>;
   setActiveConversation: (conversationId: string | null) => void;
   updateConversation: (conversation: Conversation) => void;
   addConversation: (conversation: Conversation) => void;
 
   getTotalUnreadCount: () => number;
-  resetUnreadCount: (conversationId: string) => void;
+  resetUnreadCount: (conversationId: string, lastReadAt?: string) => void;
   incrementUnreadCount: (conversationId: string) => void;
 
   openBubbles: OpenBubble[];
@@ -53,17 +54,26 @@ export const useChatStore = create<ChatState>()(
       conversations: [],
       activeConversationId: null,
       isLoadingConversations: false,
-      loadConversations: async (force = false) => {
+      loadConversations: async (force = false, reconcile = false) => {
         const userId = useAuthStore.getState().user?.id;
         if (!userId) return;
-        if (loadConversationsInFlight) return loadConversationsInFlight;
+        if (loadConversationsInFlight) {
+          if (!reconcile) return loadConversationsInFlight;
+          // A membership INSERT or joined filter can be newer than the HTTP
+          // snapshot already in flight. Read again after it settles.
+          await loadConversationsInFlight;
+          if (useAuthStore.getState().user?.id !== userId) return;
+          if (loadConversationsInFlight) return loadConversationsInFlight;
+        }
         if (!force && lastLoadedFor === userId && Date.now() - lastLoadedAt < INBOX_FRESH_MS) return;
         const generation = sessionGeneration;
         const request = (async () => {
           set({ isLoadingConversations: get().conversations.length === 0 });
           try {
-            const conversations = await chatService.getConversations();
+            const before = get().conversations;
+            const fetched = await chatService.getConversations();
             if (generation !== sessionGeneration) return;
+            const conversations = reconcile ? reconcileInboxSnapshot(fetched, get().conversations, before) : fetched;
             for (const conv of conversations) {
               if (conv.type !== ConversationType.DIRECT) continue;
               const peerId = conv.participantIds?.find((id) => id !== userId);
@@ -123,10 +133,10 @@ export const useChatStore = create<ChatState>()(
         const { conversations } = get();
         return conversations.reduce((total, conv) => total + conv.unreadCount, 0);
       },
-      resetUnreadCount: (conversationId) => {
+      resetUnreadCount: (conversationId, lastReadAt) => {
         set((state) => ({
           conversations: state.conversations.map((conv) =>
-            conv.id === conversationId ? { ...conv, unreadCount: 0 } : conv
+            conv.id === conversationId ? { ...conv, unreadCount: 0, lastReadAt: lastReadAt ? new Date(lastReadAt) : conv.lastReadAt } : conv
           ),
         }));
       },

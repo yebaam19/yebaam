@@ -9,17 +9,60 @@ const sessions = new Map<string, { consumers: number; stop: () => void }>()
 export function retainInboxRealtime(userId: string) {
   let session = sessions.get(userId)
   if (!session) {
-    const stop = subscribeChatEvents(userId, {
-      includes: (id) =>
-        useAuthStore.getState().user?.id === userId &&
-        useChatStore.getState().conversations.some((conversation) => conversation.id === id),
+    let stopped = false
+    let queued = false
+    let refreshing = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const refresh = () => {
+      if (stopped || useAuthStore.getState().user?.id !== userId) return
+      queued = true
+      if (refreshing || timer !== undefined) return
+      timer = setTimeout(
+        async () => {
+          timer = undefined
+          queued = false
+          if (stopped || useAuthStore.getState().user?.id !== userId) return
+          refreshing = true
+          try {
+            await useChatStore.getState().loadConversations(true, true)
+          } finally {
+            refreshing = false
+            if (queued) refresh()
+          }
+        },
+        100 + Math.random() * 150
+      )
+    }
+    const events = subscribeChatEvents(userId, {
       readFilter: `user_id=eq.${userId}`,
-      onRead: ({ conversationId, userId: reader }) => {
-        if (reader === userId) useChatStore.getState().resetUnreadCount(conversationId)
+      onMembershipAdded: refresh,
+      onJoined: refresh,
+      onRead: ({ conversationId, userId: reader, lastReadAt }) => {
+        if (reader === userId && useAuthStore.getState().user?.id === userId) {
+          useChatStore.getState().resetUnreadCount(conversationId, lastReadAt)
+        }
       },
       onMessage: ({ message }) => applyInboxMessage(userId, message),
     })
-    session = { consumers: 0, stop }
+    const updateIds = () => {
+      const state = useChatStore.getState()
+      events.setConversations(
+        useAuthStore.getState().user?.id === userId ? state.conversations.map((item) => item.id) : []
+      )
+    }
+    updateIds()
+    const detach = useChatStore.subscribe((state, previous) => {
+      if (state.conversations !== previous.conversations) updateIds()
+    })
+    session = {
+      consumers: 0,
+      stop() {
+        stopped = true
+        clearTimeout(timer)
+        detach()
+        events.stop()
+      },
+    }
     sessions.set(userId, session)
   }
   const shared = session
@@ -36,8 +79,12 @@ export function applyInboxMessage(userId: string, message: Message) {
   if (useAuthStore.getState().user?.id !== userId) return
   const state = useChatStore.getState()
   const conversation = state.conversations.find((item) => item.id === message.conversationId)
-  if (!conversation || conversation.lastMessage?.id === message.id) return
-  const unread = message.senderId !== userId && state.activeConversationId !== conversation.id
+  if (!conversation) return
+  const alreadyRead = conversation.lastReadAt && new Date(message.createdAt) <= new Date(conversation.lastReadAt)
+  const unread = message.senderId !== userId && state.activeConversationId !== conversation.id && !alreadyRead
+  // A reconciliation snapshot can contain this message before its WAL event.
+  // The transport deduplicates rows; only the event advances the local badge.
+  if (!unread && conversation.lastMessage?.id === message.id) return
   // HTTP acknowledgements and decrypted row events can finish out of order.
   const isLatest =
     !conversation.lastMessage || new Date(message.createdAt) >= new Date(conversation.lastMessage.createdAt)

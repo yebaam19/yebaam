@@ -1,5 +1,5 @@
 import { useAuthStore } from '@/features/auth/store/auth.store'
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { chatActions } from '../lib/chatActions'
 import { subscribeChatEvents } from '../lib/subscribeChatEvents'
 import { useChatStore } from '../store/chat.store'
@@ -14,20 +14,27 @@ interface UseChatSocketProps {
 export function useChatSocket(callbacks: UseChatSocketProps = {}) {
   const userId = useAuthStore((state) => state.user?.id)
   const conversations = useChatStore((state) => state.conversations)
-  const ids = useMemo(() => new Set(conversations.map((item) => item.id)), [conversations])
-  const current = useRef({ callbacks, ids })
+  const current = useRef(callbacks)
+  const channels = useRef<ReturnType<typeof subscribeChatEvents> | null>(null)
   useEffect(() => {
-    current.current = { callbacks, ids }
-  }, [callbacks, ids])
+    current.current = callbacks
+  }, [callbacks])
 
   useEffect(() => {
     if (!userId) return
-    return subscribeChatEvents(userId, {
-      includes: (id) => current.current.ids.has(id),
-      onMessage: (event) => current.current.callbacks.onMessageReceived?.(event),
-      onRead: (event) => current.current.callbacks.onMessagesRead?.(event),
+    const events = subscribeChatEvents(userId, {
+      onMessage: (event) => current.current.onMessageReceived?.(event),
+      onRead: (event) => current.current.onMessagesRead?.(event),
     })
+    channels.current = events
+    return () => {
+      channels.current = null
+      events.stop()
+    }
   }, [userId])
+  useEffect(() => {
+    channels.current?.setConversations(conversations.map((item) => item.id))
+  }, [conversations, userId])
 
   return { ...chatActions, isConnected: Boolean(userId) }
 }

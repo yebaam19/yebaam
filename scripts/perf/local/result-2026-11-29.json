@@ -1,0 +1,623 @@
+{
+  "measured": [
+    {
+      "timestamp": "2026-11-29T13:58:38.972Z",
+      "users": 24,
+      "channels": 72,
+      "rampMs": 3000,
+      "seconds": 30,
+      "messagesPerSecond": 10,
+      "delivered": 300,
+      "failed": 0,
+      "timeouts": 0,
+      "disconnects": 0,
+      "skippedSlots": 0,
+      "p50Ms": 280,
+      "p95Ms": 512,
+      "p99Ms": 532,
+      "bucketBoundsMs": [
+        10,
+        25,
+        50,
+        100,
+        200,
+        300,
+        500,
+        750,
+        1000,
+        1500,
+        2000,
+        3000,
+        5000,
+        7500,
+        10000
+      ],
+      "bucketCounts": [
+        0,
+        0,
+        15,
+        30,
+        58,
+        56,
+        115,
+        26,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "generator": {
+        "rssMiB": 116,
+        "eventLoopP99Ms": 12,
+        "cpuMs": 518
+      },
+      "ok": true
+    },
+    {
+      "timestamp": "2026-11-29T13:59:18.772Z",
+      "users": 100,
+      "channels": 300,
+      "rampMs": 9502,
+      "seconds": 30,
+      "messagesPerSecond": 10,
+      "delivered": 300,
+      "failed": 0,
+      "timeouts": 0,
+      "disconnects": 0,
+      "skippedSlots": 0,
+      "p50Ms": 295,
+      "p95Ms": 539,
+      "p99Ms": 554,
+      "bucketBoundsMs": [
+        10,
+        25,
+        50,
+        100,
+        200,
+        300,
+        500,
+        750,
+        1000,
+        1500,
+        2000,
+        3000,
+        5000,
+        7500,
+        10000
+      ],
+      "bucketCounts": [
+        0,
+        0,
+        12,
+        35,
+        55,
+        54,
+        110,
+        34,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "generator": {
+        "rssMiB": 134,
+        "eventLoopP99Ms": 12,
+        "cpuMs": 442
+      },
+      "ok": true
+    },
+    {
+      "timestamp": "2026-11-29T14:00:01.313Z",
+      "users": 200,
+      "channels": 600,
+      "rampMs": 12501,
+      "seconds": 30,
+      "messagesPerSecond": 10,
+      "delivered": 300,
+      "failed": 0,
+      "timeouts": 0,
+      "disconnects": 0,
+      "skippedSlots": 0,
+      "p50Ms": 307,
+      "p95Ms": 560,
+      "p99Ms": 584,
+      "bucketBoundsMs": [
+        10,
+        25,
+        50,
+        100,
+        200,
+        300,
+        500,
+        750,
+        1000,
+        1500,
+        2000,
+        3000,
+        5000,
+        7500,
+        10000
+      ],
+      "bucketCounts": [
+        0,
+        0,
+        8,
+        33,
+        54,
+        52,
+        102,
+        51,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "generator": {
+        "rssMiB": 159,
+        "eventLoopP99Ms": 12,
+        "cpuMs": 425
+      },
+      "ok": true
+    },
+    {
+      "phase": "join",
+      "opened": 200,
+      "attempted": 900,
+      "disconnects": 1,
+      "ok": false,
+      "httpError": null
+    }
+  ],
+  "check204": [
+    {
+      "timestamp": "2026-11-29T14:01:56.048Z",
+      "users": 204,
+      "channels": 612,
+      "rampMs": 28015,
+      "seconds": 30,
+      "messagesPerSecond": 10,
+      "delivered": 300,
+      "failed": 0,
+      "timeouts": 0,
+      "disconnects": 0,
+      "skippedSlots": 0,
+      "p50Ms": 305,
+      "p95Ms": 547,
+      "p99Ms": 569,
+      "bucketBoundsMs": [
+        10,
+        25,
+        50,
+        100,
+        200,
+        300,
+        500,
+        750,
+        1000,
+        1500,
+        2000,
+        3000,
+        5000,
+        7500,
+        10000
+      ],
+      "bucketCounts": [
+        0,
+        0,
+        12,
+        32,
+        51,
+        53,
+        103,
+        49,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "generator": {
+        "rssMiB": 148,
+        "eventLoopP99Ms": 12,
+        "cpuMs": 530
+      },
+      "ok": true
+    }
+  ],
+  "500": [
+    {
+      "timestamp": "2026-11-29T14:03:34.796Z",
+      "users": 500,
+      "channels": 1500,
+      "rampMs": 33852,
+      "seconds": 60,
+      "messagesPerSecond": 10,
+      "delivered": 600,
+      "failed": 0,
+      "timeouts": 0,
+      "disconnects": 0,
+      "skippedSlots": 0,
+      "p50Ms": 315,
+      "p95Ms": 635,
+      "p99Ms": 679,
+      "bucketBoundsMs": [
+        10,
+        25,
+        50,
+        100,
+        200,
+        300,
+        500,
+        750,
+        1000,
+        1500,
+        2000,
+        3000,
+        5000,
+        7500,
+        10000
+      ],
+      "bucketCounts": [
+        0,
+        0,
+        1,
+        61,
+        110,
+        104,
+        174,
+        150,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "generator": {
+        "rssMiB": 182,
+        "eventLoopP99Ms": 12,
+        "cpuMs": 1215
+      },
+      "ok": true
+    }
+  ],
+  "1000": [
+    {
+      "timestamp": "2026-11-29T14:05:39.508Z",
+      "users": 1000,
+      "channels": 3000,
+      "rampMs": 50099,
+      "seconds": 60,
+      "messagesPerSecond": 10,
+      "delivered": 600,
+      "failed": 0,
+      "timeouts": 0,
+      "disconnects": 0,
+      "skippedSlots": 0,
+      "p50Ms": 346,
+      "p95Ms": 739,
+      "p99Ms": 772,
+      "bucketBoundsMs": [
+        10,
+        25,
+        50,
+        100,
+        200,
+        300,
+        500,
+        750,
+        1000,
+        1500,
+        2000,
+        3000,
+        5000,
+        7500,
+        10000
+      ],
+      "bucketCounts": [
+        0,
+        0,
+        0,
+        34,
+        131,
+        80,
+        184,
+        154,
+        17,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "generator": {
+        "rssMiB": 265,
+        "eventLoopP99Ms": 12,
+        "cpuMs": 1312
+      },
+      "ok": true
+    }
+  ],
+  "filtered1000": [
+    {
+      "timestamp": "2026-11-29T14:10:13.564Z",
+      "users": 1000,
+      "channels": 3000,
+      "rampMs": 55298,
+      "seconds": 60,
+      "messagesPerSecond": 10,
+      "delivered": 600,
+      "failed": 0,
+      "timeouts": 0,
+      "disconnects": 0,
+      "skippedSlots": 0,
+      "p50Ms": 317,
+      "p95Ms": 706,
+      "p99Ms": 717,
+      "bucketBoundsMs": [
+        10,
+        25,
+        50,
+        100,
+        200,
+        300,
+        500,
+        750,
+        1000,
+        1500,
+        2000,
+        3000,
+        5000,
+        7500,
+        10000
+      ],
+      "bucketCounts": [
+        0,
+        0,
+        0,
+        43,
+        132,
+        94,
+        156,
+        169,
+        6,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "generator": {
+        "rssMiB": 275,
+        "eventLoopP99Ms": 12,
+        "cpuMs": 1336
+      },
+      "ok": true
+    }
+  ],
+  "ten-thousand": [
+    {
+      "timestamp": "2026-11-29T14:12:32.492Z",
+      "users": 10000,
+      "ok": false,
+      "shardResults": [
+        {
+          "ok": false,
+          "phase": "generator"
+        },
+        {
+          "ok": false,
+          "phase": "generator"
+        },
+        {
+          "ok": false,
+          "phase": "generator"
+        },
+        {
+          "ok": false,
+          "phase": "generator"
+        },
+        {
+          "ok": false,
+          "phase": "generator"
+        },
+        {
+          "ok": false,
+          "phase": "generator"
+        },
+        {
+          "phase": "join",
+          "opened": 791,
+          "attempted": 0,
+          "disconnects": 1,
+          "ok": false,
+          "httpError": null
+        },
+        {
+          "ok": false,
+          "phase": "generator"
+        },
+        {
+          "ok": false,
+          "phase": "generator"
+        },
+        {
+          "ok": false,
+          "phase": "generator"
+        }
+      ]
+    }
+  ],
+  "retry10000": [
+    {
+      "timestamp": "2026-11-29T14:16:56.961Z",
+      "users": 10000,
+      "generators": 10,
+      "channels": 30000,
+      "scheduledStartUtc": "2026-11-29T14:16:35.728Z",
+      "commonStartUtc": "2026-11-29T14:16:35.728Z",
+      "commonEndUtc": "2026-11-29T14:16:45.928Z",
+      "overlapMs": 10200,
+      "requestedSeconds": 120,
+      "windowOk": false,
+      "messagesPerSecond": 50,
+      "delivered": 10,
+      "failed": 507,
+      "timeouts": 507,
+      "disconnects": 0,
+      "skippedSlots": 0,
+      "upperBoundP50Ms": 5000,
+      "upperBoundP95Ms": 5000,
+      "upperBoundP99Ms": 5000,
+      "bucketBoundsMs": [
+        10,
+        25,
+        50,
+        100,
+        200,
+        300,
+        500,
+        750,
+        1000,
+        1500,
+        2000,
+        3000,
+        5000,
+        7500,
+        10000
+      ],
+      "bucketCounts": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        10,
+        0,
+        0,
+        0
+      ],
+      "generatorHealth": [
+        {
+          "shard": 1,
+          "users": 1000,
+          "rampMs": 173004,
+          "p95Ms": 4510,
+          "rssMiB": 253,
+          "eventLoopP99Ms": 12,
+          "cpuMs": 248
+        },
+        {
+          "shard": 2,
+          "users": 1000,
+          "rampMs": 173037,
+          "p95Ms": 4576,
+          "rssMiB": 248,
+          "eventLoopP99Ms": 13,
+          "cpuMs": 253
+        },
+        {
+          "shard": 3,
+          "users": 1000,
+          "rampMs": 173048,
+          "p95Ms": 4530,
+          "rssMiB": 246,
+          "eventLoopP99Ms": 12,
+          "cpuMs": 253
+        },
+        {
+          "shard": 4,
+          "users": 1000,
+          "rampMs": 173060,
+          "p95Ms": 4594,
+          "rssMiB": 246,
+          "eventLoopP99Ms": 12,
+          "cpuMs": 247
+        },
+        {
+          "shard": 5,
+          "users": 1000,
+          "rampMs": 173077,
+          "p95Ms": 4558,
+          "rssMiB": 246,
+          "eventLoopP99Ms": 12,
+          "cpuMs": 252
+        },
+        {
+          "shard": 6,
+          "users": 1000,
+          "rampMs": 173090,
+          "p95Ms": 4541,
+          "rssMiB": 244,
+          "eventLoopP99Ms": 12,
+          "cpuMs": 249
+        },
+        {
+          "shard": 7,
+          "users": 1000,
+          "rampMs": 173118,
+          "p95Ms": 4634,
+          "rssMiB": 247,
+          "eventLoopP99Ms": 12,
+          "cpuMs": 245
+        },
+        {
+          "shard": 8,
+          "users": 1000,
+          "rampMs": 173095,
+          "p95Ms": 4622,
+          "rssMiB": 248,
+          "eventLoopP99Ms": 12,
+          "cpuMs": 249
+        },
+        {
+          "shard": 9,
+          "users": 1000,
+          "rampMs": 173123,
+          "p95Ms": 4606,
+          "rssMiB": 249,
+          "eventLoopP99Ms": 12,
+          "cpuMs": 248
+        },
+        {
+          "shard": 10,
+          "users": 1000,
+          "rampMs": 173132,
+          "p95Ms": 4650,
+          "rssMiB": 250,
+          "eventLoopP99Ms": 12,
+          "cpuMs": 244
+        }
+      ],
+      "ok": false
+    }
+  ]
+}

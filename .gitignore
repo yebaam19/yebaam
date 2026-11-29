@@ -105,6 +105,7 @@ dist/
 # Keep applied schema changes visible to Git; do not hide new migrations.
 !supabase/migrations/*.sql
 !scripts/perf/chat-history.sql
+!scripts/perf/local/schema.sql
 !supabase/tests/communities/articles.sql
 
 # MCP config (contains API keys)

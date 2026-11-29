@@ -28,7 +28,9 @@ export interface SubscribeToTableOptions<T> {
   /** Table name under `public` schema. */
   table: string;
   /** Optional PostgREST filter, e.g. `conversation_id=eq.<uuid>`. */
-  filter?: string;
+  filter?: string | string[];
+  /** Replication is listening after a join or reconnect (later than the socket join ACK). */
+  onReplicationReady?: () => void;
   /** Which events to listen for. Defaults to all. */
   events?: Array<'INSERT' | 'UPDATE' | 'DELETE'>;
   /** Unique channel name. Use distinct names per subscription. */
@@ -53,19 +55,22 @@ export function subscribeToTable<T = Record<string, unknown>>(
   const nonce = Math.random().toString(36).slice(2, 8);
   const channel = client.channel(`${opts.channel}:${nonce}`);
 
+  const filters = Array.isArray(opts.filter) ? opts.filter : [opts.filter];
   for (const event of events) {
-    channel.on(
-      'postgres_changes' as never,
-      {
-        event,
-        schema: 'public',
-        table: opts.table,
-        ...(opts.filter ? { filter: opts.filter } : {}),
-      },
-      (payload: unknown) => opts.onChange(payload as TableChangePayload<T>),
-    );
+    for (const filter of filters) {
+      channel.on(
+        'postgres_changes' as never,
+        { event, schema: 'public', table: opts.table, ...(filter ? { filter } : {}) },
+        (payload: unknown) => opts.onChange(payload as TableChangePayload<T>),
+      );
+    }
   }
 
+  if (opts.onReplicationReady) {
+    channel.on('system', {}, (payload: { extension?: string; status?: string }) => {
+      if (payload.extension === 'postgres_changes' && payload.status === 'ok') opts.onReplicationReady?.();
+    });
+  }
   channel.subscribe();
   return channel;
 }

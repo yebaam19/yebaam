@@ -1,0 +1,19 @@
+{
+  "sampledAt": "2026-11-29T14:11:50.017Z",
+  "runtime": "workerd via Miniflare, loopback",
+  "compatibilityDate": "2026-10-01",
+  "rooms": 12,
+  "concurrentSockets": 96,
+  "typingSignals": 192,
+  "expectedDeliveries": 1344,
+  "receivedDeliveries": 1344,
+  "p50Ms": 2.274,
+  "p95Ms": 4.432,
+  "p99Ms": 5.5,
+  "crossRoomSignals": 0,
+  "hibernatedRoomRecovered": true,
+  "sameUserTwoTabsCountAsOne": true,
+  "memberReconnectRecovered": true,
+  "invalidFrameClosedWith": 1008,
+  "publicRouteStatus": 404
+}

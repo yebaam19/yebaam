@@ -31,10 +31,10 @@ const row: DbMessageRow = {
   media: null, status: 'sent', reply_to_id: null, is_deleted: false,
   created_at: '2026-10-11T12:00:00Z', updated_at: '2026-10-11T12:00:00Z',
 };
-type Subscription = { table: string; onChange: (payload: { new: DbMessageRow }) => void };
+type Subscription = { table: string; filter?: string; onReplicationReady: () => void; onChange: (payload: { new: DbMessageRow }) => void };
 function messageSubscription(): Subscription {
   return mocks.subscribe.mock.calls.map(([options]) => options as Subscription)
-    .find((options) => options.table === 'messages')!;
+    .filter((options) => options.table === 'messages').at(-1)!;
 }
 
 beforeEach(() => {
@@ -44,7 +44,7 @@ beforeEach(() => {
 });
 
 describe('chat realtime lifecycle', () => {
-  it('delivers to the committed callback and updates membership without duplicate subscriptions', () => {
+  it('delivers to the committed callback and rotates the filter when membership changes', () => {
     const initial = vi.fn<(event: MessageReceivedEvent) => void>();
     const latest = vi.fn<(event: MessageReceivedEvent) => void>();
     const { rerender, unmount } = renderHook(
@@ -52,6 +52,8 @@ describe('chat realtime lifecycle', () => {
       { initialProps: { receive: initial } },
     );
     const subscription = messageSubscription();
+    expect(subscription.filter).toBe('conversation_id=in.(allowed)');
+    subscription.onReplicationReady();
     act(() => subscription.onChange({ new: row }));
     expect(initial).toHaveBeenCalledTimes(1);
 
@@ -59,12 +61,16 @@ describe('chat realtime lifecycle', () => {
     rerender({ receive: latest });
     act(() => subscription.onChange({ new: row }));
     expect(latest).not.toHaveBeenCalled();
-    act(() => subscription.onChange({ new: { ...row, conversation_id: 'other' } }));
+    const next = messageSubscription();
+    expect(next.filter).toBe('conversation_id=in.(other)');
+    expect(mocks.unsubscribe).not.toHaveBeenCalled();
+    next.onReplicationReady();
+    act(() => next.onChange({ new: { ...row, id: 'second', conversation_id: 'other' } }));
     expect(latest).toHaveBeenCalledTimes(1);
     expect(initial).toHaveBeenCalledTimes(1);
-    expect(mocks.subscribe).toHaveBeenCalledTimes(2);
+    expect(mocks.subscribe).toHaveBeenCalledTimes(3);
     unmount();
-    expect(mocks.unsubscribe).toHaveBeenCalledTimes(2);
+    expect(mocks.unsubscribe).toHaveBeenCalledTimes(3);
   });
 
   it('only delivers encrypted text after the membership-gated decryption succeeds', async () => {

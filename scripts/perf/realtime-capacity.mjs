@@ -5,12 +5,14 @@ import { readConfig } from './config.mjs';
 import { requestJson } from './staging-session.mjs';
 import { join } from './staging-socket.mjs';
 
+const coordinator = process.send && process.env.YEBAAM_LOCAL_BARRIER === '1' ? await import('./local/barrier.mjs') : null;
 const config = await readConfig(process.argv[2]);
 const stages = config.socketStages ?? [2];
 const seconds = config.holdSeconds ?? 30;
 const rate = config.messagesPerSecond ?? 1;
+const accountsPerSecond = config.accountsPerSecond ?? 8;
 const p95 = config.deliveryP95Ms ?? 2000;
-if (!Array.isArray(stages) || !stages.length || stages.length > 12 ||
+if (!Number.isInteger(accountsPerSecond) || accountsPerSecond < 1 || accountsPerSecond > 100 || !Array.isArray(stages) || !stages.length || stages.length > 12 ||
     stages.some((n, i) => !Number.isInteger(n) || n < 2 || n % 2 || n > config.pairs.length * 2 || n > 1000 ||
       (i > 0 && n <= stages[i - 1])) || !Number.isInteger(seconds) || seconds < 1 || seconds > 600 ||
     !Number.isInteger(rate) || rate < 1 || rate > 50 || !Number.isFinite(p95) || p95 <= 0 || !config.publicKey) {
@@ -35,8 +37,11 @@ try {
       const sockets = [];
       sessions.push({ ...pair, sockets });
       for (const account of pair.accounts) {
+        if (coordinator) await coordinator.joinPermit();
+        const joinStart = performance.now();
         sockets.push(await join(config, account, pair.conversation, () => { disconnects++; }));
         opened++;
+        await delay(Math.max(0, 1000 / accountsPerSecond - (performance.now() - joinStart)));
       }
     }
     const channels = sessions.reduce((total, pair) => total + pair.sockets.reduce((n, socket) => n + socket.channelCount, 0), 0);
@@ -47,7 +52,8 @@ try {
     let failed = 0;
     let timeouts = 0;
     let late = 0;
-    const holdStart = performance.now();
+    const synchronized = coordinator && await coordinator.holdBarrier();
+    const holdStart = synchronized?.monotonicStart ?? performance.now();
     eventLoop.reset();
     const cpuStart = process.cpuUsage();
     for (let i = 0; i < seconds * rate; i++) {
@@ -79,6 +85,7 @@ try {
       pending.add(operation);
     }
     if (!failed && !disconnects) await delay(Math.max(0, holdStart + seconds * 1000 - performance.now()));
+    const heldUntil = Date.now();
     await Promise.all(pending);
     latencies.sort((a,b) => a-b);
     const percentile = n => latencies[Math.ceil(n * latencies.length)-1] ?? null;
@@ -91,7 +98,9 @@ try {
     const cpu = process.cpuUsage(cpuStart);
     const generator = { rssMiB: Math.round(process.memoryUsage().rss / 1048576), eventLoopP99Ms: Math.round(eventLoop.percentile(99) / 1e6),
       cpuMs: Math.round((cpu.user + cpu.system) / 1000) };
-    console.log(JSON.stringify({ timestamp: new Date().toISOString(), users, channels, rampMs, seconds, messagesPerSecond: rate,
+    console.log(JSON.stringify({ timestamp: new Date().toISOString(), users, channels, rampMs, seconds,
+      ...(synchronized && { window: { scheduledStart: synchronized.startAt, actualStart: synchronized.actualStartAt, heldUntil } }),
+      messagesPerSecond: rate,
       delivered: latencies.length, failed, timeouts, disconnects, skippedSlots: late, p50Ms: percentile(.5), p95Ms: percentile(.95),
       p99Ms: percentile(.99), bucketBoundsMs, bucketCounts, generator, ok }));
     if (!ok) { process.exitCode = 1; break; }
@@ -101,6 +110,8 @@ try {
   console.log(JSON.stringify({ phase, opened, attempted, disconnects, ok: false, httpError: /^HTTP \d{3}$/.test(e.message) ? e.message : null }));
   process.exitCode = 1;
 } finally {
+  // The IPC listener would otherwise keep a finished generator alive.
+  if (coordinator && process.connected) { process.removeAllListeners('disconnect'); process.disconnect(); }
   eventLoop.disable();
   for (const session of sessions) for (const socket of session.sockets) socket.close();
 }

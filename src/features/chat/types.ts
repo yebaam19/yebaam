@@ -128,6 +128,7 @@ export interface MessageReceivedEvent {
 export interface MessagesReadEvent {
   conversationId: string;
   userId: string;
+  lastReadAt?: string;
 }
 
 export interface SendMessageResponse {

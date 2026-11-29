@@ -52,9 +52,9 @@ Cada escalón abre un Chrome nuevo, espera a que todos los usuarios abran el cha
 node scripts/perf/realtime-capacity.mjs /ruta/privada/staging.json > realtime.jsonl
 ```
 
-Requiere Node 24. Conserva los sockets al subir de escalón. Comprueba la identidad de cada cuenta con Next, verifica que el emisor del token corresponde a `projectOrigin` y exige que Supabase confirme los cuatro enlaces de cambios de la bandeja y de la conversación abierta. Cada cliente conserva un WebSocket con heartbeat. Las escrituras usan la ruta de mensajes de Next, el token y RLS del usuario se aplican en la entrega y cada muestra enlaza el UUID de la escritura con su recepción en la otra cuenta. El p95 cubre desde el inicio del POST hasta el evento de fila observado. La sonda comprueba también la confirmación HTTP y el remitente. El escenario contabiliza desconexiones, mensajes perdidos y envíos que la máquina generadora no alcanzó a programar. Un fallo detiene la escalada. [Protocolo Realtime](https://supabase.com/docs/guides/realtime/protocol)
+Requiere Node 24. Conserva los sockets al subir de escalón. Comprueba la identidad de cada cuenta con Next, verifica que el emisor del token corresponde a `projectOrigin` y exige que Supabase confirme los cinco enlaces de cambios de la bandeja y de la conversación abierta. Cada cliente conserva un WebSocket con heartbeat. Las escrituras usan la ruta de mensajes de Next, el token y RLS del usuario se aplican en la entrega y cada muestra enlaza el UUID de la escritura con su recepción en la otra cuenta. El p95 cubre desde el inicio del POST hasta el evento de fila observado. La sonda comprueba también la confirmación HTTP y el remitente. El escenario contabiliza desconexiones, mensajes perdidos y envíos que la máquina generadora no alcanzó a programar. Un fallo detiene la escalada. [Protocolo Realtime](https://supabase.com/docs/guides/realtime/protocol)
 
-Un proceso admite hasta 1.000 cuentas, 50 escrituras/s y escalones de hasta diez minutos. En cada escalón, los remitentes rotan entre las parejas. Para medir entrega en todas, programar al menos una escritura por pareja. Ejecutar durante al menos 60 s para observar más de un heartbeat. Cada conexión abre tres canales de chat. La bandeja escucha inserciones de mensajes y confirmaciones de lectura del usuario, y el hilo escucha inserciones y actualizaciones de su conversación. El campo `channels` cuenta los canales aceptados. Sólo una entrega por el canal del hilo completa la muestra. El navegador completo también monta las suscripciones del shell, historial, descifrado y notificaciones.
+Un proceso admite hasta 1.000 cuentas, 50 escrituras/s y escalones de hasta diez minutos. En cada escalón, los remitentes rotan entre las parejas. Para medir entrega en todas, programar al menos una escritura por pareja. Ejecutar durante al menos 60 s para observar más de un heartbeat. Cada conexión abre tres canales de chat. La bandeja escucha mensajes de sus conversaciones y altas y actualizaciones de participación del usuario, y el hilo escucha inserciones y actualizaciones de su conversación. El campo `channels` cuenta los canales aceptados. Sólo una entrega por el canal del hilo completa la muestra. El navegador completo también monta las suscripciones del shell, historial, descifrado y notificaciones.
 
 ## Interpretación de capacidad
 
@@ -65,3 +65,15 @@ Para validar un objetivo mayor, repartir cuentas y conversaciones **disjuntas** 
 ## Comprobación local de las sondas
 
 Con Node 24, las dependencias del repositorio y `CHROME_BIN` configurado, ejecutar `node scripts/perf/local-smoke.mjs`. Arranca un servicio efímero en loopback, ejercita la imagen, la reproducción y la entrega en dos sesiones, y comprueba el rechazo de una identidad incorrecta y de un token emitido por otro proyecto. Los tiempos de esta corrida sólo describen el servidor de prueba local.
+
+## Laboratorio de chat local
+
+Con Docker Desktop en ejecución, Node 24, pnpm y la CLI de Supabase 3.4.0, ejecutar desde la raíz del proyecto. Si la CLI se instaló como binario independiente, definir `SUPABASE_CLI` con su ruta absoluta. La primera ejecución descarga las imágenes del stack.
+
+~~~sh
+LOCAL_USERS=24 bash scripts/perf/local/run.sh
+~~~
+
+El script crea un proyecto temporal con GoTrue, PostgREST, Realtime y Postgres, crea cuentas sintéticas con sesiones auténticas y compila las rutas de identidad y mensajes del checkout en modo producción. Usa un esquema mínimo con RLS de membresía y clave de cifrado propia. Los puertos locales 3431, 54321 y 54322 deben estar libres. Los datos sintéticos se eliminan al terminar y la ruta impresa conserva los resultados agregados. Para medir el límite predeterminado de 200 conexiones usar `LOCAL_USERS=204`. Para medir por encima, usar por ejemplo `LOCAL_SOCKET_LIMIT=1000 LOCAL_USERS=500`, que cambia exclusivamente la cuota del contenedor temporal. Una prueba fallida sale con código 1.
+
+El coordinador local incorpora por defecto 25 cuentas por segundo entre todos los procesos. La [guía de carga local](local/README.md) incluye las cuotas y la rampa para 10.000 cuentas. Espera confirmación del canal y de la extensión de replicación antes de medir las entregas. Los navegadores y los componentes de medios se miden aparte con `node scripts/measure-feed-media.mjs --check`.

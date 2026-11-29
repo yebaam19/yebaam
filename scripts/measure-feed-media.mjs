@@ -113,6 +113,11 @@ try {
     }
   })
   await page.goto(`http://127.0.0.1:${server.address().port}`, { waitUntil: 'networkidle0' })
+  // A quiet network can precede React mounting or the first lazy-image request.
+  await page.waitForFunction(() => {
+    const tiles = Array.from(document.querySelectorAll('.grid img')).slice(0, 6)
+    return tiles.length === 6 && tiles.every(image => image.complete && image.naturalWidth > 0)
+  })
   const beforeInteraction = {
     ...counts,
     galleryTiles: await page.$$eval('.grid img', (images) => images.length),
