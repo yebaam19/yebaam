@@ -78,7 +78,7 @@ const Page = async ({ searchParams }: { searchParams: Promise<{ redirect?: strin
           </div>
           {/* Create Page Link */}
           <p className="mt-6 text-center text-sm text-white">
-            <Link href="/paginas" className="font-semibold hover:underline">
+            <Link href={{ pathname: '/signup', query: { redirect: '/paginas?crear=1' } }} className="font-semibold hover:underline">
               {t('login.createPageLink')}
             </Link>{' '}
             {t('login.createPageAfter')}

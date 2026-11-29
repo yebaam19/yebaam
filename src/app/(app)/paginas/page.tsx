@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
+import { useSearchParams } from 'next/navigation';
 import {
   PaginasHeader,
   PaginasTabs,
@@ -32,6 +33,15 @@ export default function PaginasPage() {
     filters,
     openCreateModal,
   } = usePagesUIStore();
+
+  const searchParams = useSearchParams();
+  useEffect(() => {
+    if (searchParams.get('crear') !== '1') return;
+    openCreateModal();
+    const url = new URL(window.location.href);
+    url.searchParams.delete('crear');
+    window.history.replaceState(null, '', url);
+  }, [searchParams, openCreateModal]);
 
   const { data: myPages, isLoading: isLoadingMy } = useMyPages();
   const { data: followedPages, isLoading: isLoadingFollowed } = useFollowedPages();
