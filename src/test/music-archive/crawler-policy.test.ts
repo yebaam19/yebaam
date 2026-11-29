@@ -17,7 +17,7 @@ describe('music crawler policy', () => {
     expect(training.disallow).not.toContain('/');
   });
 
-  it.each(['Googlebot', 'Bingbot', 'Claude-SearchBot', 'Claude-User'])(
+  it.each(['Googlebot', 'Bingbot', 'OAI-SearchBot', 'Claude-SearchBot', 'Claude-User'])(
     'leaves %s on the existing general policy',
     (agent) => {
       expect(rules.some((rule) => rule.userAgent === agent)).toBe(false);

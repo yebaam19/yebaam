@@ -21,14 +21,14 @@ const poppins = Poppins({
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.yebaam.com';
 const siteDescription =
-  'Yebaam es una plataforma social donde puedes conectar, compartir y descubrir contenido con personas de todo el mundo.';
+  'YEBAAM es una red social para conectar con personas, compartir publicaciones, participar en comunidades y descubrir negocios y servicios de tu ciudad.';
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   alternates: { canonical: './' },
   title: {
     template: '%s - Yebaam',
-    default: 'Yebaam - Conecta con el mundo',
+    default: 'YEBAAM | Red social de personas, comunidades y ciudades',
   },
   description: siteDescription,
   keywords: ['yebaam', 'red social', 'conectar', 'amigos', 'compartir'],
@@ -37,14 +37,14 @@ export const metadata: Metadata = {
   openGraph: {
     type: 'website',
     siteName: 'Yebaam',
-    title: 'Yebaam - Conecta con el mundo',
+    title: 'YEBAAM | Red social de personas, comunidades y ciudades',
     description: siteDescription,
     url: siteUrl,
     locale: 'es_CO',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Yebaam - Conecta con el mundo',
+    title: 'YEBAAM | Red social de personas, comunidades y ciudades',
     description: siteDescription,
   },
 };
@@ -64,14 +64,18 @@ const structuredData = {
   '@graph': [
     {
       '@type': 'Organization',
+      '@id': new URL('/#organizacion', siteUrl).href,
       name: 'Yebaam',
       url: siteUrl,
       logo: `${siteUrl}/yebaam.png`,
     },
     {
       '@type': 'WebSite',
-      name: 'Yebaam',
+      name: 'YEBAAM',
       url: siteUrl,
+      description: siteDescription,
+      about: { '@type': 'Thing', name: 'Red social' },
+      publisher: { '@id': new URL('/#organizacion', siteUrl).href },
     },
   ],
 };

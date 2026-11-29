@@ -41,14 +41,17 @@ export async function generateMetadata({ params }: ProfessionalServicePageProps)
   }
 
   const { service } = response
+  const path = `/professional-services/${encodeURIComponent(service.slug || service.id)}`
   const categoryName = service.category?.name || 'Servicios Profesionales'
 
   return {
+    alternates: { canonical: path },
     title: `${service.name} | ${categoryName} en ${service.city.name}`,
     description:
       service.description?.slice(0, 160) ||
       `${service.name} - Servicio profesional de ${categoryName} en ${service.city.name}`,
     openGraph: {
+      url: path,
       title: service.name,
       description: service.description?.slice(0, 160) || `${categoryName} en ${service.city.name}`,
       images: service.coverUrl ? [service.coverUrl] : service.logoUrl ? [service.logoUrl] : [],

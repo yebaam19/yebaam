@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { CityBusinessDisclosures } from '@/features/comidas/components/public/CityBusinessDisclosures'
 import { notFound } from 'next/navigation'
-import { getBusinessBySlug, isUserBusinessAdmin } from '@/features/comidas/server/business.server'
+import { getBusinessBySlug, getBusinessSummaryBySlug, isUserBusinessAdmin } from '@/features/comidas/server/business.server'
 import {
   getBusinessEngagement,
   getBusinessCommunityPreviews,
@@ -15,11 +15,17 @@ interface Props {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
-  const business = await getBusinessBySlug(slug)
+  const business = await getBusinessSummaryBySlug(slug)
   if (!business) return {}
+  const path = `/negocios/${encodeURIComponent(business.slug)}`
+  const title = business.city ? `${business.name} en ${business.city}` : business.name
+  const description = business.description?.trim() || `Consulta la ficha de ${title} en el directorio de negocios de YEBAAM.`
   return {
-    title: `${business.name} | Yebaam Negocios`,
-    description: business.description ?? undefined,
+    title,
+    description,
+    alternates: { canonical: path },
+    openGraph: { type: 'website', siteName: 'YEBAAM', title, description, url: path },
+    twitter: { card: 'summary_large_image', title, description },
   }
 }
 

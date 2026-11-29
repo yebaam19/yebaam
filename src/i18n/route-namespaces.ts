@@ -70,6 +70,7 @@ const ROUTE_NAMESPACES: ReadonlyArray<readonly [string, Namespace[]]> = [
   ['/auth', AUTH_ONLY],
 
   // (legal) + standalone public artifacts
+  ['/que-es-yebaam', ['landing', 'legal', 'common']],
   ['/normativa', ['legal', 'avatar', 'common']],
   ['/verification', ['legal', 'common']],
 

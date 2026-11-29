@@ -10,6 +10,7 @@ export async function LegalFooter() {
   const t = await getTranslations('legal');
 
   const links = [
+    { href: '/que-es-yebaam', label: t('footer.about') },
     { href: '/normativa/terminos', label: t('footer.terms') },
     { href: '/normativa/normas-comunitarias', label: t('footer.community') },
     { href: '/normativa/reglamento', label: t('footer.rules') },

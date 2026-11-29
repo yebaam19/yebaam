@@ -1,3 +1,16 @@
 {
-  "placeholder": "Página de bienvenida"
+  "placeholder": "Página de bienvenida",
+  "about": {
+    "title": "¿Qué es YEBAAM?",
+    "summary": "YEBAAM es una red social para conectar con personas, participar en comunidades y descubrir la vida de tu ciudad.",
+    "participate": "¿Qué puedes hacer con una cuenta?",
+    "features": "Puedes compartir publicaciones, seguir negocios y participar en conversaciones sobre temas que te interesan.",
+    "discover": "¿Qué puedo explorar sin una cuenta?",
+    "cities": "Portales de ciudades",
+    "communities": "Comunidades públicas",
+    "businesses": "Directorio de negocios",
+    "services": "Servicios profesionales",
+    "publicAccess": "Puedes consultar las fichas de negocios y servicios, explorar portales de ciudades y leer los espacios públicos de comunidades y foros. Para seguir un negocio o publicar, inicia sesión.",
+    "forum": "Foros públicos"
+  }
 }

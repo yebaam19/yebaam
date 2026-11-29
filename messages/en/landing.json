@@ -1,3 +1,16 @@
 {
-  "placeholder": "Landing page"
+  "placeholder": "Landing page",
+  "about": {
+    "title": "What is YEBAAM?",
+    "summary": "YEBAAM is a social media platform where people connect, join communities and discover what is happening in their city.",
+    "participate": "What can you do with an account?",
+    "features": "You can share posts, follow businesses and join conversations about topics that interest you.",
+    "discover": "What can I explore without an account?",
+    "cities": "City portals",
+    "communities": "Public communities",
+    "businesses": "Business directory",
+    "services": "Professional services",
+    "publicAccess": "You can browse local business and service listings, explore city portals and read public communities and forums. Sign in to follow a business or publish a post.",
+    "forum": "Public forums"
+  }
 }
