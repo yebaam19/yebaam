@@ -9,3 +9,12 @@ it('rejects successful CAPTCHA tokens without the expected action', async () => 
   fetchMock.mockResolvedValue({ ok: true, json: async () => ({ success: true, action: 'password-reset' }) });
   expect(await verifyTurnstileToken('fake', { expectedAction: 'password-reset' })).toEqual({ ok: true });
 });
+
+it('denies verification when development has no server secret', async () => {
+  vi.stubEnv('NODE_ENV', 'development');
+  vi.stubEnv('TURNSTILE_SECRET_KEY', '');
+  const fetchMock = vi.fn();
+  vi.stubGlobal('fetch', fetchMock);
+  expect(await verifyTurnstileToken('synthetic')).toMatchObject({ ok: false });
+  expect(fetchMock).not.toHaveBeenCalled();
+});

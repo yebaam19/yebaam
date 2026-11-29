@@ -11,7 +11,14 @@ export const metadata: Metadata = {
 
 export default async function MisSeguidosPage() {
   await requireSession()
-  const businesses = await getFollowedBusinesses()
+  const businesses = await getFollowedBusinesses().catch(() => null)
+  if (!businesses) {
+    return <main className="p-8">
+      <h1>Negocios que sigues</h1>
+      <p role="status">No se pudieron cargar los negocios que sigues.</p>
+      <Link href="/negocios">Volver a negocios</Link>
+    </main>
+  }
 
   return (
     <main className="min-h-screen bg-white">
@@ -63,7 +70,7 @@ export default async function MisSeguidosPage() {
         ) : (
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {businesses.map((b) => (
-              <BusinessCard key={b.id} business={b} />
+              <BusinessCard key={b.id} business={b} isAuthenticated isFollowed />
             ))}
           </div>
         )}

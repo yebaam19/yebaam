@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { getServerClient } from '@/utils/supabase/server'
+import { validateBadgeEvidence } from '@/features/badges/server/evidence.server'
 import { isAtLeast18 } from '@/lib/age'
 
 /**
@@ -34,18 +35,21 @@ export async function requestBadge(input: {
   } = await client.auth.getUser()
   if (!user) return { ok: false, error: 'not_authenticated' }
 
-  const slug = (input.badgeSlug ?? '').trim()
+  const slug = typeof input?.badgeSlug === 'string' ? input.badgeSlug.trim() : ''
   if (!slug) return { ok: false, error: 'slug_required' }
-  const reason = (input.reason ?? '').trim().slice(0, MAX_REASON_LENGTH)
-  const supporting = (input.supportingCfImageIds ?? [])
-    .filter((id) => typeof id === 'string' && id.trim().length > 0)
-    .slice(0, MAX_SUPPORTING_IMAGES)
+  const reason = typeof input.reason === 'string' ? input.reason.trim() : ''
+  if (!reason || reason.length > MAX_REASON_LENGTH) return { ok: false, error: 'Escribe un motivo de hasta 2000 caracteres.' }
+  const supporting = input.supportingCfImageIds
+  if (!Array.isArray(supporting) || supporting.length > MAX_SUPPORTING_IMAGES) {
+    return { ok: false, error: 'Adjunta hasta cinco documentos.' }
+  }
 
-  const { data: badge } = await client
+  const { data: badge, error: badgeError } = await client
     .from('badges')
     .select('id, slug, requestable, evidence_required, deleted_at, visibility')
     .eq('slug', slug)
     .maybeSingle()
+  if (badgeError) return { ok: false, error: 'No pudimos consultar la insignia. Vuelve a intentarlo.' }
   if (!badge) return { ok: false, error: 'badge_not_found' }
   if (badge.deleted_at) return { ok: false, error: 'badge_deleted' }
   if (badge.visibility !== 'public') return { ok: false, error: 'badge_not_public' }
@@ -58,18 +62,19 @@ export async function requestBadge(input: {
   // yet, so the safe default is to block credential-badge requests for anyone
   // not provably 18+ rather than collect a minor's documents unsupervised.
   if (badge.evidence_required) {
-    const { data: requester } = await client
+    const { data: requester, error: profileError } = await client
       .from('profiles')
       .select('birth_date')
       .eq('id', user.id)
       .maybeSingle()
+    if (profileError) return { ok: false, error: 'No pudimos consultar tu perfil. Vuelve a intentarlo.' }
     if (!isAtLeast18(requester?.birth_date ?? null)) {
       return { ok: false, error: 'evidence_requires_adult' }
     }
   }
 
   // Block duplicate pending requests + existing accepted grants.
-  const [{ data: existingRequest }, { data: existingGrant }] = await Promise.all([
+  const [{ data: existingRequest, error: requestError }, { data: existingGrant, error: grantError }] = await Promise.all([
     client
       .from('badge_requests')
       .select('id')
@@ -85,8 +90,12 @@ export async function requestBadge(input: {
       .is('revoked_at', null)
       .maybeSingle(),
   ])
+  if (requestError || grantError) return { ok: false, error: 'No pudimos consultar tu solicitud. Vuelve a intentarlo.' }
   if (existingRequest) return { ok: false, error: 'request_already_pending' }
   if (existingGrant) return { ok: false, error: 'already_granted' }
+
+  const evidenceError = await validateBadgeEvidence(supporting, user.id)
+  if (evidenceError) return { ok: false, error: evidenceError }
 
   const { data, error } = await client
     .from('badge_requests')
@@ -122,15 +131,19 @@ export async function withdrawBadgeRequest(
   if (!requestId) return { ok: false, error: 'id_required' }
 
   // RLS already restricts UPDATE to own pending rows; the eq() is defense in depth.
-  const { error } = await client
+  const { data, error } = await client
     .from('badge_requests')
     .update({ status: 'withdrawn' })
     .eq('id', requestId)
     .eq('user_id', user.id)
     .eq('status', 'pending')
+    .select('id, badge:badges!badge_requests_badge_id_fkey(slug)')
+    .maybeSingle()
   if (error) return { ok: false, error: error.message }
 
-  revalidateAfterRequestMutation({ slug: null, username: null })
+  if (!data) return { ok: false, error: 'La solicitud ya no está disponible para retirar.' }
+  const badge = data.badge as unknown as { slug: string } | null
+  revalidateAfterRequestMutation({ slug: badge?.slug })
   return { ok: true, data: { requestId } }
 }
 

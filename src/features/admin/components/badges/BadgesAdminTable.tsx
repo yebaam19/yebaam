@@ -79,9 +79,9 @@ export function BadgesAdminTable({ items, page, totalPages, buildHref }: Props) 
               <td className="px-3 py-2 text-xs text-neutral-600 dark:text-neutral-400">
                 {b.visibility === 'public' ? 'Pública' : 'Privada'}
               </td>
-              <td className="px-3 py-2 tabular-nums">{b.grantCount}</td>
+              <td className="px-3 py-2 tabular-nums">{b.grantCount ?? 'No disponible'}</td>
               <td className="px-3 py-2 tabular-nums">
-                {b.pendingRequestCount > 0 ? (
+                {b.pendingRequestCount === null ? 'No disponible' : b.pendingRequestCount > 0 ? (
                   <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
                     {b.pendingRequestCount}
                   </span>

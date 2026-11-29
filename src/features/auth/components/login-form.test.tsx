@@ -23,7 +23,9 @@ vi.mock('sonner', () => ({
 
 // Stub the Turnstile widget so the real Cloudflare script never loads.
 vi.mock('@/components/auth/TurnstileWidget', () => ({
-  TurnstileWidget: () => null,
+  TurnstileWidget: ({ onSuccess }: { onSuccess: (token: string) => void }) => (
+    <button type="button" onClick={() => onSuccess('synthetic-token')}>Completar CAPTCHA</button>
+  ),
 }));
 
 vi.mock('../store/auth.store', () => ({
@@ -33,6 +35,7 @@ vi.mock('../store/auth.store', () => ({
 import { LoginForm } from './login-form';
 
 function submitLogin(email = 'user@example.com', password = 'Password123') {
+  fireEvent.click(screen.getByRole('button', { name: 'Completar CAPTCHA' }));
   fireEvent.change(screen.getByLabelText('login.emailLabel'), { target: { value: email } });
   fireEvent.change(screen.getByLabelText('login.passwordLabel'), { target: { value: password } });
   fireEvent.click(screen.getByRole('button', { name: 'login.submit' }));
@@ -40,8 +43,6 @@ function submitLogin(email = 'user@example.com', password = 'Password123') {
 
 describe('LoginForm — login errors', () => {
   beforeEach(() => {
-    // Disable Turnstile gating so submit reaches login() deterministically.
-    vi.stubEnv('NEXT_PUBLIC_TURNSTILE_SITE_KEY', '');
     pushMock.mockReset();
     prefetchMock.mockReset();
     loginMock.mockReset();
@@ -75,7 +76,6 @@ describe('LoginForm — login errors', () => {
 
 describe('LoginForm — redirect sanitization', () => {
   beforeEach(() => {
-    vi.stubEnv('NEXT_PUBLIC_TURNSTILE_SITE_KEY', '');
     pushMock.mockReset();
     prefetchMock.mockReset();
     loginMock.mockReset();
@@ -101,7 +101,6 @@ describe('LoginForm — redirect sanitization', () => {
 
 
 it('prevents duplicate submits while authentication/profile is pending', () => {
-  vi.stubEnv('NEXT_PUBLIC_TURNSTILE_SITE_KEY', '');
   loginMock.mockReset().mockReturnValue(new Promise(() => {}));
   render(<LoginForm />);
   submitLogin();
@@ -114,7 +113,6 @@ it('prevents duplicate submits while authentication/profile is pending', () => {
 
 
 it('keeps feedback visible while the destination navigation is pending', async () => {
-  vi.stubEnv('NEXT_PUBLIC_TURNSTILE_SITE_KEY', '');
   loginMock.mockReset().mockResolvedValue(undefined);
   let finishNavigation!: () => void;
   pushMock.mockImplementationOnce(() => new Promise<void>((resolve) => { finishNavigation = resolve; }));
@@ -124,4 +122,34 @@ it('keeps feedback visible while the destination navigation is pending', async (
   expect(screen.getByRole('button', { name: 'login.submitting' })).toBeDisabled();
   await act(async () => { finishNavigation(); });
   vi.unstubAllEnvs();
+});
+
+it('blocks submission before a CAPTCHA token exists, including when the site key is missing', () => {
+  vi.stubEnv('NODE_ENV', 'production');
+  vi.stubEnv('NEXT_PUBLIC_TURNSTILE_SITE_KEY', '');
+  loginMock.mockReset();
+  render(<LoginForm />);
+  const submit = screen.getByRole('button', { name: 'login.submit' });
+  expect(submit).toBeDisabled();
+  fireEvent.submit(submit.closest('form')!);
+  expect(loginMock).not.toHaveBeenCalled();
+  vi.unstubAllEnvs();
+});
+
+it('mounts the widget and allows local login without a token when the development site key is absent', async () => {
+  vi.stubEnv('NODE_ENV', 'development');
+  vi.stubEnv('NEXT_PUBLIC_TURNSTILE_SITE_KEY', '');
+  try {
+    loginMock.mockReset().mockResolvedValue(undefined);
+    render(<LoginForm />);
+    expect(screen.getByText('Completar CAPTCHA')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('login.emailLabel'), { target: { value: 'demo@example.invalid' } });
+    fireEvent.change(screen.getByLabelText('login.passwordLabel'), { target: { value: 'synthetic' } });
+    fireEvent.click(screen.getByRole('button', { name: 'login.submit' }));
+    await waitFor(() => expect(loginMock).toHaveBeenCalledWith(
+      { email: 'demo@example.invalid', password: 'synthetic', captchaToken: undefined }, expect.any(Function),
+    ));
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });

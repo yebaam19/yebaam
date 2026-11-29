@@ -37,3 +37,8 @@ describe('approved destinations', () => {
 it.each(['/ellis', '/ellis.cano?tab=mascotas', '/user_name-1'])('preserves profile destination %s', (path) => {
   expect(sanitizeRedirectPath(path)).toBe(path);
 });
+
+it('keeps the normalized destination local to the app', () => {
+  expect(sanitizeRedirectPath('/feed/..//perfil', '/login')).toBe('/login');
+  expect(sanitizeRedirectPath('/', '/login')).toBe('/login');
+});

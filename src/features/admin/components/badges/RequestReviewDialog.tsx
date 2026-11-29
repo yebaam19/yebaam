@@ -24,6 +24,8 @@ function RequestReviewForm({ request, open, onClose }: Props) {
   const router = useRouter()
   const [urls, setUrls] = useState<string[]>([])
   const [loadingUrls, setLoadingUrls] = useState(request.supportingCfImageIds.length > 0)
+  const [failedUrls, setFailedUrls] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const [reason, setReason] = useState('')
   const [overrideMissingEvidence, setOverrideMissingEvidence] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -37,15 +39,21 @@ function RequestReviewForm({ request, open, onClose }: Props) {
     if (request.supportingCfImageIds.length === 0) return
     let cancelled = false
     ;(async () => {
-      const res = await getBadgeRequestSupportingUrls(request.id)
-      if (cancelled) return
-      setUrls(res.ok ? res.data : [])
-      setLoadingUrls(false)
+      try {
+        const res = await getBadgeRequestSupportingUrls(request.id)
+        if (cancelled) return
+        if (res.ok) setUrls(res.data)
+        setFailedUrls(!res.ok || res.unavailable > 0)
+      } catch {
+        if (!cancelled) setFailedUrls(true)
+      } finally {
+        if (!cancelled) setLoadingUrls(false)
+      }
     })()
     return () => {
       cancelled = true
     }
-  }, [open, request.id, request.supportingCfImageIds.length])
+  }, [open, request.id, request.supportingCfImageIds.length, attempt])
 
   if (!open) return null
 
@@ -125,6 +133,13 @@ function RequestReviewForm({ request, open, onClose }: Props) {
             <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
               Documentos de soporte
             </h3>
+            {failedUrls && <p role="status" className="mt-1 text-sm">
+              Algunos documentos no están disponibles.{' '}
+              <button type="button" disabled={loadingUrls} className="underline" onClick={() => {
+                setLoadingUrls(true)
+                setAttempt((value) => value + 1)
+              }}>Reintentar</button>
+            </p>}
             {request.supportingCfImageIds.length === 0 ? (
               missingEvidence ? (
                 <div className="mt-1 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200">

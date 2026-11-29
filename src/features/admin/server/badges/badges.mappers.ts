@@ -51,7 +51,7 @@ export function fullName(
 /** Map a raw badge row + its aggregated counts to the admin view-model. */
 export function mapBadgeRow(
   row: BadgeListRow,
-  counts: Record<string, { grants: number; requests: number }>,
+  counts: Record<string, { grants?: number; requests?: number }>,
 ): AdminBadgeRow {
   return {
     id: row.id,
@@ -69,8 +69,8 @@ export function mapBadgeRow(
     evidenceRequired: Boolean(row.evidence_required),
     isSystem: Boolean(row.is_system),
     deletedAt: row.deleted_at,
-    grantCount: counts[row.id]?.grants ?? 0,
-    pendingRequestCount: counts[row.id]?.requests ?? 0,
+    grantCount: counts[row.id]?.grants ?? null,
+    pendingRequestCount: counts[row.id]?.requests ?? null,
     createdAt: row.created_at,
     requirementsMd: row.requirements_md ?? '',
   }

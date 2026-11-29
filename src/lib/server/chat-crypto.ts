@@ -30,7 +30,7 @@ export const UNDECRYPTABLE_PLACEHOLDER = '[Mensaje cifrado]';
 type KeyRing = { primaryId: string; keys: Map<string, Buffer> };
 
 let cachedKeyRing: KeyRing | null | undefined;
-let warnedMissingKey = false;
+
 
 function parseKey(base64: string, label: string): Buffer | null {
   try {
@@ -61,6 +61,10 @@ function loadKeyRing(): KeyRing | null {
   }
 
   const primaryId = (process.env.CHAT_ENCRYPTION_KEY_ID ?? 'k1').trim();
+  if (!primaryId || primaryId.includes(':')) {
+    cachedKeyRing = null;
+    return null;
+  }
   const keys = new Map<string, Buffer>([[primaryId, primary]]);
 
   // Optional retired keys for rotation, format: "k0:<base64>,kOld:<base64>"
@@ -86,26 +90,11 @@ export function isEncryptedContent(value: unknown): value is string {
   return typeof value === 'string' && value.startsWith(ENC_PREFIX);
 }
 
-/**
- * Encrypt a message body for storage. Empty strings pass through (soft-delete
- * tombstones clear content to ''). If no key is configured we fail OPEN
- * (store plaintext, log loudly once) so chat keeps working before the env var
- * ships — the deploy runbook makes configuring the key step 1.
- */
-export function encryptChatContent(plaintext: string, conversationId: string): string {
+/** Null means the write must stop. Empty media-only bodies contain no text. */
+export function encryptChatContent(plaintext: string, conversationId: string): string | null {
   if (!plaintext) return plaintext;
   const ring = loadKeyRing();
-  if (!ring) {
-    if (!warnedMissingKey) {
-      warnedMissingKey = true;
-      console.error(
-        '[chat-crypto] CHAT_ENCRYPTION_KEY is not set — private messages are being stored in PLAINTEXT. ' +
-          'Generate one with: node -e "console.log(require(\'crypto\').randomBytes(32).toString(\'base64\'))"',
-      );
-    }
-    return plaintext;
-  }
-  if (isEncryptedContent(plaintext)) return plaintext; // never double-encrypt
+  if (!ring) return null;
 
   const iv = randomBytes(IV_BYTES);
   const cipher = createCipheriv('aes-256-gcm', ring.keys.get(ring.primaryId)!, iv);

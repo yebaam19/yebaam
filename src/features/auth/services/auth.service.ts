@@ -1,4 +1,5 @@
 import { createClient } from '@/utils/supabase/client';
+import { requiresLoginCaptcha } from '@/lib/auth/login-captcha';
 import { sanitizeRedirectPath } from '@/lib/auth/safe-redirect';
 import { isAuthConnectionError } from '@/lib/auth/connection-error';
 import { parseISODate } from '@/lib/utils/date';
@@ -95,6 +96,9 @@ export class AuthService {
   async login(credentials: LoginDTO, onSessionReady?: () => void): Promise<AuthResponseDTO> {
     if (!credentials.email) {
       throw new Error('Email is required to sign in');
+    }
+    if (requiresLoginCaptcha() && !credentials.captchaToken?.trim()) {
+      throw new Error('Completa la verificación de seguridad para continuar.');
     }
     const { data, error } = await this.supabase.auth.signInWithPassword({
       email: credentials.email,

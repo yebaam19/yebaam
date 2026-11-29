@@ -79,14 +79,15 @@ export type CloudflareImageProvenance = {
  * when the image does not exist (a deleted or invented id), which callers
  * should treat exactly like "not yours".
  */
-export async function getImageProvenance(id: string): Promise<CloudflareImageProvenance | null> {
+export async function getImageProvenance(id: string, options?: { reportUnavailable?: boolean }): Promise<CloudflareImageProvenance | null> {
   const { accountId, apiToken } = creds();
   const safeId = assertImageId(id);
   const res = await fetch(`${API_BASE}/accounts/${accountId}/images/v1/${safeId}`, {
     headers: { Authorization: `Bearer ${apiToken}` },
   });
-  if (!res.ok) return null;
-  const image = await unwrap<ImageResult>(res).catch(() => null);
+  if (res.status === 404 || (!res.ok && !options?.reportUnavailable)) return null;
+  const read = unwrap<ImageResult>(res);
+  const image = options?.reportUnavailable ? await read : await read.catch(() => null);
   if (!image) return null;
   const metadata = image.meta ?? image.metadata;
   return {

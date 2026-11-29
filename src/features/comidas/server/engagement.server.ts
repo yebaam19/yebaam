@@ -13,8 +13,8 @@ export interface EngagementState {
 }
 
 export interface CommunityPreviews {
-  customers: CommunityUserPreview[]
-  followers: CommunityUserPreview[]
+  customers: CommunityUserPreview[] | null
+  followers: CommunityUserPreview[] | null
 }
 
 const EMPTY: EngagementState = {
@@ -44,36 +44,31 @@ export const getFollowedBusinesses = cache(
       p_limit: limit,
     })
     if (error) {
-      // Degrades to an empty list in the UI either way — but a real RPC
-      // failure here must be visible to SRE, not indistinguishable from
-      // "this user just doesn't follow anyone".
       Sentry.captureException(error, { tags: { rpc: 'get_businesses_followed_by_user' } })
-      return []
+      throw new Error('No se pudieron cargar los negocios seguidos')
     }
     return (data ?? []) as Business[]
   }
 )
 
+export async function getCommunityPreview(businessId: string, kind: keyof CommunityPreviews) {
+  const rpc = kind === 'customers' ? 'get_business_customers_preview' : 'get_business_followers_preview'
+  try {
+    const client = await getServerClient()
+    const { data, error } = await client.rpc(rpc, { p_business_id: businessId, p_limit: 6 })
+    if (error) throw error
+    return (data ?? []) as CommunityUserPreview[]
+  } catch (error) {
+    Sentry.captureException(error, { tags: { rpc, businessId } })
+    return null
+  }
+}
+
 export const getBusinessCommunityPreviews = cache(
   async (businessId: string): Promise<CommunityPreviews> => {
-    const client = await getServerClient()
-    const [customersRes, followersRes] = await Promise.all([
-      client.rpc('get_business_customers_preview', { p_business_id: businessId, p_limit: 6 }),
-      client.rpc('get_business_followers_preview', { p_business_id: businessId, p_limit: 6 }),
+    const [customers, followers] = await Promise.all([
+      getCommunityPreview(businessId, 'customers'), getCommunityPreview(businessId, 'followers'),
     ])
-    // These two RPCs are flagged orphaned in the DB audit (no migration
-    // currently defines them) — until that's resolved, every call here
-    // fails with PGRST202. Reporting explicitly so the gap stays visible
-    // in Sentry instead of silently rendering as "no customers/followers yet".
-    if (customersRes.error) {
-      Sentry.captureException(customersRes.error, { tags: { rpc: 'get_business_customers_preview', businessId } })
-    }
-    if (followersRes.error) {
-      Sentry.captureException(followersRes.error, { tags: { rpc: 'get_business_followers_preview', businessId } })
-    }
-    return {
-      customers: (customersRes.data ?? []) as CommunityUserPreview[],
-      followers: (followersRes.data ?? []) as CommunityUserPreview[],
-    }
+    return { customers, followers }
   }
 )

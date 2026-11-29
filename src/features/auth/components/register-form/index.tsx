@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { TurnstileWidget, type TurnstileWidgetHandle } from '@/components/auth/TurnstileWidget';
 import { validatePasswordPolicy } from '@/lib/auth/password-policy';
 import { sanitizeRedirectPath } from '@/lib/auth/safe-redirect';
+import { setAuthEmail } from '@/features/auth/services/auth-email-handoff';
 import { NameFields } from './NameFields';
 import { BirthDateFields } from './BirthDateFields';
 import { GenderField } from './GenderField';
@@ -80,8 +81,7 @@ export function RegisterForm() {
       return;
     }
 
-    const turnstileEnabled = Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY);
-    if (turnstileEnabled && !captchaToken) {
+    if (!captchaToken) {
       toast.error(t('errors.turnstileRequired'));
       return;
     }
@@ -119,9 +119,10 @@ export function RegisterForm() {
       // pendingVerification: el email ya tenía un registro sin confirmar y se
       // reemitió el código — el mensaje del servidor explica esa situación.
       toast.success(response?.pendingVerification ? response.message : t('signup.successToast'));
-      const verifyParams = new URLSearchParams({ email: formData.email });
+      setAuthEmail('verify', formData.email);
+      const verifyParams = new URLSearchParams();
       if (redirectParam) verifyParams.set('redirect', sanitizeRedirectPath(redirectParam));
-      router.push(`/verify-email?${verifyParams.toString()}`);
+      router.push(verifyParams.size ? `/verify-email?${verifyParams}` : '/verify-email');
     } catch (err) {
       console.error('[RegisterForm] Error en registro:', err);
       toast.error((err instanceof Error && err.message) || t('signup.genericError'));

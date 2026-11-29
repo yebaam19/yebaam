@@ -13,7 +13,7 @@ beforeEach(() => { vi.resetAllMocks(); maybeSingle.mockResolvedValue({ data: nul
 describe('local login boundary', () => {
   it.each(['Invalid login credentials', 'Email not confirmed', 'User not found'])('redacts %s', async (message) => {
     signIn.mockResolvedValue({ data: null, error: { message } });
-    await expect(service.login({ email: 'synthetic@example.invalid', password: 'synthetic' }))
+    await expect(service.login({ email: 'synthetic@example.invalid', password: 'synthetic', captchaToken: 'fake-captcha' }))
       .rejects.toThrow('No se pudo iniciar sesión. Revisa tus credenciales e inténtalo de nuevo.');
   });
   it('keeps valid login and forwards the CAPTCHA', async () => {
@@ -39,7 +39,7 @@ it('logs fixed validation/configuration categories without credentials', async (
   const log = vi.spyOn(console, 'warn').mockImplementation(() => {});
   for (const [code, category] of [['invalid_credentials', 'validation'], ['unexpected_failure', 'provider_or_configuration']]) {
     signIn.mockResolvedValue({ data: null, error: { code, message: 'sensitive-provider-detail' } });
-    await service.login({ email: 'synthetic@example.invalid', password: 'synthetic-secret' }).catch(() => {});
+    await service.login({ email: 'synthetic@example.invalid', password: 'synthetic-secret', captchaToken: 'fake-captcha' }).catch(() => {});
     expect(log).toHaveBeenLastCalledWith('[auth] login_failed', { category });
   }
   expect(JSON.stringify(log.mock.calls)).not.toContain('synthetic-secret');
@@ -69,7 +69,7 @@ it('OAuth completion rejects an absent provider user', async () => {
 
 
 describe('login destination warming', () => {
-  const credentials = { email: 'synthetic@example.invalid', password: 'synthetic' };
+  const credentials = { email: 'synthetic@example.invalid', password: 'synthetic', captchaToken: 'fake-captcha' };
   it('starts only after authentication and overlaps the pending profile read', async () => {
     let finishProfile!: (value: { data: { username: string } }) => void;
     maybeSingle.mockReturnValue(new Promise((resolve) => { finishProfile = resolve; }));
@@ -97,4 +97,21 @@ describe('login destination warming', () => {
     const result = await service.login(credentials, () => { throw new Error('prefetch unavailable'); });
     expect(result.user.id).toBe('synthetic-user');
   });
+});
+
+it('rejects an absent CAPTCHA before sending credentials', async () => {
+  await expect(service.login({ email: 'demo@example.invalid', password: 'synthetic' })).rejects.toThrow();
+  expect(signIn).not.toHaveBeenCalled();
+});
+
+it('delegates local login to Supabase and honors its rejection without a widget', async () => {
+  vi.stubEnv('NODE_ENV', 'development');
+  vi.stubEnv('NEXT_PUBLIC_TURNSTILE_SITE_KEY', '');
+  try {
+    signIn.mockResolvedValue({ data: null, error: { code: 'captcha_failed' } });
+    await expect(service.login({ email: 'demo@example.invalid', password: 'synthetic' })).rejects.toThrow();
+    expect(signIn).toHaveBeenCalledWith({ email: 'demo@example.invalid', password: 'synthetic', options: undefined });
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });

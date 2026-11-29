@@ -6,14 +6,11 @@ import { HeroStats } from './HeroStats'
 import { HeroVisual } from './HeroVisual'
 
 interface Props {
-  stats?: {
-    businesses?: number
-    dishes?: number
-    interactions?: number
-  } | null
+  query?: string
+  count: number | null
 }
 
-export function HeroSection({ stats }: Props) {
+export function HeroSection({ count, query = '' }: Props) {
   return (
     <section
       className="relative overflow-hidden bg-white"
@@ -84,7 +81,7 @@ export function HeroSection({ stats }: Props) {
             </div>
 
             {/* Search */}
-            <HeroSearch />
+            <HeroSearch key={query} defaultValue={query} />
 
             {/* Category chips */}
             <HeroCategoryChips />
@@ -124,7 +121,7 @@ export function HeroSection({ stats }: Props) {
             </div>
 
             {/* Stats */}
-            <HeroStats stats={stats} />
+            <HeroStats count={count} query={query} />
           </div>
 
           {/* ── RIGHT COLUMN ── */}

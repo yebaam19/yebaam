@@ -17,18 +17,15 @@ interface PageProps {
 }
 
 export default async function NegociosPage({ searchParams }: PageProps) {
-  const { q } = await searchParams
+  const q = (await searchParams).q?.trim()
 
   const [{ data: businesses, count }, user] = await Promise.all([
     listBusinesses({ limit: 100, search: q || undefined }),
     getAuthUser().catch(() => null),
   ])
 
-  const followedIds = user
-    ? new Set((await getFollowedBusinesses()).map((b) => b.id))
-    : new Set<string>()
-
-  const total = count ?? businesses.length
+  const followedBusinesses = user ? await getFollowedBusinesses().catch(() => null) : []
+  const followedIds = followedBusinesses ? new Set(followedBusinesses.map((b) => b.id)) : undefined
 
   return (
     <>
@@ -65,20 +62,14 @@ export default async function NegociosPage({ searchParams }: PageProps) {
       </header>
 
       {/* ── Hero (sin búsqueda duplicada) ─────────────────────── */}
-      <HeroSection
-        stats={{
-          businesses: total,
-          dishes: businesses.reduce((acc, b) => acc + (b.review_count ?? 0), 0),
-          interactions: total * 8,
-        }}
-      />
+      <HeroSection query={q} count={count} />
 
       {/* ── Listado — filtro iniciado desde ?q= del Hero ─────── */}
+      {user && !followedIds && <p role="status">No se pudieron cargar los negocios que sigues.</p>}
       <NegociosList
         businesses={businesses}
-        totalCount={total}
         initialQuery={q ?? ''}
-        isAuthenticated={!!user}
+        isAuthenticated={!!user && !!followedIds}
         followedIds={followedIds}
       />
     </>

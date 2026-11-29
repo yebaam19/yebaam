@@ -65,5 +65,5 @@ export interface CatalogBadge {
   requirementsMd: string
   isSystem: boolean
   /** How many users currently hold this badge (active + accepted). */
-  grantCount: number
+  grantCount: number | null
 }

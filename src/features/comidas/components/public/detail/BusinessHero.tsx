@@ -1,9 +1,8 @@
 import Image from 'next/image'
 import Link from 'next/link'
-import { ArrowLeft, Globe, MapPin, MessageCircle, Phone, Share2, Star } from 'lucide-react'
+import { ArrowLeft, Globe, MapPin, MessageCircle, Phone, Star } from 'lucide-react'
 import type { BusinessDetail } from '../../../types'
 import { BusinessEngagementBar } from './BusinessEngagementBar'
-import { MobileFollowButton } from './MobileFollowButton'
 
 const CF_HASH = process.env.NEXT_PUBLIC_CLOUDFLARE_ACCOUNT_HASH ?? ''
 
@@ -206,6 +205,7 @@ export function BusinessHero({ business, engagement, isAdmin }: Props) {
         {engagement?.isAuthenticated && (
           <div className="mt-5 border-t border-neutral-100 pt-5">
             <BusinessEngagementBar
+              key={`${business.id}:${engagement.isFollowing}:${engagement.followersCount}`}
               businessId={business.id}
               businessName={business.name}
               initialIsFollowing={engagement.isFollowing}
@@ -222,59 +222,20 @@ export function BusinessHero({ business, engagement, isAdmin }: Props) {
   )
 }
 
-/* ── Mobile sticky bottom bar ─────────────────────────────────── */
-export function BusinessMobileBar({
-  business,
-  isAdmin,
-  isAuthenticated,
-  isFollowing,
-}: {
-  business: BusinessDetail
-  isAdmin?: boolean
-  isAuthenticated?: boolean
-  isFollowing?: boolean
-}) {
-  const whatsappUrl = business.whatsapp
-    ? `https://wa.me/${sanitizeWhatsApp(business.whatsapp)}?text=${encodeURIComponent(`Hola, vi tu negocio en Yebaam y me gustaría hacer una consulta.`)}`
-    : null
-
-  const showFollow = isAuthenticated && !isAdmin
-
+export function BusinessMobileBar({ business, isAdmin }: Pick<Props, 'business' | 'isAdmin'>) {
+  if (!isAdmin && !business.whatsapp) return null
   return (
-    <div className="fixed inset-x-0 bottom-0 z-40 flex items-center gap-2.5 border-t border-neutral-200/80 bg-white/95 px-4 py-3 backdrop-blur-md sm:hidden">
+    <div className="fixed inset-x-0 bottom-0 z-40 flex gap-2 border-t bg-white px-4 py-3 sm:hidden">
       {isAdmin && (
-        <Link
-          href={`/negocios/admin/${business.id}` as never}
-          className="inline-flex flex-1 items-center justify-center rounded-xl border border-neutral-200 bg-white py-3 text-sm font-semibold text-neutral-700 transition hover:bg-neutral-50"
-        >
+        <Link href={`/negocios/admin/${business.id}` as never} className="flex-1 rounded-xl border py-3 text-center font-semibold">
           Administrar
         </Link>
       )}
-
-      {showFollow && (
-        <MobileFollowButton
-          businessId={business.id}
-          initialIsFollowing={isFollowing ?? false}
-        />
-      )}
-
-      {whatsappUrl ? (
-        <a
-          href={whatsappUrl}
-          target="_blank"
-          rel="noreferrer"
-          className={[
-            'inline-flex items-center justify-center gap-2 rounded-xl bg-primary-700 py-3 text-sm font-semibold text-white transition hover:bg-primary-800',
-            showFollow ? 'px-4' : 'flex-1',
-          ].join(' ')}
-        >
-          <MessageCircle size={15} aria-hidden="true" />
-          {showFollow ? 'WhatsApp' : 'Contactar por WhatsApp'}
+      {business.whatsapp && (
+        <a href={`https://wa.me/${sanitizeWhatsApp(business.whatsapp)}?text=${encodeURIComponent(`Hola, vi tu negocio en Yebaam y me gustaría hacer una consulta.`)}`}
+          target="_blank" rel="noreferrer" className="flex-1 rounded-xl bg-primary-700 py-3 text-center font-semibold text-white">
+          Contactar por WhatsApp
         </a>
-      ) : !showFollow && (
-        <div className="flex-1 inline-flex items-center justify-center rounded-xl bg-neutral-100 py-3 text-sm text-neutral-400">
-          Sin contacto disponible
-        </div>
       )}
     </div>
   )

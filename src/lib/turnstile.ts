@@ -21,14 +21,11 @@ export async function verifyTurnstileToken(
   options: VerifyTurnstileOptions = {},
 ): Promise<{ ok: true } | { ok: false; reason: string }> {
   const secret = process.env.TURNSTILE_SECRET_KEY
-  if (!secret) {
-    if (process.env.NODE_ENV === 'production') {
-      return { ok: false, reason: 'TURNSTILE_SECRET_KEY missing on server' }
-    }
-    return { ok: true }
+  if (!secret?.trim()) {
+    return { ok: false, reason: 'Verificación de seguridad no disponible' }
   }
 
-  if (!token) {
+  if (!token?.trim()) {
     return { ok: false, reason: 'Falta el token CAPTCHA' }
   }
 

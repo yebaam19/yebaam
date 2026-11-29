@@ -55,7 +55,7 @@ export function SchoolDetail({ school, isAdmin = false }: Props) {
               { icon: <GraduationCap size={22} />, label: school.is_verified ? 'Escuela verificada' : 'Perfil activo' },
               { icon: <BookOpen size={22} />, label: `${programs.length} cursos` },
               { icon: <Users size={22} />, label: school.capacity ? `${school.capacity} cupos` : 'Cupos disponibles' },
-              { icon: <Star size={22} />, label: `${instructors.length || 1} docentes` },
+              { icon: <Star size={22} />, label: `${instructors.length} docente${instructors.length === 1 ? '' : 's'}` },
             ].map(({ icon, label }) => (
               <div key={label} className="rounded-xl border border-primary-100 bg-white p-5 text-center shadow-sm">
                 <span className="flex justify-center text-primary-700">{icon}</span>

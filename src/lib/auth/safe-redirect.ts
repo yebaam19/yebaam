@@ -28,7 +28,7 @@ export function sanitizeRedirectPath(
   try {
     const parsed = new URL(trimmed, 'http://localhost');
     if (parsed.protocol !== 'http:' || parsed.hostname !== 'localhost') return fallback;
-    if (/%2f/i.test(parsed.pathname)) return fallback;
+    if (parsed.pathname.startsWith('//') || /%2f/i.test(parsed.pathname)) return fallback;
     const pathname = decodeURIComponent(parsed.pathname);
     if (/[\x00-\x1f\x7f\\%]/.test(pathname)) return fallback;
     if (pathname.split('/').some((part) => part === '.' || part === '..')) return fallback;
@@ -36,6 +36,7 @@ export function sanitizeRedirectPath(
     const root = segments[0];
     // The product's /[username] route admits a single profile segment.
     // Keep punctuation used by email-derived usernames, excluding file endpoints.
+    if (!root) return fallback;
     const profile = segments.length === 1 && /^[\p{L}\p{N}_][\p{L}\p{N}_.-]*$/u.test(root)
       && !/\.(?:php|html?|json|xml|txt|js|css|png|ico)$/i.test(root);
     if (RESERVED.has(root) || (!DESTINATIONS.has(root) && !profile)) return fallback;

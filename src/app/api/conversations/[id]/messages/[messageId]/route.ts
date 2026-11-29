@@ -74,7 +74,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
 
   const { id: conversationId, messageId } = await context.params;
   const body = (await request.json().catch(() => ({}))) as { content?: string };
-  const content = (body.content ?? '').trim();
+  const content = typeof body?.content === 'string' ? body.content.trim() : '';
   if (!content) {
     return NextResponse.json({ error: 'content is required' }, { status: 400 });
   }
@@ -92,15 +92,20 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
   if (!senderId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   // Same policy gate as the send path: private conversations store ciphertext.
-  const { data: conv } = await client
+  const { data: conv, error: lookupError } = await client
     .from('conversations')
     .select('id, club_id')
     .eq('id', conversationId)
     .maybeSingle();
+  if (lookupError) return NextResponse.json({ error: 'Conversation unavailable' }, { status: 503 });
+  if (!conv) return NextResponse.json({ error: 'Conversation unavailable' }, { status: 403 });
   const storedContent =
-    conv && isPrivateConversation(conv as { club_id: string | null })
+    isPrivateConversation(conv as { club_id: string | null })
       ? encryptChatContent(content, conversationId)
       : content;
+  if (storedContent === null) {
+    return NextResponse.json({ error: 'Cifrado temporalmente no disponible' }, { status: 503 });
+  }
 
   const now = new Date().toISOString();
   const { data, error } = await client

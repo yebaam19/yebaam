@@ -9,7 +9,6 @@ type FilterTab = 'todos' | 'top' | 'whatsapp' | 'seguidos'
 
 interface Props {
   businesses: Business[]
-  totalCount: number
   /** Pre-populated from the Hero's ?q= URL param so the two search surfaces stay in sync. */
   initialQuery?: string
   isAuthenticated?: boolean
@@ -18,33 +17,35 @@ interface Props {
 
 export function NegociosList({
   businesses,
-  totalCount,
   initialQuery = '',
   isAuthenticated = false,
   followedIds,
 }: Props) {
   const [activeTab, setActiveTab] = useState<FilterTab>('todos')
 
+  const [confirmed, setConfirmed] = useState({ source: followedIds, ids: followedIds })
+  const ids = confirmed.source === followedIds ? confirmed.ids : followedIds
+
+  function updateFollowing(id: string, following: boolean) {
+    setConfirmed((previous) => {
+      const next = new Set(previous.source === followedIds ? previous.ids : followedIds)
+      if (following) next.add(id)
+      else next.delete(id)
+      return { source: followedIds, ids: next }
+    })
+  }
+
   const filtered = useMemo(() => {
     let list = businesses
-    if (initialQuery.trim()) {
-      const q = initialQuery.toLowerCase()
-      list = list.filter(
-        (b) =>
-          b.name.toLowerCase().includes(q) ||
-          (b.city ?? '').toLowerCase().includes(q) ||
-          (b.description ?? '').toLowerCase().includes(q),
-      )
-    }
     if (activeTab === 'top') list = list.filter((b) => Number(b.avg_rating) >= 4.5)
     if (activeTab === 'whatsapp') list = list.filter((b) => Boolean(b.whatsapp))
-    if (activeTab === 'seguidos') list = list.filter((b) => followedIds?.has(b.id))
+    if (activeTab === 'seguidos') list = list.filter((b) => ids?.has(b.id))
     return list
-  }, [businesses, initialQuery, activeTab, followedIds])
+  }, [businesses, activeTab, ids])
 
   const followedCount = useMemo(
-    () => businesses.filter((b) => followedIds?.has(b.id)).length,
-    [businesses, followedIds],
+    () => businesses.filter((b) => ids?.has(b.id)).length,
+    [businesses, ids],
   )
 
   const tabs: { id: FilterTab; label: string }[] = [
@@ -65,6 +66,7 @@ export function NegociosList({
             <button
               key={tab.id}
               type="button"
+              aria-pressed={activeTab === tab.id}
               onClick={() => setActiveTab(tab.id)}
               className={[
                 'rounded-full px-5 py-2 text-sm font-semibold transition-all duration-150',
@@ -77,6 +79,9 @@ export function NegociosList({
             </button>
           ))}
 
+          {initialQuery && (
+            <Link href="/negocios" className="text-sm underline">Limpiar búsqueda</Link>
+          )}
           <span className="ml-auto self-center text-xs text-neutral-400">
             {initialQuery
               ? `${filtered.length} resultado${filtered.length !== 1 ? 's' : ''} para "${initialQuery}"`
@@ -85,17 +90,18 @@ export function NegociosList({
         </div>
 
         {/* Results grid */}
-        {filtered.length === 0 && activeTab === 'seguidos' ? (
+        {filtered.length === 0 && activeTab === 'seguidos' && !initialQuery && !ids?.size ? (
           <EmptyStateFollowing onExplore={() => setActiveTab('todos')} />
         ) : filtered.length === 0 ? (
-          <EmptyState query={initialQuery} />
+          <EmptyState query={initialQuery} filtered={activeTab !== 'todos'} />
         ) : (
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {filtered.map((b) => (
               <BusinessCard
                 key={b.id}
                 business={b}
-                isFollowed={followedIds?.has(b.id)}
+                isFollowed={ids?.has(b.id)}
+                onFollowChange={updateFollowing}
                 isAuthenticated={isAuthenticated}
               />
             ))}
@@ -125,17 +131,17 @@ function EmptyStateFollowing({ onExplore }: { onExplore: () => void }) {
   )
 }
 
-function EmptyState({ query }: { query: string }) {
+function EmptyState({ query, filtered }: { query: string; filtered: boolean }) {
   return (
     <div className="flex flex-col items-center justify-center gap-4 py-24 text-center">
       <span className="text-5xl">🍽️</span>
       <p className="text-lg font-semibold text-neutral-700">
-        {query ? `Sin resultados para "${query}"` : 'No hay negocios registrados aún'}
+        {query ? `Sin resultados para "${query}"` : filtered ? 'No hay negocios que coincidan con este filtro' : 'No hay negocios registrados aún'}
       </p>
       <p className="max-w-sm text-sm text-neutral-500">
         {query
           ? 'Prueba buscando por categoría, ciudad u otro nombre.'
-          : 'Cuando se registren negocios aparecerán aquí.'}
+          : filtered ? 'Selecciona otro filtro para explorar.' : 'Cuando se registren negocios aparecerán aquí.'}
       </p>
       {query && (
         <Link

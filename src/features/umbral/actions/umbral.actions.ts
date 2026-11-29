@@ -55,14 +55,11 @@ export async function pronounceClave(rawAttempt: string): Promise<PronounceClave
     return { ok: false, error: 'rate_limited' };
   }
 
-  // AES-256-GCM at rest (same posture as chat content, Macro Art.8): people
-  // WILL type real secrets into a box that asks for "la clave", so the raw
-  // text never lands plaintext in the DB. AAD binds the ciphertext to its
-  // owner's row. Fail-open semantics (missing key → plaintext + loud log)
-  // match the chat write path.
+  const encryptedAttempt = encryptChatContent(attempt, `umbral:${user.id}`);
+  if (encryptedAttempt === null) return { ok: false, error: 'unknown' };
   const { error: insertError } = await client
     .from('umbral_attempts')
-    .insert({ user_id: user.id, attempt: encryptChatContent(attempt, `umbral:${user.id}`) });
+    .insert({ user_id: user.id, attempt: encryptedAttempt });
   if (insertError) {
     // The DB trigger is the firm cap (race-free, covers direct PostgREST);
     // the count above is just the cheap early exit.

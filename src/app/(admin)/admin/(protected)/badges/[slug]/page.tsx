@@ -73,11 +73,11 @@ export default async function EditBadgePage({ params }: PageProps) {
           <ul className="divide-y divide-neutral-200 text-sm dark:divide-neutral-800">
             <li className="flex justify-between px-3 py-2">
               <span className="text-neutral-500">Asignaciones activas</span>
-              <span className="font-semibold tabular-nums">{badge.grantCount}</span>
+              <span className="font-semibold tabular-nums">{badge.grantCount ?? 'No disponible'}</span>
             </li>
             <li className="flex justify-between px-3 py-2">
               <span className="text-neutral-500">Solicitudes pendientes</span>
-              <span className="font-semibold tabular-nums">{badge.pendingRequestCount}</span>
+              <span className="font-semibold tabular-nums">{badge.pendingRequestCount ?? 'No disponible'}</span>
             </li>
             <li className="flex justify-between px-3 py-2">
               <span className="text-neutral-500">Solicitable</span>

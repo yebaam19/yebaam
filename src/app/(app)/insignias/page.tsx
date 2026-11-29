@@ -74,6 +74,7 @@ function FilterChip({ href, active, label }: { href: string; active: boolean; la
   return (
     <Link
       href={href as Route}
+      aria-current={active ? 'page' : undefined}
       className={`rounded-full px-3 py-1 ${
         active
           ? 'bg-primary-600 text-white'

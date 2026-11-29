@@ -17,9 +17,9 @@ export function HeroSearch({ defaultValue = '' }: Props) {
   function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const q = value.trim()
-    if (!q) return
+    if (!q && !defaultValue) return
     startTransition(() => {
-      router.push(`/negocios?q=${encodeURIComponent(q)}`)
+      router.push(q ? `/negocios?q=${encodeURIComponent(q)}` : '/negocios')
     })
   }
 
@@ -62,7 +62,7 @@ export function HeroSearch({ defaultValue = '' }: Props) {
         <div className="shrink-0 p-1.5">
           <button
             type="submit"
-            disabled={isPending || !value.trim()}
+            disabled={isPending || (!value.trim() && !defaultValue)}
             aria-label="Buscar"
             className={[
               'flex items-center gap-2 rounded-xl px-5 py-2.5',

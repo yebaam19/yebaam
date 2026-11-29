@@ -23,8 +23,8 @@ export interface AdminBadgeRow {
   evidenceRequired: boolean
   isSystem: boolean
   deletedAt: string | null
-  grantCount: number
-  pendingRequestCount: number
+  grantCount: number | null
+  pendingRequestCount: number | null
   createdAt: string
   requirementsMd: string
 }

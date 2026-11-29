@@ -57,6 +57,12 @@ describe('idempotent message sends', () => {
       .mockResolvedValueOnce({ error: { code: '23505' } }).mockResolvedValueOnce({ data: null });
     expect((await request()).status).toBe(409);
   });
+  it('returns a retryable response before inserting when encryption is unavailable', async () => {
+    mocks.encrypt.mockReturnValue(null);
+    mocks.query.mockResolvedValueOnce({ data: { id: 'room', club_id: null } });
+    expect((await request()).status).toBe(503);
+    expect(mocks.insert).not.toHaveBeenCalled();
+  });
   it('verifies the caller even with an existing session token', async () => {
     mocks.user.mockResolvedValue({ data: { user: null } });
     expect((await request()).status).toBe(401);

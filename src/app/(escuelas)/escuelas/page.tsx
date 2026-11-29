@@ -4,6 +4,7 @@ import { ArrowLeft, GraduationCap, Settings } from 'lucide-react'
 import { listSchools, getMySchools } from '@/features/escuelas/server/school.server'
 import { getAuthUser } from '@/features/auth/actions/auth.actions'
 import { EscuelasList } from '@/features/escuelas/components/public/EscuelasList'
+import { MySchoolsLoadError } from '@/features/escuelas/components/public/MySchoolsLoadError'
 
 export const metadata: Metadata = {
   title: 'Escuelas de Artes | Yebaam',
@@ -17,10 +18,11 @@ interface PageProps {
 export default async function EscuelasPage({ searchParams }: PageProps) {
   const { q, city, category } = await searchParams
 
-  const [{ data: schools, count }, user, mySchools] = await Promise.all([
+  const [{ data: schools, count }, { user, mySchools }] = await Promise.all([
     listSchools({ limit: 100, search: q || undefined, city: city || undefined, category: category as never || undefined }),
-    getAuthUser().catch(() => null),
-    getMySchools().catch(() => []),
+    getAuthUser()
+      .then(async (user) => ({ user, mySchools: user ? await getMySchools().catch(() => null) : [] }))
+      .catch(() => ({ user: null, mySchools: null })),
   ])
 
   const total = count ?? schools.length
@@ -59,12 +61,12 @@ export default async function EscuelasPage({ searchParams }: PageProps) {
         </div>
       </header>
 
-      {/* Mis escuelas — only shown to users who administer at least one school */}
-      {mySchools.length > 0 && (
+      {(mySchools === null || mySchools.length > 0) && (
         <section className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 lg:px-8">
           <h2 className="mb-3 text-sm font-bold uppercase tracking-widest text-neutral-500">Mis escuelas</h2>
           <div className="flex flex-wrap gap-3">
-            {mySchools.map((s) => (
+            {mySchools === null && <MySchoolsLoadError />}
+            {mySchools?.map((s) => (
               <Link
                 key={s.id}
                 href={`/escuelas/admin/${s.id}` as never}

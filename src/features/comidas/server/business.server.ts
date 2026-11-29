@@ -1,3 +1,4 @@
+import { getMenusByBusiness } from './menu.server'
 import { cache } from 'react'
 import * as Sentry from '@sentry/nextjs'
 import { getServerClient } from '@/utils/supabase/server'
@@ -24,21 +25,32 @@ export const listBusinesses = cache(async (filters: BusinessFilters = {}) => {
     p_limit:    limit,
   })
   if (error) throw new Error(error.message)
-  const r = (result ?? { data: [], count: 0 }) as { data: Business[]; count: number }
-  return { data: r.data ?? [], count: r.count ?? 0 }
+  const resultCount: unknown = result?.count
+  const count = typeof resultCount === 'number' && Number.isSafeInteger(resultCount) && resultCount >= 0
+    ? resultCount
+    : null
+  return { data: (result?.data ?? []) as Business[], count }
 })
 
-export const getBusinessBySlug = cache(async (slug: string): Promise<BusinessDetail | null> => {
+export const getBusinessSummaryBySlug = cache(async (slug: string): Promise<BusinessDetail | null> => {
   const client = await getServerClient()
   const { data: raw, error } = await client.rpc('get_business_by_slug', { p_slug: slug })
   if (error) throw new Error(error.message)
   // get_business_by_slug is declared RETURNS TABLE, so supabase-js gives back an array
   const base = Array.isArray(raw) ? (raw[0] ?? null) : raw
-  if (!base) return null
+  return base as BusinessDetail | null
+})
 
-  const bid = (base as { id: string }).id
+export const getBusinessBySlug = cache(async (slug: string) => {
+  const base = await getBusinessSummaryBySlug(slug)
+  if (!base) return null
+  const client = await getServerClient()
+  const bid = base.id
   const [menus, media, reviews, promotions, faqs, posts] = await Promise.all([
-    client.rpc('get_menus_by_business',      { p_business_id: bid }).then((r) => r.data ?? []),
+    getMenusByBusiness(bid).catch((error) => {
+      Sentry.captureException(error, { tags: { rpc: 'get_menus_by_business' } })
+      return null
+    }),
     client.rpc('get_media_by_business',      { p_business_id: bid }).then((r) => r.data ?? []),
     client.rpc('get_reviews_by_business',    { p_business_id: bid }).then((r) => r.data ?? []),
     client.rpc('get_promotions_by_business', { p_business_id: bid }).then((r) => r.data ?? []),
@@ -47,8 +59,9 @@ export const getBusinessBySlug = cache(async (slug: string): Promise<BusinessDet
   ])
 
   return {
-    ...(base as unknown as BusinessDetail),
-    menus:        menus        as BusinessDetail['menus'],
+    ...base,
+    menus: menus ?? undefined,
+    menuUnavailable: menus === null,
     media_assets: media        as BusinessDetail['media_assets'],
     reviews:      reviews      as BusinessDetail['reviews'],
     promotions:   promotions   as BusinessDetail['promotions'],

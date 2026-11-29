@@ -1,6 +1,25 @@
 import Image from 'next/image'
+import { safeExternalHref } from '@/lib/safe-href'
 import { cfImageUrl } from './BusinessHero'
 import type { Promotion } from '../../../types'
+
+function PromotionAction({ promotion }: { promotion: Promotion }) {
+  const href = safeExternalHref(promotion.cta_url)
+  if (!href || !promotion.cta_label) return null
+
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer"
+      onClick={(event) => {
+        if (!window.confirm('Vas a salir de Yebaam. El negocio se encarga de la compra, el pago y la entrega. ¿Quieres continuar?')) {
+          event.preventDefault()
+        }
+      }}
+      className="mt-5 inline-flex items-center justify-center rounded-2xl bg-primary-700 px-6 py-3 text-sm font-semibold text-white transition hover:bg-primary-800"
+    >
+      {promotion.cta_label}
+    </a>
+  )
+}
 
 function formatDate(iso: string | null) {
   if (!iso) return null
@@ -65,14 +84,7 @@ export function BusinessPromosTab({ promotions, businessName }: Props) {
                 </span>
               )}
             </div>
-            {featured.cta_url && featured.cta_label && (
-              <a
-                href={featured.cta_url} target="_blank" rel="noreferrer"
-                className="mt-5 inline-flex items-center justify-center rounded-2xl bg-primary-700 px-6 py-3 text-sm font-semibold text-white transition hover:bg-primary-800"
-              >
-                {featured.cta_label}
-              </a>
-            )}
+            <PromotionAction promotion={featured} />
           </div>
         </div>
       </div>
@@ -108,6 +120,7 @@ export function BusinessPromosTab({ promotions, businessName }: Props) {
                   {promo.ends_at && (
                     <p className="text-xs text-neutral-500">Vigente hasta: {formatDate(promo.ends_at)}</p>
                   )}
+                  <PromotionAction promotion={promo} />
                 </div>
               </article>
             )

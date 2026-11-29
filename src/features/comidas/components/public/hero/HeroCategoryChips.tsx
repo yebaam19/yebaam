@@ -1,6 +1,4 @@
-'use client'
-
-import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 
 interface Category {
   label: string
@@ -20,8 +18,6 @@ const CATEGORIES: Category[] = [
 ]
 
 export function HeroCategoryChips() {
-  const router = useRouter()
-
   return (
     <nav aria-label="Categorías de comida">
       <p className="mb-3 text-xs font-medium uppercase tracking-widest text-neutral-400">
@@ -29,14 +25,11 @@ export function HeroCategoryChips() {
       </p>
       <div
         className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide"
-        role="list"
       >
         {CATEGORIES.map(({ label, emoji, query }) => (
-          <button
+          <Link
             key={label}
-            type="button"
-            role="listitem"
-            onClick={() => router.push(`/negocios?q=${encodeURIComponent(query)}`)}
+            href={`/negocios?q=${encodeURIComponent(query)}`}
             className={[
               'group flex shrink-0 items-center gap-2 rounded-xl border border-neutral-200 bg-white',
               'px-3.5 py-2 text-sm font-medium text-neutral-700',
@@ -54,7 +47,7 @@ export function HeroCategoryChips() {
               {emoji}
             </span>
             {label}
-          </button>
+          </Link>
         ))}
       </div>
     </nav>

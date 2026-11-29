@@ -1,6 +1,7 @@
 'use client'
 
 import { Turnstile, type TurnstileInstance } from '@marsidev/react-turnstile'
+import { useTranslations } from 'next-intl'
 import { forwardRef, useImperativeHandle, useRef } from 'react'
 
 interface TurnstileWidgetProps {
@@ -17,6 +18,7 @@ export interface TurnstileWidgetHandle {
 
 export const TurnstileWidget = forwardRef<TurnstileWidgetHandle, TurnstileWidgetProps>(
   function TurnstileWidget({ onSuccess, onExpire, onError, action, className }, ref) {
+    const t = useTranslations('auth')
     const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY
     const innerRef = useRef<TurnstileInstance | null>(null)
 
@@ -24,15 +26,14 @@ export const TurnstileWidget = forwardRef<TurnstileWidgetHandle, TurnstileWidget
       reset: () => innerRef.current?.reset(),
     }))
 
-    if (!siteKey) {
-      if (process.env.NODE_ENV !== 'production') {
-        return (
-          <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-700">
-            Turnstile site key no configurado (NEXT_PUBLIC_TURNSTILE_SITE_KEY).
-          </div>
-        )
-      }
-      return null
+    if (!siteKey?.trim()) {
+      return (
+        <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          {process.env.NODE_ENV === 'development'
+            ? 'Turnstile site key no configurado (NEXT_PUBLIC_TURNSTILE_SITE_KEY).'
+            : t('errors.turnstileUnavailable')}
+        </p>
+      )
     }
 
     return (

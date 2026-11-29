@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 
+import { getAuthEmail, setAuthEmail } from '@/features/auth/services/auth-email-handoff';
 import ButtonPrimary from '@/ui/ButtonPrimary';
 import { resetPasswordAction } from '@/features/auth/actions/password-recovery.actions';
 import { resetPasswordSchema } from '@/features/auth/validators/auth.schemas';
@@ -14,7 +15,7 @@ export function ResetPasswordForm() {
   const router = useRouter();
   const t = useTranslations('auth');
   const searchParams = useSearchParams();
-  const initialEmail = searchParams.get('email') ?? '';
+  const initialEmail = searchParams.get('email') || getAuthEmail('reset');
 
   const [email, setEmail] = useState(initialEmail);
   const [otp, setOtp] = useState('');
@@ -47,6 +48,7 @@ export function ResetPasswordForm() {
         return;
       }
       toast.success(t('passwordReset.resetSuccessToast'));
+      setAuthEmail('reset', '');
       router.push('/login?reset=true');
     } catch (err) {
       const msg = err instanceof Error ? err.message : t('passwordReset.resetUpdateError');

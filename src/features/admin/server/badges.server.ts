@@ -69,7 +69,7 @@ export const listAdminBadges = cache(async function listAdminBadges(params: {
   const { data, count, error } = await q.range(from, to)
   if (error) {
     console.error('[listAdminBadges]', error)
-    return { items: [], total: 0, page, pageSize }
+    throw new Error('No pudimos consultar las insignias.')
   }
   const rows = (data ?? []) as unknown as BadgeListRow[]
 
@@ -95,7 +95,7 @@ export const getAdminBadgeBySlug = cache(async function getAdminBadgeBySlug(
     .maybeSingle()
   if (error) {
     console.error('[getAdminBadgeBySlug]', error)
-    return null
+    throw new Error('No pudimos consultar la insignia.')
   }
   if (!data) return null
   const row = data as unknown as BadgeListRow

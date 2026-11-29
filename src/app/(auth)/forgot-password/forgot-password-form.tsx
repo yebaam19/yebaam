@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { useRef, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 
+import { setAuthEmail } from '@/features/auth/services/auth-email-handoff';
 import ButtonPrimary from '@/ui/ButtonPrimary';
 import { TurnstileWidget, type TurnstileWidgetHandle } from '@/components/auth/TurnstileWidget';
 import { requestPasswordResetAction } from '@/features/auth/actions/password-recovery.actions';
@@ -31,8 +32,7 @@ export function ForgotPasswordForm() {
       return;
     }
 
-    const turnstileEnabled = Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY);
-    if (turnstileEnabled && !captchaToken) {
+    if (!captchaToken) {
       setError(t('errors.turnstileRequired'));
       return;
     }
@@ -51,7 +51,8 @@ export function ForgotPasswordForm() {
         return;
       }
       toast.success(result.message);
-      router.push(`/reset-password?email=${encodeURIComponent(parsed.data.email)}`);
+      setAuthEmail('reset', parsed.data.email);
+      router.push('/reset-password');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : t('passwordReset.forgotSendError');
       setError(msg);

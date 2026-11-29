@@ -2,7 +2,8 @@
 
 import { useState } from 'react'
 import { useOptionalCurrentUser } from '@/features/auth/context/current-user.context'
-import type { BusinessDetail as TBusinessDetail, CommunityUserPreview } from '../../types'
+import type { BusinessDetail as TBusinessDetail } from '../../types'
+import type { CommunityPreviews } from '../../server/engagement.server'
 import { BusinessHero, BusinessMobileBar, type EngagementProps } from './detail/BusinessHero'
 import { BusinessTabNav, type BusinessTab } from './detail/BusinessTabNav'
 import { BusinessMenuTab } from './detail/BusinessMenuTab'
@@ -13,13 +14,10 @@ import { BusinessCommunitySection } from './detail/BusinessCommunitySection'
 import { BusinessPostsTab } from './detail/BusinessPostsTab'
 
 interface Props {
-  business: TBusinessDetail
+  business: TBusinessDetail & { menuUnavailable?: boolean }
   engagement?: EngagementProps
   isAdmin?: boolean
-  communityPreviews?: {
-    customers: CommunityUserPreview[]
-    followers: CommunityUserPreview[]
-  }
+  communityPreviews: CommunityPreviews
 }
 
 export function BusinessDetail({ business, engagement, isAdmin, communityPreviews }: Props) {
@@ -47,10 +45,12 @@ export function BusinessDetail({ business, engagement, isAdmin, communityPreview
         <BusinessHero business={business} engagement={engagement} isAdmin={isAdmin} />
         <BusinessTabNav active={activeTab} onChange={setActiveTab} counts={counts} />
 
-        <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-          {activeTab === 'menu' && (
+        <div id="business-tabpanel" role="tabpanel" aria-labelledby={`tab-${activeTab}`} tabIndex={0} className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+          {activeTab === 'menu' && (business.menuUnavailable ? (
+            <p role="status">No se pudo cargar la carta. Vuelve a intentarlo más tarde.</p>
+          ) : (
             <BusinessMenuTab menus={menus} businessName={business.name} />
-          )}
+          ))}
           {activeTab === 'promociones' && (
             <BusinessPromosTab promotions={promotions} businessName={business.name} />
           )}
@@ -68,11 +68,13 @@ export function BusinessDetail({ business, engagement, isAdmin, communityPreview
           )}
           {activeTab === 'comunidad' && (
             <BusinessCommunitySection
+              key={business.id}
+              businessSlug={business.slug}
               businessName={business.name}
-              customersCount={engagement?.customersCount ?? 0}
-              followersCount={engagement?.followersCount ?? 0}
-              customers={communityPreviews?.customers ?? []}
-              followers={communityPreviews?.followers ?? []}
+              customersCount={engagement?.customersCount}
+              followersCount={engagement?.followersCount}
+              customers={communityPreviews.customers}
+              followers={communityPreviews.followers}
             />
           )}
           {activeTab === 'novedades' && (
@@ -87,8 +89,6 @@ export function BusinessDetail({ business, engagement, isAdmin, communityPreview
       <BusinessMobileBar
         business={business}
         isAdmin={isAdmin}
-        isAuthenticated={engagement?.isAuthenticated}
-        isFollowing={engagement?.isFollowing}
       />
     </>
   )

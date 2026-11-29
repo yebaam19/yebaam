@@ -80,7 +80,7 @@ export const getMySchools = cache(async (): Promise<School[]> => {
   const { data, error } = await client.rpc('get_my_schools')
   if (error) {
     Sentry.captureException(error, { tags: { rpc: 'get_my_schools' } })
-    return []
+    throw new Error('No se pudieron cargar tus escuelas')
   }
   return (data ?? []) as School[]
 })

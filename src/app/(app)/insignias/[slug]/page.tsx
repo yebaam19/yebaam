@@ -11,6 +11,7 @@ import {
   getPublicBadgeBySlug,
   getViewerBadgeStatus,
 } from '@/features/badges/server/catalog.server'
+import { WithdrawBadgeButton } from '@/features/badges/components/WithdrawBadgeButton'
 import { RequestBadgeForm } from '@/features/badges/components/RequestBadgeForm'
 
 interface PageProps {
@@ -58,7 +59,7 @@ export default async function BadgeDetailPage({ params }: PageProps) {
           </p>
           <p className="mt-2 text-sm text-neutral-700 dark:text-neutral-300">{badge.description}</p>
           <p className="mt-1 text-xs text-neutral-500">
-            {badge.grantCount.toLocaleString('es-ES')} usuarios la han recibido.
+            {badge.grantCount === null ? 'Conteo no disponible' : `Asignaciones visibles: ${badge.grantCount.toLocaleString('es-ES')}`}
           </p>
         </div>
       </header>
@@ -83,12 +84,15 @@ export default async function BadgeDetailPage({ params }: PageProps) {
             Tienes una asignación pendiente de aceptar. Visita tu perfil para confirmarla.
           </div>
         )}
-        {viewerStatus === 'pendingRequest' && (
+        {typeof viewerStatus === 'object' && (
           <div className="rounded-md bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-            Tu solicitud está en revisión.
+            Tu solicitud está en revisión. <WithdrawBadgeButton requestId={viewerStatus.requestId} />
           </div>
         )}
-        {viewerStatus === 'none' &&
+        {viewerStatus === 'unavailable' && <p role="status">No pudimos consultar tu solicitud. Vuelve a cargar la página.</p>}
+        {viewerStatus === 'declined' && <p>Has rechazado esta asignación.</p>}
+        {viewerStatus === 'guest' && badge.requestable && <p>Inicia sesión para solicitar esta insignia.</p>}
+        {(viewerStatus === 'none' || (viewerStatus === 'guest' && !badge.requestable)) &&
           (badge.requestable ? (
             <RequestBadgeForm
               badgeSlug={badge.slug}

@@ -35,8 +35,9 @@ export function BusinessTabNav({ active, onChange, counts }: Props) {
         <div
           className="no-scrollbar flex gap-0 overflow-x-auto"
           role="tablist"
+          aria-label="Secciones del negocio"
         >
-          {TABS.map((tab) => {
+          {TABS.map((tab, index) => {
             const count = counts?.[tab.id]
             const isActive = active === tab.id
 
@@ -46,7 +47,22 @@ export function BusinessTabNav({ active, onChange, counts }: Props) {
                 type="button"
                 role="tab"
                 aria-selected={isActive}
-                aria-controls={`tab-panel-${tab.id}`}
+                aria-controls="business-tabpanel"
+                tabIndex={isActive ? 0 : -1}
+                onKeyDown={(event) => {
+                  const shortcuts: Partial<Record<string, number>> = {
+                    ArrowLeft: (index + TABS.length - 1) % TABS.length,
+                    ArrowRight: (index + 1) % TABS.length,
+                    Home: 0,
+                    End: TABS.length - 1,
+                  }
+                  const nextIndex = shortcuts[event.key]
+                  if (nextIndex === undefined) return
+                  event.preventDefault()
+                  const nextTab = TABS[nextIndex]
+                  onChange(nextTab.id)
+                  document.getElementById(`tab-${nextTab.id}`)?.focus()
+                }}
                 id={`tab-${tab.id}`}
                 onClick={() => onChange(tab.id)}
                 className={[

@@ -1,5 +1,6 @@
 'use client'
 
+import { getAuthEmail, setAuthEmail } from '@/features/auth/services/auth-email-handoff';
 import { authService } from '@/features/auth/services/auth.service'
 import { useAuthStore } from '@/features/auth/store/auth.store'
 import { TurnstileWidget, type TurnstileWidgetHandle } from '@/components/auth/TurnstileWidget'
@@ -19,7 +20,7 @@ export default function VerifyEmailForm() {
   const router = useRouter()
   const t = useTranslations('auth')
   const searchParams = useSearchParams()
-  const emailFromUrl = searchParams.get('email') || ''
+  const initialEmail = searchParams.get('email') || getAuthEmail('verify')
   // Post-login destination threaded from the signup form (e.g. /umbral).
   const redirectParam = searchParams.get('redirect')
 
@@ -27,16 +28,17 @@ export default function VerifyEmailForm() {
   const [captchaToken, setCaptchaToken] = useState<string | null>(null)
   const turnstileRef = useRef<TurnstileWidgetHandle | null>(null)
   const { resendOtp, isLoading: isResending } = useAuthStore()
-  const turnstileEnabled = Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY)
 
   const {
     register,
     handleSubmit,
+    getValues,
+    trigger,
     formState: { errors },
   } = useForm<VerifyEmailFormData>({
     resolver: zodResolver(verifyEmailSchema),
     defaultValues: {
-      email: emailFromUrl,
+      email: initialEmail,
     },
   })
 
@@ -48,7 +50,9 @@ export default function VerifyEmailForm() {
       toast.success(t('verifyEmail.successToast'))
 
       // Redirigir a login para que el usuario inicie sesión
-      const loginParams = new URLSearchParams({ email: data.email, verified: 'true' })
+      const loginParams = new URLSearchParams({ verified: 'true' })
+      setAuthEmail('verify', '')
+      setAuthEmail('login', data.email)
       if (redirectParam) loginParams.set('redirect', sanitizeRedirectPath(redirectParam))
       router.push(`/login?${loginParams.toString()}`)
     } catch (error) {
@@ -61,12 +65,13 @@ export default function VerifyEmailForm() {
   }
 
   const handleResendCode = async () => {
-    if (turnstileEnabled && !captchaToken) {
+    if (!(await trigger('email'))) return
+    if (!captchaToken) {
       toast.error(t('verifyEmail.turnstileResendError'))
       return
     }
     try {
-      await resendOtp({ email: emailFromUrl, captchaToken: captchaToken ?? undefined })
+      await resendOtp({ email: getValues('email'), captchaToken: captchaToken ?? undefined })
       toast.success(t('verifyEmail.resendSuccessToast'))
     } catch (error) {
       const err = error as { response?: { data?: { message?: string } }; message?: string }
@@ -96,12 +101,16 @@ export default function VerifyEmailForm() {
         </div>
         <h2 className="mb-3 text-3xl font-bold text-gray-900">{t('verifyEmail.title')}</h2>
         <p className="mb-1 text-base text-gray-600">{t('verifyEmail.codeSentTo')}</p>
-        <p className="text-base font-semibold text-gray-900">{emailFromUrl}</p>
+
       </div>
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-        {/* Email (readonly/hidden) */}
-        <input type="hidden" {...register('email')} />
+        <label className="block text-sm font-medium">
+          {t('login.emailLabel')}
+          <input type="email" autoComplete="email" required {...register('email')}
+            className="mt-2 w-full rounded-lg border border-gray-300 px-4 py-3" />
+        </label>
+        {errors.email && <p role="alert">{errors.email.message}</p>}
 
         {/* OTP Code */}
         <div>
@@ -167,7 +176,7 @@ export default function VerifyEmailForm() {
             <button
               type="button"
               onClick={handleResendCode}
-              disabled={isResending || (turnstileEnabled && !captchaToken)}
+              disabled={isResending || !captchaToken}
               className="text-sm font-medium text-green-600 transition-colors hover:text-green-700 hover:underline disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isResending ? (

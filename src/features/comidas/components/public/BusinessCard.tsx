@@ -42,12 +42,13 @@ const CATEGORY_EMOJI: Record<string, string> = {
 interface Props {
   business: Business
   isFollowed?: boolean
+  onFollowChange?: (id: string, following: boolean) => void
   isAuthenticated?: boolean
 }
 
-export function BusinessCard({ business, isFollowed = false, isAuthenticated = false }: Props) {
-  const [following, setFollowing] = useState(isFollowed)
+export function BusinessCard({ business, isFollowed: following = false, isAuthenticated = false, onFollowChange }: Props) {
   const [isPending, setIsPending] = useState(false)
+  const [error, setError] = useState(false)
 
   const imgUrl = cfImageUrl(business.profile_cf_image_id)
   const emoji = CATEGORY_EMOJI[business.category] ?? '🍽️'
@@ -64,17 +65,17 @@ export function BusinessCard({ business, isFollowed = false, isAuthenticated = f
     e.preventDefault()
     e.stopPropagation()
     if (isPending || !isAuthenticated) return
+    setError(false)
     setIsPending(true)
-    setFollowing((prev) => !prev)
     try {
       const result = await toggleFollow(business.id)
-      setFollowing(result.is_following)
+      onFollowChange?.(business.id, result.is_following)
     } catch {
-      setFollowing((prev) => !prev)
+      setError(true)
     } finally {
       setIsPending(false)
     }
-  }, [business.id, isAuthenticated, isPending])
+  }, [business.id, isAuthenticated, isPending, onFollowChange])
 
   return (
     <article className="group relative overflow-hidden rounded-2xl bg-white shadow-[0_2px_12px_rgba(0,0,0,0.06)] ring-1 ring-neutral-950/5 transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_8px_32px_rgba(0,0,0,0.12)]">
@@ -163,6 +164,8 @@ export function BusinessCard({ business, isFollowed = false, isAuthenticated = f
           )}
         </div>
       </div>
+
+      {error && <p role="alert">No se pudo actualizar el seguimiento. Vuelve a intentarlo.</p>}
 
       {/* Body */}
       <div className="p-4">

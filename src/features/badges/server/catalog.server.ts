@@ -28,7 +28,7 @@ type Row = {
   is_system: boolean
 }
 
-async function fetchCatalog(filter: { slot?: string; category?: string }): Promise<CatalogBadge[]> {
+async function fetchCatalog(filter: { slot?: string; category?: string; slug?: string }): Promise<CatalogBadge[]> {
   const client = await getServerClient()
   let q = client
     .from('badges')
@@ -41,10 +41,11 @@ async function fetchCatalog(filter: { slot?: string; category?: string }): Promi
     .order('name', { ascending: true })
   if (filter.slot === 'insignia' || filter.slot === 'badge') q = q.eq('slot', filter.slot)
   if (filter.category) q = q.eq('category', filter.category)
+  if (filter.slug !== undefined) q = q.eq('slug', filter.slug)
   const { data, error } = await q
   if (error) {
     console.error('[catalog.fetchCatalog]', error)
-    return []
+    throw new Error('No se pudieron cargar las insignias.')
   }
   const rows = (data ?? []) as Row[]
   const counts = await fetchGrantCounts(rows.map((r) => r.id))
@@ -61,54 +62,47 @@ async function fetchCatalog(filter: { slot?: string; category?: string }): Promi
     evidenceRequired: Boolean(r.evidence_required),
     requirementsMd: r.requirements_md,
     isSystem: Boolean(r.is_system),
-    grantCount: counts[r.id] ?? 0,
+    grantCount: counts[r.id] ?? null,
   }))
 }
 
 async function fetchGrantCounts(badgeIds: string[]): Promise<Record<string, number>> {
-  const out: Record<string, number> = {}
-  if (badgeIds.length === 0) return out
-  for (const id of badgeIds) out[id] = 0
+  if (!badgeIds.length) return {}
   const client = await getServerClient()
   const { data, error } = await client
-    .from('user_badges')
-    .select('badge_id')
-    .in('badge_id', badgeIds)
-    .is('revoked_at', null)
-    .eq('acceptance_status', 'accepted')
-    .eq('is_hidden', false)
+    .from('badges')
+    .select('id, grants:user_badges!user_badges_badge_id_fkey(count)')
+    .in('id', badgeIds)
+    .is('grants.revoked_at', null)
+    .eq('grants.acceptance_status', 'accepted')
+    .eq('grants.is_hidden', false)
   if (error) {
     console.error('[catalog.fetchGrantCounts]', error)
-    return out
+    return {}
   }
-  for (const row of (data ?? []) as Array<{ badge_id: string }>) {
-    if (badgeIds.includes(row.badge_id)) out[row.badge_id] += 1
+  const counts: Record<string, number> = {}
+  for (const row of data ?? []) {
+    const count = row.grants?.[0]?.count
+    if (typeof count === 'number') counts[row.id] = count
   }
-  return out
+  return counts
 }
 
 export const listPublicBadgeCatalog = cache(
   async (filter: { slot?: string; category?: string } = {}) => fetchCatalog(filter),
 )
 
-export async function getPublicBadgeBySlug(slug: string): Promise<CatalogBadge | null> {
-  const list = await listPublicBadgeCatalog({})
-  return list.find((b) => b.slug === slug) ?? null
-}
+export const getPublicBadgeBySlug = cache(async (slug: string): Promise<CatalogBadge | null> => {
+  const rows = await fetchCatalog({ slug })
+  return rows[0] ?? null
+})
 
-/** Returns the viewer's relationship to a badge:
- *  - `holds`: an active accepted grant exists
- *  - `pendingGrant`: an active grant exists but is not yet accepted
- *  - `pendingRequest`: the viewer submitted a request that is still open
- *  - `none`: no relationship
- *  Used by `/insignias/[slug]` to decide whether to render the request button.
- */
 export async function getViewerBadgeStatus(badgeId: string): Promise<
-  'holds' | 'pendingGrant' | 'pendingRequest' | 'none'
+  'holds' | 'pendingGrant' | { requestId: string } | 'none' | 'unavailable' | 'declined' | 'guest'
 > {
   const client = await getServerClient()
-  const { data: auth } = await client.auth.getUser()
-  if (!auth?.user) return 'none'
+  const { data: auth, error: authError } = await client.auth.getUser()
+  if (!auth?.user) return authError && authError.name !== 'AuthSessionMissingError' ? 'unavailable' : 'guest'
   const userId = auth.user.id
 
   const [grant, request] = await Promise.all([
@@ -127,9 +121,15 @@ export async function getViewerBadgeStatus(badgeId: string): Promise<
       .eq('status', 'pending')
       .maybeSingle(),
   ])
+  if (grant.error || request.error) return 'unavailable'
   if (grant.data) {
-    return grant.data.acceptance_status === 'accepted' ? 'holds' : 'pendingGrant'
+    switch (grant.data.acceptance_status) {
+      case 'declined': return 'declined'
+      case 'accepted': return 'holds'
+      case 'pending': return 'pendingGrant'
+      default: return 'unavailable'
+    }
   }
-  if (request.data) return 'pendingRequest'
+  if (request.data) return { requestId: request.data.id }
   return 'none'
 }

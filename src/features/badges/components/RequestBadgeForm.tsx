@@ -1,7 +1,6 @@
 'use client'
 
 import { useState, useTransition, type ChangeEvent } from 'react'
-import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { uploadService } from '@/lib/service/upload.service'
 import { requestBadge } from '@/features/badges/actions/requests.actions'
@@ -15,7 +14,6 @@ interface Props {
 
 interface UploadedDoc {
   cfImageId: string
-  url: string // empty when signed; we render only a filename then
   filename: string
 }
 
@@ -46,9 +44,9 @@ export function RequestBadgeForm({ badgeSlug, badgeName, evidenceRequired = fals
         const res = await uploadService.uploadImage(
           file,
           (p) => setProgress(p),
-          { requireSignedURLs: true },
+          { requireSignedURLs: true, source: 'badge-evidence' },
         )
-        setDocs((prev) => [...prev, { cfImageId: res.id, url: res.url, filename: file.name }])
+        setDocs((prev) => [...prev, { cfImageId: res.id, filename: file.name }])
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Error al subir')
       } finally {
@@ -67,7 +65,7 @@ export function RequestBadgeForm({ badgeSlug, badgeName, evidenceRequired = fals
         badgeSlug,
         reason: reason.trim(),
         supportingCfImageIds: docs.map((d) => d.cfImageId),
-      })
+      }).catch(() => ({ ok: false as const, error: 'No pudimos confirmar el envío. Conserva los adjuntos y vuelve a intentarlo.' }))
       if (!res.ok) {
         setError(
           res.error === 'evidence_requires_adult'
@@ -115,10 +113,11 @@ export function RequestBadgeForm({ badgeSlug, badgeName, evidenceRequired = fals
       )}
 
       <div>
-        <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
+        <label htmlFor="badge-reason" className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
           Motivo / contexto
         </label>
         <textarea
+          id="badge-reason"
           value={reason}
           onChange={(e) => setReason(e.target.value)}
           rows={4}
@@ -129,23 +128,20 @@ export function RequestBadgeForm({ badgeSlug, badgeName, evidenceRequired = fals
       </div>
 
       <div>
-        <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
+        <label htmlFor="badge-evidence" className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
           Documentos de soporte ({evidenceRequired ? 'mínimo 1, ' : ''}máx. {MAX_DOCS})
         </label>
         {docs.length > 0 && (
           <ul className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
             {docs.map((d, i) => (
               <li key={i} className="relative rounded-md border border-neutral-200 p-2 text-xs dark:border-neutral-800">
-                {d.url ? (
-                  <Image src={d.url} alt={d.filename} width={120} height={120} className="aspect-square w-full rounded object-cover" unoptimized />
-                ) : (
-                  <div className="flex aspect-square w-full items-center justify-center rounded bg-neutral-100 text-center dark:bg-neutral-800">
-                    Documento protegido
-                  </div>
-                )}
+                <div className="flex aspect-square w-full items-center justify-center rounded bg-neutral-100 text-center dark:bg-neutral-800">
+                  Documento protegido
+                </div>
                 <p className="mt-1 truncate">{d.filename}</p>
                 <button
                   type="button"
+                  aria-label={`Quitar ${d.filename}`}
                   onClick={() => setDocs((prev) => prev.filter((_, idx) => idx !== i))}
                   className="absolute top-1 right-1 rounded-full bg-black/60 px-1.5 text-[10px] text-white"
                 >
@@ -157,6 +153,7 @@ export function RequestBadgeForm({ badgeSlug, badgeName, evidenceRequired = fals
         )}
         {docs.length < MAX_DOCS && (
           <input
+            id="badge-evidence"
             type="file"
             accept="image/*"
             onChange={handleFile}
@@ -167,7 +164,7 @@ export function RequestBadgeForm({ badgeSlug, badgeName, evidenceRequired = fals
         {uploading && <p className="mt-1 text-xs text-neutral-500">Subiendo… {progress}%</p>}
       </div>
 
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
 
       <button
         type="submit"

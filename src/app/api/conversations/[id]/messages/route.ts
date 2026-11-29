@@ -181,6 +181,9 @@ export async function POST(
   const storedContent = isPrivateConversation(conv as { club_id: string | null })
     ? encryptChatContent(content, conversationId)
     : content;
+  if (storedContent === null) {
+    return NextResponse.json({ error: 'Cifrado temporalmente no disponible' }, { status: 503 });
+  }
 
   const { data: inserted, error } = await client
     .from('messages')

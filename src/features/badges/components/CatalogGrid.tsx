@@ -46,7 +46,7 @@ export function CatalogGrid({ items }: { items: CatalogBadge[] }) {
               </p>
             )}
             <div className="mt-3 flex items-center justify-between text-[11px] text-neutral-500">
-              <span>{b.grantCount.toLocaleString('es-ES')} usuarios</span>
+              <span>{b.grantCount === null ? 'Conteo no disponible' : `Asignaciones visibles: ${b.grantCount.toLocaleString('es-ES')}`}</span>
               {b.requestable && (
                 <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-semibold text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
                   Solicitable

@@ -1,6 +1,7 @@
 'use server'
 
 import { getServerClient } from '@/utils/supabase/server'
+import { validateBadgeEvidence } from '@/features/badges/server/evidence.server'
 import { signImageDeliveryUrl } from '@/lib/cloudflare/images'
 import { requirePlatformAdmin } from '@/features/admin/server/auth'
 
@@ -12,14 +13,14 @@ import { requirePlatformAdmin } from '@/features/admin/server/auth'
  */
 export async function getBadgeRequestSupportingUrls(
   requestId: string,
-): Promise<{ ok: true; data: string[] } | { ok: false; error: string }> {
+): Promise<{ ok: true; data: string[]; unavailable: number } | { ok: false; error: string }> {
   await requirePlatformAdmin()
   if (!requestId) return { ok: false, error: 'id_required' }
 
   const client = await getServerClient()
   const { data, error } = await client
     .from('badge_requests')
-    .select('supporting_cf_image_ids')
+    .select('user_id, supporting_cf_image_ids')
     .eq('id', requestId)
     .maybeSingle()
   if (error) return { ok: false, error: error.message }
@@ -29,6 +30,7 @@ export async function getBadgeRequestSupportingUrls(
   const urls = await Promise.all(
     ids.map(async (id) => {
       try {
+        if (await validateBadgeEvidence([id], data.user_id)) return ''
         return await signImageDeliveryUrl(id, { expirySeconds: 60 * 15 })
       } catch (err) {
         console.error('[getBadgeRequestSupportingUrls.sign]', err)
@@ -36,5 +38,5 @@ export async function getBadgeRequestSupportingUrls(
       }
     }),
   )
-  return { ok: true, data: urls.filter(Boolean) }
+  return { ok: true, data: urls.filter(Boolean), unavailable: urls.filter((url) => !url).length }
 }

@@ -11,7 +11,7 @@ interface Props {
 }
 
 export function BusinessGallery({ assets }: Props) {
-  const items = assets.filter((a) => a.cf_image_id || a.cf_video_uid).slice(0, 12)
+  const items = assets.filter((a) => a.cf_image_id || a.cf_video_uid)
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
 
   if (items.length === 0) {

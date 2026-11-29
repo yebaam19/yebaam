@@ -11,7 +11,7 @@ interface Props { assets: MediaAsset[] }
 export function SchoolGallery({ assets }: Props) {
   const images = assets.filter(
     (a) => a.cf_image_id && !['VIDEO_URL', 'VIDEO', 'REEL'].includes(a.type)
-  ).slice(0, 12)
+  )
 
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
 
@@ -66,17 +66,17 @@ export function SchoolGallery({ assets }: Props) {
         return (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-950/90 p-4"
             onClick={() => setLightboxIndex(null)}>
-            <button onClick={() => setLightboxIndex(null)}
+            <button aria-label="Cerrar" onClick={() => setLightboxIndex(null)}
               className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/25">
               <X size={20} />
             </button>
             {images.length > 1 && (
               <>
-                <button onClick={(e) => { e.stopPropagation(); prev() }}
+                <button aria-label="Anterior" onClick={(e) => { e.stopPropagation(); prev() }}
                   className="absolute left-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/25">
                   <ChevronLeft size={20} />
                 </button>
-                <button onClick={(e) => { e.stopPropagation(); next() }}
+                <button aria-label="Siguiente" onClick={(e) => { e.stopPropagation(); next() }}
                   className="absolute right-16 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/25">
                   <ChevronRight size={20} />
                 </button>

@@ -8,6 +8,8 @@ import { useEffect, useRef, useState, useTransition, type FormEvent } from 'reac
 import { toast } from 'sonner'
 import { TurnstileWidget, type TurnstileWidgetHandle } from '@/components/auth/TurnstileWidget'
 import { useAuthStore } from '../store/auth.store'
+import { getAuthEmail, setAuthEmail } from '@/features/auth/services/auth-email-handoff';
+import { requiresLoginCaptcha } from '@/lib/auth/login-captcha'
 import { sanitizeRedirectPath } from '@/lib/auth/safe-redirect'
 
 interface LoginFormProps {
@@ -21,25 +23,26 @@ export function LoginForm({ showForgotPassword = true }: LoginFormProps) {
   const { login, isLoading, error } = useAuthStore()
 
   // Pre-fill email if coming from verification
-  const emailFromUrl = searchParams.get('email') || ''
+  const initialEmail = searchParams.get('email') || (searchParams.get('verified') === 'true' ? getAuthEmail('login') : '')
   const verified = searchParams.get('verified') === 'true'
   const reset = searchParams.get('reset') === 'true'
   const redirectTo = sanitizeRedirectPath(searchParams.get('redirect'))
 
-  const [identifier, setIdentifier] = useState(emailFromUrl)
+  const [identifier, setIdentifier] = useState(initialEmail)
   const [password, setPassword] = useState('')
   const [captchaToken, setCaptchaToken] = useState<string | null>(null)
   const turnstileRef = useRef<TurnstileWidgetHandle | null>(null)
   const submittingRef = useRef(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isNavigating, startNavigation] = useTransition()
+  const captchaRequired = requiresLoginCaptcha()
   const busy = isLoading || isSubmitting || isNavigating
 
   useEffect(() => {
-    if (verified && emailFromUrl) {
+    if (verified) {
       toast.success(t('login.emailVerifiedToast'))
     }
-  }, [verified, emailFromUrl, t])
+  }, [verified, t])
 
   useEffect(() => {
     if (reset) {
@@ -60,8 +63,7 @@ export function LoginForm({ showForgotPassword = true }: LoginFormProps) {
     e.preventDefault()
     if (submittingRef.current || busy) return
 
-    const turnstileEnabled = Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY)
-    if (turnstileEnabled && !captchaToken) {
+    if (captchaRequired && !captchaToken) {
       toast.error(t('errors.turnstileRequired'))
       return
     }
@@ -75,6 +77,7 @@ export function LoginForm({ showForgotPassword = true }: LoginFormProps) {
         captchaToken: captchaToken ?? undefined,
       }, () => router.prefetch(redirectTo as Route))
 
+      setAuthEmail('login', '')
       toast.success(t('login.welcomeBack'))
       startNavigation(() => router.push(redirectTo as Route))
     } catch (err: unknown) {
@@ -152,7 +155,7 @@ export function LoginForm({ showForgotPassword = true }: LoginFormProps) {
       {/* Submit Button */}
       <button
         type="submit"
-        disabled={busy}
+        disabled={busy || (captchaRequired && !captchaToken)}
         className="w-full rounded-lg bg-yellow-500 px-4 py-3 font-semibold text-white shadow-md transition-colors hover:bg-yellow-600 focus:ring-2 focus:ring-yellow-500 focus:ring-offset-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
       >
         {busy ? (
