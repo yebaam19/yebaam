@@ -1,3 +1,4 @@
+import { useFormatter, useTranslations } from 'next-intl'
 import type { Review } from '../../../types'
 
 function renderStars(r: number) {
@@ -12,6 +13,8 @@ interface Props {
 }
 
 export function ReviewSummary({ reviews, avgRating, reviewCount }: Props) {
+  const t = useTranslations('businesses.foodDetail')
+  const format = useFormatter()
   const dist = [5, 4, 3, 2, 1].map((star) => ({
     star,
     count: reviews.filter((r) => Math.round(r.rating) === star).length,
@@ -23,11 +26,11 @@ export function ReviewSummary({ reviews, avgRating, reviewCount }: Props) {
         {/* Big score */}
         <div className="text-center sm:min-w-[120px]">
           <p className="text-6xl font-black tracking-tight text-neutral-950">
-            {avgRating.toFixed(1)}
+            {format.number(Number(avgRating ?? 0), { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
           </p>
           <p className="mt-1 text-xl text-amber-500">{renderStars(avgRating)}</p>
           <p className="mt-1 text-sm text-neutral-500">
-            {reviewCount} reseña{reviewCount !== 1 ? 's' : ''}
+            {t('reviewsCount', { count: reviewCount })}
           </p>
         </div>
 
@@ -57,7 +60,7 @@ export function ReviewSummary({ reviews, avgRating, reviewCount }: Props) {
       {reviewCount === 0 && (
         <div className="border-t border-neutral-100 px-6 py-4">
           <p className="text-sm text-neutral-500">
-            Este negocio está construyendo su reputación. Sé el primero en compartir tu experiencia.
+            {t('firstReview')}
           </p>
         </div>
       )}

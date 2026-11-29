@@ -1,6 +1,7 @@
 'use client'
 
 import { useTransition } from 'react'
+import { useTranslations } from 'next-intl'
 import { toast } from 'sonner'
 import { updateBusinessStatus } from '../../../actions/business.actions'
 
@@ -10,15 +11,17 @@ interface Props {
 }
 
 export function BusinessStatusToggle({ businessId, isActive }: Props) {
+  const t = useTranslations('businesses.directoryProfile')
+  const settings = useTranslations('businesses.directorySettings')
   const [isPending, start] = useTransition()
 
   function handleToggle() {
     start(async () => {
       try {
         await updateBusinessStatus(businessId, !isActive)
-        toast.success(isActive ? 'Negocio desactivado' : 'Negocio activado')
-      } catch (err) {
-        toast.error(err instanceof Error ? err.message : 'Error al cambiar estado')
+        toast.success(isActive ? t('off') : t('on'))
+      } catch {
+        toast.error(settings('failed'))
       }
     })
   }
@@ -27,6 +30,7 @@ export function BusinessStatusToggle({ businessId, isActive }: Props) {
     <button
       type="button"
       role="switch"
+      aria-label={t('visible')}
       aria-checked={isActive}
       disabled={isPending}
       onClick={handleToggle}

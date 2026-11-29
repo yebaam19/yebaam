@@ -1,3 +1,4 @@
+import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import Image from 'next/image'
 import type { MyBusiness } from '../../server/business.server'
@@ -11,6 +12,8 @@ export function MisNegociosCard({
   can_manage_posts,
   can_manage_promotions,
 }: MyBusiness) {
+  const t = useTranslations('businesses.directoryAdmin')
+  const category = useTranslations('businesses.directorySearch.categories')
   const adminBase = `/negocios/admin/${business.id}`
   const imgUrl = cfImageUrl(business.profile_cf_image_id)
 
@@ -44,17 +47,17 @@ export function MisNegociosCard({
             <h2 className="text-base font-semibold text-neutral-900 truncate">{business.name}</h2>
             {is_primary && (
               <span className="rounded-full bg-primary-50 px-2 py-0.5 text-xs font-medium text-primary-700">
-                Propietario
+                {t('owner')}
               </span>
             )}
             {!business.is_active && (
               <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-medium text-neutral-500">
-                Inactivo
+                {t('inactive')}
               </span>
             )}
           </div>
           <p className="mt-0.5 text-sm text-neutral-500">
-            {business.category}
+            {category.has(business.category) ? category(business.category) : business.category}
             {business.city ? ` · ${business.city}` : ''}
           </p>
         </div>
@@ -64,7 +67,7 @@ export function MisNegociosCard({
         href={adminBase as never}
         className="mb-3 flex w-full items-center justify-center rounded-xl bg-primary-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-800"
       >
-        Dashboard
+        {t('Dashboard')}
       </Link>
 
       <div className="flex flex-wrap gap-2">
@@ -74,14 +77,14 @@ export function MisNegociosCard({
             href={href as never}
             className="rounded-xl border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-700 transition hover:border-neutral-300 hover:bg-neutral-50"
           >
-            {label}
+            {t(label)}
           </Link>
         ))}
         <Link
           href={`/negocios/${business.slug}` as never}
           className="rounded-xl border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-400 transition hover:bg-neutral-50"
         >
-          Ver perfil ↗
+          {t('view')} ↗
         </Link>
       </div>
     </div>

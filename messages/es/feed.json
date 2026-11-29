@@ -40,7 +40,36 @@
     "updateError": "Error al actualizar la publicación",
     "uploadedCount": "{count} archivo(s) subido(s) exitosamente",
     "uploadOnlyMedia": "Solo se permiten archivos de imagen o video",
-    "uploadLimit": "Solo puedes subir hasta 10 archivos"
+    "uploadLimit": "Solo puedes subir hasta 10 archivos",
+    "background": "Color de fondo",
+    "contentMax": "Escribe un máximo de 5000 caracteres.",
+    "filePreview": "Vista previa {number}",
+    "removeFile": "Quitar {name}",
+    "createError": "No se pudo publicar. Vuelve a intentarlo.",
+    "filesAdded": "{count, plural, one {# archivo añadido} other {# archivos añadidos}}",
+    "uploadError": "No se pudieron subir los archivos. Vuelve a intentarlo.",
+    "fileType": "{name} tiene un formato no compatible.",
+    "fileSize": "{name} supera el límite de {size} MB.",
+    "oneVideo": "Solo puedes subir un video por publicación.",
+    "imageLimit": "Solo puedes subir {count} imágenes por publicación.",
+    "colors": {
+      "none": "Sin color",
+      "solid-red": "Rojo",
+      "solid-pink": "Rosa",
+      "solid-orange": "Naranja",
+      "solid-yellow": "Amarillo",
+      "solid-green": "Verde",
+      "solid-teal": "Verde azulado",
+      "solid-blue": "Azul",
+      "solid-indigo": "Índigo",
+      "solid-purple": "Morado",
+      "solid-magenta": "Magenta",
+      "solid-brown": "Marrón",
+      "solid-gray": "Gris",
+      "solid-navy": "Azul marino",
+      "solid-crimson": "Carmesí",
+      "solid-lime": "Lima"
+    }
   },
   "visibility": {
     "public": "Público",
@@ -100,7 +129,8 @@
     "errors": {
       "loadTitle": "Error al cargar posts",
       "loadFallback": "Ocurrió un error al cargar el feed. Por favor, intenta de nuevo."
-    }
+    },
+    "business": "Negocio"
   },
   "comments": {
     "inputPlaceholder": "Escribe un comentario...",

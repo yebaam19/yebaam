@@ -1,3 +1,4 @@
+import { getTranslations } from 'next-intl/server'
 import { notFound } from 'next/navigation'
 import { requireSession } from '@/lib/auth'
 import { getBusinessById, getMyAdminRecord } from '@/features/comidas/server/business.server'
@@ -11,6 +12,7 @@ interface Props {
 }
 
 export default async function AdminMediaPage({ params }: Props) {
+  const t = await getTranslations('businesses.directoryContent')
   await requireSession()
   const { businessId } = await params
 
@@ -20,7 +22,7 @@ export default async function AdminMediaPage({ params }: Props) {
   ])
   if (!business) notFound()
   if (!adminRecord?.can_manage_media) {
-    return <PermissionDenied businessId={businessId} section="galería multimedia" />
+    return <PermissionDenied businessId={businessId} section="media" />
   }
 
   const media = await getMediaByBusiness(businessId)
@@ -28,8 +30,8 @@ export default async function AdminMediaPage({ params }: Props) {
   return (
     <main className="mx-auto max-w-4xl px-4 py-8">
       <PageHeader
-        title="Galería"
-        subtitle={`Fotos y videos de ${business.name}`}
+        title={t('media')}
+        subtitle={t('photosFor', { name: business.name })}
       />
       <MediaUploader businessId={businessId} existing={media} />
     </main>

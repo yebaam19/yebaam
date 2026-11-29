@@ -1,3 +1,4 @@
+import { getTranslations } from 'next-intl/server'
 import { notFound } from 'next/navigation'
 import { requireSession } from '@/lib/auth'
 import { getBusinessById, getMyAdminRecord } from '@/features/comidas/server/business.server'
@@ -11,6 +12,7 @@ interface Props {
 }
 
 export default async function AdminPublicacionesPage({ params }: Props) {
+  const t = await getTranslations('businesses.directoryContent')
   await requireSession()
   const { businessId } = await params
 
@@ -20,14 +22,14 @@ export default async function AdminPublicacionesPage({ params }: Props) {
   ])
   if (!business) notFound()
   if (!adminRecord?.can_manage_posts) {
-    return <PermissionDenied businessId={businessId} section="publicaciones" />
+    return <PermissionDenied businessId={businessId} section="posts" />
   }
 
   return (
     <main className="mx-auto max-w-3xl px-4 py-8">
       <PageHeader
-        title="Publicaciones"
-        subtitle="Cada publicación aparece en el feed de tus seguidores"
+        title={t('posts')}
+        subtitle={t('postsInFeed')}
         action={
           <CreateBusinessPostButton
             businessId={businessId}

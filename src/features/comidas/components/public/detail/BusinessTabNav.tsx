@@ -1,5 +1,6 @@
 'use client'
 
+import { useTranslations } from 'next-intl'
 export type BusinessTab =
   | 'menu'
   | 'promociones'
@@ -9,14 +10,14 @@ export type BusinessTab =
   | 'novedades'
   | 'detalles'
 
-const TABS: { id: BusinessTab; label: string; emoji: string }[] = [
-  { id: 'menu',       label: 'Carta',       emoji: '🍽️' },
-  { id: 'novedades',  label: 'Novedades',   emoji: '📣' },
-  { id: 'promociones',label: 'Ofertas',     emoji: '🏷️' },
-  { id: 'fotos',      label: 'Fotos',       emoji: '📸' },
-  { id: 'reseñas',    label: 'Reseñas',     emoji: '⭐' },
-  { id: 'comunidad',  label: 'Comunidad',   emoji: '👥' },
-  { id: 'detalles',   label: 'Datos útiles',emoji: 'ℹ️' },
+const TABS: { id: BusinessTab; emoji: string }[] = [
+  { id: 'menu',       emoji: '🍽️' },
+  { id: 'novedades',  emoji: '📣' },
+  { id: 'promociones',emoji: '🏷️' },
+  { id: 'fotos',      emoji: '📸' },
+  { id: 'reseñas',    emoji: '⭐' },
+  { id: 'comunidad',  emoji: '👥' },
+  { id: 'detalles',   emoji: 'ℹ️' },
 ]
 
 interface Props {
@@ -26,16 +27,17 @@ interface Props {
 }
 
 export function BusinessTabNav({ active, onChange, counts }: Props) {
+  const t = useTranslations('businesses.foodDetail')
   return (
     <nav
       className="sticky top-0 z-30 border-b border-neutral-200/80 bg-white/95 backdrop-blur-md"
-      aria-label="Secciones del negocio"
+      aria-label={t('sections')}
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div
           className="no-scrollbar flex gap-0 overflow-x-auto"
           role="tablist"
-          aria-label="Secciones del negocio"
+          aria-label={t('sections')}
         >
           {TABS.map((tab, index) => {
             const count = counts?.[tab.id]
@@ -85,7 +87,7 @@ export function BusinessTabNav({ active, onChange, counts }: Props) {
                   {tab.emoji}
                 </span>
 
-                <span>{tab.label}</span>
+                <span>{t(tab.id)}</span>
 
                 {/* Count badge */}
                 {count !== undefined && count > 0 && (

@@ -1,5 +1,6 @@
+import { useTranslations } from 'next-intl';
 import { useState, useRef, ChangeEvent } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import type { PostFeeling, PostLocation, PostGif } from '@/app/(app)/feed/post/interfaces/post.interfaces';
@@ -11,13 +12,14 @@ import {
 } from '../validators/create-post.validator';
 
 export const useCreatePostForm = () => {
+  const t = useTranslations('feed.composer');
   // Form state
   const {
     register,
     handleSubmit,
     formState: { errors },
     reset,
-    watch,
+    control,
     setValue,
   } = useForm<CreatePostInput>({
     resolver: zodResolver(createPostSchema),
@@ -44,7 +46,7 @@ export const useCreatePostForm = () => {
   const [uploadProgress, setUploadProgress] = useState<number>(0);
   const [isUploading, setIsUploading] = useState(false);
 
-  const content = watch('content');
+  const content = useWatch({ control, name: 'content' });
 
   // File handlers
   const handleFileSelect = (e: ChangeEvent<HTMLInputElement>) => {
@@ -54,7 +56,7 @@ export const useCreatePostForm = () => {
 
     const { valid: validFiles, errors: validationErrors } = validateFiles(files, selectedFiles);
 
-    validationErrors.forEach(error => toast.error(error));
+    validationErrors.forEach(({ key, values }) => toast.error(t(key, values)));
 
     if (validFiles.length === 0) return;
 
@@ -65,7 +67,7 @@ export const useCreatePostForm = () => {
     setSelectedFiles(newFiles);
     setPreviewUrls([...previewUrls, ...newPreviews]);
     
-    toast.success(`${validFiles.length} archivo(s) agregado(s)`);
+    toast.success(t('filesAdded', { count: validFiles.length }));
   };
 
   const removeFile = (index: number) => {
@@ -110,12 +112,12 @@ export const useCreatePostForm = () => {
         thumbnailUrl: result.thumbnailUrl,
       }));
 
-      toast.success(`${selectedFiles.length} archivo(s) subido(s) exitosamente`);
+      toast.success(t('uploadedCount', { count: selectedFiles.length }));
       return mediaFiles;
     } catch (uploadError) {
       console.error('Error al subir archivos:', uploadError);
-      toast.error('Error al subir los archivos. Intenta de nuevo.');
-      throw uploadError;
+      toast.error(t('uploadError'));
+      return null;
     } finally {
       setIsUploading(false);
     }

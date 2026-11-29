@@ -50,14 +50,19 @@ export const validateFileSize = (file: File, maxSizeMB: number): boolean => {
 /**
  * Valida un conjunto de archivos
  */
+type FileValidationError = {
+  key: 'fileType' | 'fileSize' | 'oneVideo' | 'imageLimit'
+  values?: Record<string, string | number>
+}
+
 export const validateFiles = (
   files: File[],
   currentFiles: File[] = []
 ): {
   valid: File[];
-  errors: string[];
+  errors: FileValidationError[];
 } => {
-  const errors: string[] = [];
+  const errors: FileValidationError[] = [];
   const validFiles: File[] = [];
 
   files.forEach(file => {
@@ -65,13 +70,13 @@ export const validateFiles = (
     const isVideo = validateFileType(file, FILE_VALIDATION.ALLOWED_VIDEO_TYPES);
 
     if (!isImage && !isVideo) {
-      errors.push(`${file.name} no es un tipo de archivo válido`);
+      errors.push({ key: 'fileType', values: { name: file.name } });
       return;
     }
 
     const maxSize = isVideo ? FILE_VALIDATION.MAX_VIDEO_SIZE_MB : FILE_VALIDATION.MAX_IMAGE_SIZE_MB;
     if (!validateFileSize(file, maxSize)) {
-      errors.push(`${file.name} excede el tamaño máximo de ${maxSize}MB`);
+      errors.push({ key: 'fileSize', values: { name: file.name, size: maxSize } });
       return;
     }
 
@@ -83,11 +88,11 @@ export const validateFiles = (
   const hasVideo = validFiles.some(f => f.type.startsWith('video/'));
 
   if (hasVideo && totalFiles > 1) {
-    return { valid: [], errors: ['Solo puedes subir un video a la vez'] };
+    return { valid: [], errors: [{ key: 'oneVideo' }] };
   }
 
   if (!hasVideo && totalFiles > FILE_VALIDATION.MAX_IMAGES) {
-    return { valid: [], errors: [`Máximo ${FILE_VALIDATION.MAX_IMAGES} imágenes por post`] };
+    return { valid: [], errors: [{ key: 'imageLimit', values: { count: FILE_VALIDATION.MAX_IMAGES } }] };
   }
 
   return { valid: validFiles, errors };

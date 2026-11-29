@@ -23,9 +23,7 @@ type TimelineCache = { data: Post[]; fetchedAt: number };
  * other slices only via the combined PostState.
  */
 export const createMutationsSlice: StateCreator<PostState, [], [], MutationsSlice> = (set, get) => ({
-  /**
-   * Obtener timeline de posts (feed principal)
-   */
+  // Obtener timeline de posts (feed principal)
   fetchTimeline: async (filters?: GetPostsFilters) => {
     set({ isLoading: true, error: null });
     try {
@@ -47,9 +45,7 @@ export const createMutationsSlice: StateCreator<PostState, [], [], MutationsSlic
     }
   },
 
-  /**
-   * Obtener posts de un usuario específico
-   */
+  // Obtener posts de un usuario específico
   fetchUserPosts: async (userId: string, filters?: GetPostsFilters) => {
     set({ isLoading: true, error: null });
     try {
@@ -71,9 +67,7 @@ export const createMutationsSlice: StateCreator<PostState, [], [], MutationsSlic
     }
   },
 
-  /**
-   * Obtener mis posts
-   */
+  // Obtener mis posts
   fetchMyPosts: async (filters?: GetPostsFilters) => {
     set({ isLoading: true, error: null });
     try {
@@ -95,9 +89,7 @@ export const createMutationsSlice: StateCreator<PostState, [], [], MutationsSlic
     }
   },
 
-  /**
-   * Obtener un post por ID
-   */
+  // Obtener un post por ID
   fetchPostById: async (postId: string) => {
     set({ isLoading: true, error: null });
     try {
@@ -110,9 +102,7 @@ export const createMutationsSlice: StateCreator<PostState, [], [], MutationsSlic
     }
   },
 
-  /**
-   * Crear nuevo post
-   */
+  // Crear nuevo post
   createPost: async (data: CreatePostDTO) => {
     set({ isCreating: true, error: null });
     try {
@@ -152,19 +142,15 @@ export const createMutationsSlice: StateCreator<PostState, [], [], MutationsSlic
         );
       }
 
-      toast.success('Post creado exitosamente');
       return newPost;
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Error al crear post';
       set({ error: errorMessage, isCreating: false });
-      toast.error(errorMessage);
       return null;
     }
   },
 
-  /**
-   * Actualizar post existente
-   */
+  // Actualizar post existente
   updatePost: async (postId: string, data: UpdatePostDTO) => {
     set({ isLoading: true, error: null });
     try {
@@ -189,9 +175,7 @@ export const createMutationsSlice: StateCreator<PostState, [], [], MutationsSlic
     }
   },
 
-  /**
-   * Eliminar post
-   */
+  // Eliminar post
   deletePost: async (postId: string) => {
     try {
       // Capture businessId before removal — needed to mirror the deletion
@@ -222,9 +206,7 @@ export const createMutationsSlice: StateCreator<PostState, [], [], MutationsSlic
     }
   },
 
-  /**
-   * Reaccionar a un post
-   */
+  // Reaccionar a un post
   reactToPost: async (postId: string, reactionType: ReactionType) => {
     try {
       const updatedPost = await postService.react(postId, reactionType);

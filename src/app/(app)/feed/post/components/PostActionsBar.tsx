@@ -1,5 +1,6 @@
 'use client'
 
+import { useTranslations } from 'next-intl'
 import { PhotoIcon, UserGroupIcon, MapPinIcon, GifIcon } from '@/components/icons/heroicons-shim'
 import type { ChangeEvent } from 'react'
 import type { PostFeeling } from '../interfaces/post.interfaces'
@@ -35,6 +36,7 @@ export default function PostActionsBar({
   hasFiles,
   hasGif,
 }: PostActionsBarProps) {
+  const t = useTranslations('feed')
   const showColorPickerSection = !hasFiles && !hasGif
 
   return (
@@ -52,7 +54,7 @@ export default function PostActionsBar({
 
       {/* Action Buttons */}
       <div className="p-3">
-        <p className="mb-2 text-sm font-semibold text-neutral-900 dark:text-white">Agregar a tu publicación</p>
+        <p className="mb-2 text-sm font-semibold text-neutral-900 dark:text-white">{t('composer.addToPost')}</p>
         <div className="flex items-center gap-1">
           {/* Hidden file input */}
           <input
@@ -71,7 +73,7 @@ export default function PostActionsBar({
             onClick={() => fileInputRef.current?.click()}
             disabled={isDisabled || !!backgroundColor}
             className="rounded-full p-2 hover:bg-neutral-100 disabled:opacity-50 dark:hover:bg-neutral-800"
-            title={backgroundColor ? 'No disponible con color de fondo' : 'Foto/Video'}
+            title={backgroundColor ? t('post.addBar.photoUnavailable') : t('post.addBar.photo')}
           >
             <PhotoIcon className="h-6 w-6 text-green-600" />
           </button>
@@ -84,7 +86,7 @@ export default function PostActionsBar({
             type="button"
             disabled={true}
             className="rounded-full p-2 hover:bg-neutral-100 disabled:opacity-50 dark:hover:bg-neutral-800"
-            title="Etiquetar personas (Próximamente)"
+            title={t('post.addBar.tag')}
           >
             <UserGroupIcon className="h-6 w-6 text-blue-600" />
           </button>
@@ -94,7 +96,7 @@ export default function PostActionsBar({
             type="button"
             disabled={true}
             className="rounded-full p-2 hover:bg-neutral-100 disabled:opacity-50 dark:hover:bg-neutral-800"
-            title="Ubicación (Próximamente)"
+            title={t('post.addBar.location')}
           >
             <MapPinIcon className="h-6 w-6 text-red-600" />
           </button>
@@ -104,7 +106,7 @@ export default function PostActionsBar({
             type="button"
             disabled={true}
             className="rounded-full p-2 hover:bg-neutral-100 disabled:opacity-50 dark:hover:bg-neutral-800"
-            title="GIF (Próximamente)"
+            title={t('post.addBar.gif')}
           >
             <GifIcon className="h-6 w-6 text-purple-600" />
           </button>

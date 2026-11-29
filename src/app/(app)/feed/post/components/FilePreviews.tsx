@@ -1,3 +1,4 @@
+import { useTranslations } from 'next-intl';
 import { XMarkIcon } from '@/components/icons/heroicons-shim';
 import { PlayIcon } from '@/components/icons/heroicons-shim';
 import { cn } from '@/lib/utils';
@@ -9,6 +10,7 @@ interface FilePreviewsProps {
 }
 
 export default function FilePreviews({ previewUrls, selectedFiles, onRemove }: FilePreviewsProps) {
+  const t = useTranslations('feed.composer');
   if (previewUrls.length === 0) return null;
 
   return (
@@ -43,7 +45,7 @@ export default function FilePreviews({ previewUrls, selectedFiles, onRemove }: F
             ) : (
               <img
                 src={url}
-                alt={`Preview ${index + 1}`}
+                alt={t('filePreview', { number: index + 1 })}
                 className="h-full w-full object-cover"
                 decoding="async"
                 loading="lazy"
@@ -53,6 +55,7 @@ export default function FilePreviews({ previewUrls, selectedFiles, onRemove }: F
             {/* Remove button */}
             <button
               type="button"
+              aria-label={t('removeFile', { name: file.name })}
               onClick={() => onRemove(index)}
               className="absolute top-2 right-2 rounded-full bg-neutral-900/80 p-1.5 hover:bg-neutral-900 transition-colors"
             >

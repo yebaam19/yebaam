@@ -1,5 +1,6 @@
 'use client'
 
+import { useTranslations } from 'next-intl'
 import { useState } from 'react'
 import Image from 'next/image'
 import { X, ChevronLeft, ChevronRight } from 'lucide-react'
@@ -11,15 +12,16 @@ interface Props {
 }
 
 export function BusinessGallery({ assets }: Props) {
+  const t = useTranslations('businesses.foodDetail')
   const items = assets.filter((a) => a.cf_image_id || a.cf_video_uid)
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
 
   if (items.length === 0) {
     return (
       <div className="rounded-3xl border border-dashed border-neutral-300 bg-white p-10 text-center">
-        <h3 className="text-lg font-semibold text-neutral-900">Aún no hay contenido visual</h3>
+        <h3 className="text-lg font-semibold text-neutral-900">{t('galleryEmpty')}</h3>
         <p className="mt-2 text-sm text-neutral-500">
-          Cuando el negocio publique fotos o videos, los verás aquí.
+          {t('galleryHint')}
         </p>
       </div>
     )
@@ -49,7 +51,7 @@ export function BusinessGallery({ assets }: Props) {
               <div className="relative h-56 bg-primary-50">
                 {imgUrl ? (
                   <Image
-                    src={imgUrl} alt={item.alt_text || item.title || 'Foto del negocio'} fill
+                    src={imgUrl} alt={item.alt_text || item.title || t('photo')} fill
                     className="object-cover transition duration-300 group-hover:scale-[1.02]"
                     sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
                     unoptimized
@@ -61,11 +63,11 @@ export function BusinessGallery({ assets }: Props) {
                 )}
                 {/* Type badge */}
                 <span className="absolute left-3 top-3 rounded-full bg-white/90 px-2.5 py-0.5 text-xs font-semibold text-neutral-700 backdrop-blur-sm">
-                  {isVideo ? 'Video' : 'Imagen'}
+                  {isVideo ? 'Video' : t('image')}
                 </span>
                 {item.is_primary && (
                   <span className="absolute right-3 top-3 rounded-full bg-secondary-700/90 px-2.5 py-0.5 text-xs font-bold text-white">
-                    Principal
+                    {t('main')}
                   </span>
                 )}
                 {isVideo && (
@@ -78,9 +80,9 @@ export function BusinessGallery({ assets }: Props) {
               </div>
               <div className="p-4">
                 <p className="line-clamp-1 text-sm font-semibold text-neutral-900">
-                  {item.title || (isVideo ? 'Video del negocio' : 'Foto del negocio')}
+                  {item.title || (isVideo ? t('video') : t('photo'))}
                 </p>
-                <p className="mt-1 text-xs text-neutral-500">Abrir en detalle</p>
+                <p className="mt-1 text-xs text-neutral-500">{t('openDetail')}</p>
               </div>
             </button>
           )
@@ -99,7 +101,7 @@ export function BusinessGallery({ assets }: Props) {
             <button
               className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/25"
               onClick={() => setLightboxIndex(null)}
-              aria-label="Cerrar"
+              aria-label={t('close')}
             >
               <X size={20} />
             </button>
@@ -107,12 +109,12 @@ export function BusinessGallery({ assets }: Props) {
               <>
                 <button onClick={(e) => { e.stopPropagation(); prev() }}
                   className="absolute left-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/25"
-                  aria-label="Anterior">
+                  aria-label={t('previous')}>
                   <ChevronLeft size={20} />
                 </button>
                 <button onClick={(e) => { e.stopPropagation(); next() }}
                   className="absolute right-16 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/25"
-                  aria-label="Siguiente">
+                  aria-label={t('next')}>
                   <ChevronRight size={20} />
                 </button>
               </>
@@ -120,13 +122,13 @@ export function BusinessGallery({ assets }: Props) {
             <div className="relative max-h-[85vh] max-w-4xl w-full" onClick={(e) => e.stopPropagation()}>
               {imgUrl ? (
                 <Image
-                  src={imgUrl} alt={item?.title || 'Imagen'} width={1200} height={800}
+                  src={imgUrl} alt={item?.title || t('image')} width={1200} height={800}
                   className="max-h-[85vh] w-auto mx-auto rounded-2xl object-contain"
                   unoptimized
                 />
               ) : (
                 <div className="flex h-64 w-full items-center justify-center rounded-2xl bg-neutral-800 text-white/60">
-                  Sin preview disponible
+                  {t('noPreview')}
                 </div>
               )}
               {item?.title && (

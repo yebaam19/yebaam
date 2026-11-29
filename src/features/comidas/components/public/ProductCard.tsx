@@ -1,3 +1,5 @@
+import { useLocale, useTranslations } from 'next-intl'
+import { formatProductPrice } from '@/features/comidas/lib/format-product-price'
 import Link from 'next/link'
 import Image from 'next/image'
 
@@ -9,20 +11,13 @@ function cfImageUrl(id: string | null) {
   return `https://imagedelivery.net/${CF_HASH}/${id}/thumbnail`
 }
 
-function formatPrice(value: number) {
-  return new Intl.NumberFormat('es-CO', {
-    style: 'currency',
-    currency: 'COP',
-    maximumFractionDigits: 0,
-  }).format(value)
-}
-
 export interface ProductCardData {
   id: string
   slug?: string
   name: string
   cf_image_id?: string | null
   price: number
+  currency?: string | null
   description?: string | null
   category?: string | null
   is_active?: boolean
@@ -37,6 +32,8 @@ interface ProductCardProps {
 }
 
 export function ProductCard({ product, onQuickAction }: ProductCardProps) {
+  const t = useTranslations('businesses.foodProducts')
+  const locale = useLocale()
   const imageUrl = cfImageUrl(product.cf_image_id ?? null)
 
   return (
@@ -73,7 +70,7 @@ export function ProductCard({ product, onQuickAction }: ProductCardProps) {
               ? 'bg-emerald-500/90 text-white'
               : 'bg-neutral-200/90 text-neutral-700',
           ].join(' ')}>
-            {product.is_active !== false ? 'Disponible' : 'No disponible'}
+            {product.is_active !== false ? t('available') : t('unavailable')}
           </span>
         </div>
       </div>
@@ -87,7 +84,7 @@ export function ProductCard({ product, onQuickAction }: ProductCardProps) {
             )}
           </div>
           <span className="shrink-0 rounded-full bg-neutral-100 px-3 py-1 text-sm font-semibold text-neutral-700">
-            {formatPrice(product.price)}
+            {formatProductPrice(product.price, product.currency, locale)}
           </span>
         </div>
 
@@ -100,7 +97,7 @@ export function ProductCard({ product, onQuickAction }: ProductCardProps) {
             href={`/productos/${product.slug ?? product.id}` as never}
             className="flex-1 inline-flex items-center justify-center rounded-2xl bg-primary-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-800"
           >
-            Ver detalle
+            {t('details')}
           </Link>
           {onQuickAction && (
             <button
@@ -108,7 +105,7 @@ export function ProductCard({ product, onQuickAction }: ProductCardProps) {
               onClick={() => onQuickAction(product.id)}
               className="rounded-2xl border border-neutral-200 bg-white px-4 py-2.5 text-sm font-semibold text-neutral-700 transition hover:bg-neutral-50"
             >
-              Abrir
+              {t('open')}
             </button>
           )}
         </div>

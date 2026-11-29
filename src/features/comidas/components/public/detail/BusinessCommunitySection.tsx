@@ -1,5 +1,6 @@
 'use client'
 
+import { useTranslations } from 'next-intl'
 import { useState, useTransition } from 'react'
 import { Users, UserPlus, X } from 'lucide-react'
 
@@ -55,6 +56,7 @@ function CommunityCard({
   icon: React.ComponentType<{ size?: number; className?: string }>
   emptyMessage: string
 }) {
+  const t = useTranslations('businesses.foodDetail')
   const [recovered, setRecovered] = useState<CommunityUser[] | null>(null)
   const [open, setOpen] = useState(false)
   const [pending, startTransition] = useTransition()
@@ -82,9 +84,9 @@ function CommunityCard({
       <div className="mt-4">
         {users === null ? (
           <div>
-            <p role="status">No se pudieron cargar los {title.toLowerCase()}.</p>
+            <p role="status">{t('peopleError', { title: title.toLowerCase() })}</p>
             <button type="button" onClick={retry} disabled={pending} className="text-sm underline">
-              {pending ? 'Cargando…' : 'Reintentar'}
+              {pending ? t('loading') : t('retry')}
             </button>
           </div>
         ) : users.length > 0 ? (
@@ -96,7 +98,7 @@ function CommunityCard({
                 onClick={() => setOpen(true)}
                 className="w-full rounded-2xl border border-neutral-200 bg-white px-3 py-2 text-sm font-medium text-neutral-700 transition hover:bg-neutral-50"
               >
-                Ver {users.length} perfiles
+                {t('showProfiles', { count: users.length })}
               </button>
             )}
           </div>
@@ -120,6 +122,7 @@ function Modal({
   title: string
   users: CommunityUser[]
 }) {
+  const t = useTranslations('businesses.foodDetail')
   if (!open) return null
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-950/50 p-4">
@@ -130,7 +133,7 @@ function Modal({
             type="button"
             onClick={onClose}
             className="rounded-full p-1.5 text-neutral-500 hover:bg-neutral-100"
-            aria-label="Cerrar"
+            aria-label={t('close')}
           >
             <X size={18} />
           </button>
@@ -139,7 +142,7 @@ function Modal({
           {users.length > 0 ? (
             users.map((user) => <UserItem key={user.id} user={user} />)
           ) : (
-            <p className="text-center text-sm text-neutral-500">Aún no hay usuarios para mostrar</p>
+            <p className="text-center text-sm text-neutral-500">{t('noUsers')}</p>
           )}
         </div>
       </div>
@@ -156,31 +159,32 @@ export function BusinessCommunitySection({
   followers,
 }: BusinessCommunitySectionProps) {
 
+  const t = useTranslations('businesses.foodDetail')
   return (
     <section className="space-y-6">
       <div className="text-center">
-        <h2 className="text-2xl font-semibold text-neutral-900">Comunidad</h2>
-        <p className="mt-2 text-sm text-neutral-600">Personas que ya se conectan con {businessName}</p>
+        <h2 className="text-2xl font-semibold text-neutral-900">{t('comunidad')}</h2>
+        <p className="mt-2 text-sm text-neutral-600">{t('communityHint', { name: businessName })}</p>
       </div>
 
       <div className="grid gap-6 md:grid-cols-2">
         <CommunityCard
-          title="Clientes"
-          subtitle="Usuarios que ya forman parte de esta comunidad"
+          title={t('customers')}
+          subtitle={t('customerHint')}
           count={customersCount}
           users={customers}
           kind="customers" businessSlug={businessSlug}
           icon={Users}
-          emptyMessage="Este negocio aún no tiene clientes visibles"
+          emptyMessage={t('noCustomers')}
         />
         <CommunityCard
-          title="Seguidores"
-          subtitle="Usuarios interesados en novedades y ofertas"
+          title={t('followers')}
+          subtitle={t('followerHint')}
           count={followersCount}
           users={followers}
           kind="followers" businessSlug={businessSlug}
           icon={UserPlus}
-          emptyMessage="Este negocio aún no tiene seguidores visibles"
+          emptyMessage={t('noFollowers')}
         />
       </div>
 

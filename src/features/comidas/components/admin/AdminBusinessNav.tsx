@@ -1,5 +1,6 @@
 'use client'
 
+import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { cn } from '@/lib/utils'
@@ -21,10 +22,11 @@ interface Props {
 }
 
 export function AdminBusinessNav({ businessId }: Props) {
+  const t = useTranslations('businesses.directoryAdmin')
   const pathname = usePathname()
 
   return (
-    <nav aria-label="Secciones del panel" className="flex overflow-x-auto gap-1 pb-1">
+    <nav aria-label={t('nav')} className="flex overflow-x-auto gap-1 pb-1">
       {navItems.map(({ label, href }) => {
         const to = href(businessId)
         const isActive = to === `/negocios/admin/${businessId}`
@@ -32,7 +34,7 @@ export function AdminBusinessNav({ businessId }: Props) {
           : pathname.startsWith(to)
         return (
           <Link
-            key={label}
+            key={t(label)}
             href={to as never}
             className={cn(
               'shrink-0 rounded-xl px-4 py-2 text-sm font-medium transition-colors',
@@ -42,7 +44,7 @@ export function AdminBusinessNav({ businessId }: Props) {
             )}
             aria-current={isActive ? 'page' : undefined}
           >
-            {label}
+            {t(label)}
           </Link>
         )
       })}

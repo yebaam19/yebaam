@@ -1,5 +1,6 @@
 'use client'
 
+import { useTranslations } from 'next-intl'
 import { cn } from '@/lib/utils'
 import { ChevronDownIcon } from '@/components/icons/heroicons-shim'
 import { BACKGROUND_COLORS } from '../constants/post.constants'
@@ -19,6 +20,7 @@ export default function PostColorPicker({
   onColorChange,
   isDisabled,
 }: PostColorPickerProps) {
+  const t = useTranslations('feed.composer')
   return (
     <div className="border-b border-neutral-200 p-3 dark:border-neutral-800">
       <button
@@ -27,7 +29,7 @@ export default function PostColorPicker({
         disabled={isDisabled}
         className="flex w-full items-center justify-between text-sm font-semibold text-neutral-900 disabled:opacity-50 dark:text-white"
       >
-        <span>Color de fondo</span>
+        <span>{t('background')}</span>
         <ChevronDownIcon className={cn('h-4 w-4 transition-transform', showColorPicker && 'rotate-180')} />
       </button>
 
@@ -48,7 +50,7 @@ export default function PostColorPicker({
               style={{
                 backgroundColor: color.value,
               }}
-              title={color.name}
+              title={t(`colors.${color.id}`)}
             />
           ))}
         </div>

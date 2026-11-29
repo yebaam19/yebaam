@@ -1,3 +1,4 @@
+import { getTranslations } from 'next-intl/server'
 import { notFound } from 'next/navigation'
 import { requireSession } from '@/lib/auth'
 import { getBusinessById, getMyAdminRecord } from '@/features/comidas/server/business.server'
@@ -12,6 +13,7 @@ interface Props {
 
 export default async function AdminProductosPage({ params }: Props) {
   await requireSession()
+  const t = await getTranslations('businesses.foodProducts')
   const { businessId } = await params
 
   const [business, adminRecord] = await Promise.all([
@@ -20,7 +22,7 @@ export default async function AdminProductosPage({ params }: Props) {
   ])
   if (!business) notFound()
   if (!adminRecord?.can_manage_menu) {
-    return <PermissionDenied businessId={businessId} section="productos" />
+    return <PermissionDenied businessId={businessId} section="products" />
   }
 
   const menus = await getMenusByBusiness(businessId)
@@ -28,8 +30,8 @@ export default async function AdminProductosPage({ params }: Props) {
   return (
     <main className="mx-auto max-w-3xl px-4 py-8">
       <PageHeader
-        title="Productos"
-        subtitle={`Gestiona el catálogo de ${business.name}`}
+        title={t('products')}
+        subtitle={t('manageCatalog', { name: business.name })}
       />
       <ProductForm businessId={businessId} menus={menus} />
     </main>

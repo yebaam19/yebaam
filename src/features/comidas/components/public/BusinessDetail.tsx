@@ -1,10 +1,12 @@
 'use client'
 
+import { useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { useOptionalCurrentUser } from '@/features/auth/context/current-user.context'
 import type { BusinessDetail as TBusinessDetail } from '../../types'
 import type { CommunityPreviews } from '../../server/engagement.server'
 import { BusinessHero, BusinessMobileBar, type EngagementProps } from './detail/BusinessHero'
+import { DirectoryHours } from './detail/DirectoryHours'
 import { BusinessTabNav, type BusinessTab } from './detail/BusinessTabNav'
 import { BusinessMenuTab } from './detail/BusinessMenuTab'
 import { BusinessPromosTab } from './detail/BusinessPromosTab'
@@ -21,6 +23,7 @@ interface Props {
 }
 
 export function BusinessDetail({ business, engagement, isAdmin, communityPreviews }: Props) {
+  const t = useTranslations('businesses.foodDetail')
   const [activeTab, setActiveTab] = useState<BusinessTab>('menu')
   const [socialCount, setSocialCount] = useState(0)
   const currentUser = useOptionalCurrentUser()
@@ -43,11 +46,12 @@ export function BusinessDetail({ business, engagement, isAdmin, communityPreview
     <>
       <div className="min-h-screen bg-linear-to-br from-primary-50 via-white to-secondary-50/30 pb-24 sm:pb-8">
         <BusinessHero business={business} engagement={engagement} isAdmin={isAdmin} />
+        <DirectoryHours business={business} />
         <BusinessTabNav active={activeTab} onChange={setActiveTab} counts={counts} />
 
         <div id="business-tabpanel" role="tabpanel" aria-labelledby={`tab-${activeTab}`} tabIndex={0} className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
           {activeTab === 'menu' && (business.menuUnavailable ? (
-            <p role="status">No se pudo cargar la carta. Vuelve a intentarlo más tarde.</p>
+            <p role="status">{t('menuError')}</p>
           ) : (
             <BusinessMenuTab menus={menus} businessName={business.name} />
           ))}

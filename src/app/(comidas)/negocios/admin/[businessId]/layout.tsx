@@ -1,3 +1,4 @@
+import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { requireSession } from '@/lib/auth'
@@ -17,6 +18,7 @@ interface Props {
 }
 
 export default async function AdminBusinessLayout({ children, params }: Props) {
+  const t = await getTranslations('businesses.directoryAdmin')
   const { businessId } = await params
   await requireSession()
 
@@ -55,7 +57,7 @@ export default async function AdminBusinessLayout({ children, params }: Props) {
               href={`/negocios/${business.slug}` as never}
               className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-neutral-200 px-3 py-1.5 text-sm font-medium text-neutral-600 transition hover:bg-neutral-50"
             >
-              Ver perfil
+              {t('view')}
               <ExternalLink size={13} aria-hidden="true" />
             </Link>
           </div>

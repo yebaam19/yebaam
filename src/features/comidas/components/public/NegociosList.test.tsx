@@ -1,5 +1,8 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render as renderUI, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { NextIntlClientProvider } from 'next-intl'
+import messages from '../../../../../messages/es/businesses.json'
+import type { ReactElement } from 'react'
 import { NegociosList } from './NegociosList'
 import { BusinessCommunitySection } from './detail/BusinessCommunitySection'
 import { retryCommunityPreview, toggleFollow } from '../../actions/engagement.actions'
@@ -9,6 +12,10 @@ vi.mock('../../actions/engagement.actions', () => ({
   retryCommunityPreview: vi.fn(),
   toggleFollow: vi.fn(),
 }))
+
+function render(view: ReactElement) {
+  return renderUI(<NextIntlClientProvider locale="es" messages={{ businesses: messages }}>{view}</NextIntlClientProvider>)
+}
 
 const business = { id: 'b1', slug: 'luna', name: 'Luna', category: 'CAFE' } as Business
 

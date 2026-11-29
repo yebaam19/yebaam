@@ -29,7 +29,7 @@ const ProductSchema = z.object({
   description:       z.string().optional(),
   ingredients:       z.string().optional(),
   price:             z.coerce.number().nonnegative(),
-  currency:          z.string().max(3).optional(),
+  currency:          z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/).optional(),
   cf_image_id:       z.string().optional(),
   is_featured:       z.coerce.boolean().optional(),
   sort_order:        z.coerce.number().int().optional(),
@@ -37,7 +37,10 @@ const ProductSchema = z.object({
 
 export async function createProduct(formData: FormData) {
   const { client } = await requireSession()
-  const parsed = ProductSchema.safeParse(Object.fromEntries(formData))
+  const parsed = ProductSchema.safeParse({
+    ...Object.fromEntries(formData),
+    currency: formData.get('currency') ?? 'USD',
+  })
   if (!parsed.success) throw new Error('Datos inválidos: ' + parsed.error.message)
   await requireBusinessAdmin(parsed.data.business_id)
 

@@ -1,5 +1,6 @@
 'use client'
 
+import { useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { Heart, ShoppingBag, Bell, BellOff } from 'lucide-react'
 import { toggleFollow, toggleLike, toggleCustomer } from '../../../actions/engagement.actions'
@@ -33,6 +34,7 @@ export function BusinessEngagementBar({
   initialLikesCount = 0,
   initialCustomersCount = 0,
 }: Props) {
+  const t = useTranslations('businesses.foodDetail')
   const [isFollowing, setIsFollowing] = useState(initialIsFollowing)
   const [isLiked, setIsLiked] = useState(initialIsLiked)
   const [isCustomer, setIsCustomer] = useState(initialIsCustomer)
@@ -88,7 +90,7 @@ export function BusinessEngagementBar({
     <div
       className="flex flex-wrap gap-2"
       role="group"
-      aria-label={`Acciones sociales para ${businessName}`}
+      aria-label={t('socialActions', { name: businessName })}
     >
       {/* Follow — primary, dominant CTA */}
       <button
@@ -96,7 +98,7 @@ export function BusinessEngagementBar({
         disabled={isPending}
         onClick={() => void handleToggle('follow')}
         aria-pressed={isFollowing}
-        aria-label={isFollowing ? `Dejar de seguir ${businessName}` : `Seguir ${businessName} para ver novedades`}
+        aria-label={isFollowing ? t('unfollowNamed', { name: businessName }) : t('followNamed', { name: businessName })}
         className={[
           'inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all duration-150',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2',
@@ -110,7 +112,7 @@ export function BusinessEngagementBar({
         {isFollowing
           ? <BellOff size={15} aria-hidden="true" className="shrink-0" />
           : <Bell size={15} aria-hidden="true" className="shrink-0" />}
-        <span>{isFollowing ? 'Siguiendo' : 'Seguir'}</span>
+        <span>{isFollowing ? t('following') : t('follow')}</span>
         {followersCount > 0 && (
           <span className={['text-xs tabular-nums', isFollowing ? 'opacity-50' : 'opacity-70'].join(' ')}>
             {fmt(followersCount)}
@@ -129,7 +131,7 @@ export function BusinessEngagementBar({
         disabled={isPending}
         onClick={() => void handleToggle('like')}
         aria-pressed={isLiked}
-        aria-label={isLiked ? 'Quitar de favoritos' : 'Guardar en favoritos'}
+        aria-label={isLiked ? t('unfavorite') : t('favorite')}
         className={[
           'inline-flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all duration-150',
           'ring-1 ring-inset focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2',
@@ -145,7 +147,7 @@ export function BusinessEngagementBar({
           aria-hidden="true"
           className={isLiked ? 'fill-rose-500 text-rose-500 shrink-0' : 'shrink-0'}
         />
-        <span className="hidden sm:inline">{isLiked ? 'Guardado' : 'Guardar'}</span>
+        <span className="hidden sm:inline">{isLiked ? t('saved') : t('save')}</span>
         {likesCount > 0 && (
           <span className="text-xs tabular-nums opacity-60">{fmt(likesCount)}</span>
         )}
@@ -157,7 +159,7 @@ export function BusinessEngagementBar({
         disabled={isPending}
         onClick={() => void handleToggle('customer')}
         aria-pressed={isCustomer}
-        aria-label={isCustomer ? 'Quitar marca de cliente frecuente' : 'Marcarme como cliente frecuente'}
+        aria-label={isCustomer ? t('removeCustomer') : t('markCustomer')}
         className={[
           'inline-flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all duration-150',
           'ring-1 ring-inset focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2',
@@ -173,7 +175,7 @@ export function BusinessEngagementBar({
           aria-hidden="true"
           className={isCustomer ? 'text-amber-600 shrink-0' : 'shrink-0'}
         />
-        <span className="hidden sm:inline">{isCustomer ? 'Soy cliente' : 'Soy cliente'}</span>
+        <span className="hidden sm:inline">{t('customer')}</span>
         {customersCount > 0 && (
           <span className="text-xs tabular-nums opacity-60">{fmt(customersCount)}</span>
         )}

@@ -73,7 +73,7 @@ export function PostCardHeader({ post, isOwner, isOptimistic, onEdit, onDeleteCl
             )}
             {isBusiness && (
               <span className="inline-flex items-center rounded-full bg-primary-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary-700 ring-1 ring-primary-100">
-                Negocio
+                {t('post.business')}
               </span>
             )}
             {!isBusiness && post.author.isVerified && (

@@ -1,3 +1,5 @@
+import { useLocale, useTranslations } from 'next-intl'
+import { formatProductPrice } from '@/features/comidas/lib/format-product-price'
 import Image from 'next/image'
 import Link from 'next/link'
 
@@ -8,18 +10,11 @@ function cfImageUrl(id: string | null) {
   return `https://imagedelivery.net/${CF_HASH}/${id}/public`
 }
 
-function formatPrice(value: number) {
-  return new Intl.NumberFormat('es-CO', {
-    style: 'currency',
-    currency: 'COP',
-    maximumFractionDigits: 0,
-  }).format(value)
-}
-
 export interface ProductDetailHeroProps {
   name: string
   cfImageId?: string | null
   price: number
+  currency?: string | null
   category?: string | null
   shortDescription?: string | null
   isAvailable?: boolean
@@ -37,18 +32,21 @@ export function ProductDetailHero({
   name,
   cfImageId,
   price,
+  currency,
   category,
   shortDescription,
   isAvailable = true,
   isFeatured = false,
   businessName,
   businessSlug,
-  primaryActionLabel = 'Pedir por WhatsApp',
-  secondaryActionLabel = 'Ver negocio',
+  primaryActionLabel,
+  secondaryActionLabel,
   primaryDisabled = false,
   onPrimaryAction,
   onSecondaryAction,
 }: ProductDetailHeroProps) {
+  const t = useTranslations('businesses.foodProducts')
+  const locale = useLocale()
   const imageUrl = cfImageUrl(cfImageId ?? null)
 
   return (
@@ -77,7 +75,7 @@ export function ProductDetailHero({
               'rounded-full px-3 py-1 text-xs font-semibold backdrop-blur-sm',
               isAvailable ? 'bg-emerald-500/90 text-white' : 'bg-neutral-200/90 text-neutral-700',
             ].join(' ')}>
-              {isAvailable ? 'Disponible' : 'No disponible'}
+              {isAvailable ? t('available') : t('unavailable')}
             </span>
           </div>
         </div>
@@ -86,7 +84,7 @@ export function ProductDetailHero({
           <div>
             {businessName && (
               <p className="mb-2 text-sm font-medium text-neutral-500">
-                De{' '}
+                {t('from')}{' '}
                 {businessSlug ? (
                   <Link href={`/negocios/${businessSlug}` as never} className="font-semibold text-primary-700 hover:text-primary-800">
                     {businessName}
@@ -97,7 +95,7 @@ export function ProductDetailHero({
               </p>
             )}
             <h1 className="text-3xl font-bold tracking-tight text-neutral-900 md:text-4xl">{name}</h1>
-            <p className="mt-4 text-3xl font-bold text-orange-600">{formatPrice(price)}</p>
+            <p className="mt-4 text-3xl font-bold text-orange-600">{formatProductPrice(price, currency, locale)}</p>
             {shortDescription && (
               <p className="mt-5 text-base leading-7 text-neutral-600">{shortDescription}</p>
             )}
@@ -110,14 +108,14 @@ export function ProductDetailHero({
               disabled={!isAvailable || primaryDisabled}
               className="flex-1 rounded-2xl bg-primary-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-primary-800 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {isAvailable ? primaryActionLabel : 'No disponible por ahora'}
+              {isAvailable ? (primaryActionLabel ?? t('orderWhatsapp')) : t('currentlyUnavailable')}
             </button>
             <button
               type="button"
               onClick={onSecondaryAction}
               className="flex-1 rounded-2xl border border-neutral-200 bg-white px-5 py-3 text-sm font-semibold text-neutral-700 transition hover:bg-neutral-50"
             >
-              {secondaryActionLabel}
+              {secondaryActionLabel ?? t('viewBusiness')}
             </button>
           </div>
         </div>

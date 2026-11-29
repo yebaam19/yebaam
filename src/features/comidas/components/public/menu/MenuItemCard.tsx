@@ -1,3 +1,5 @@
+import { useLocale, useTranslations } from 'next-intl'
+import { formatProductPrice } from '@/features/comidas/lib/format-product-price'
 import { cfImageUrl } from '@/lib/cloudflare'
 import type { Product } from '../../../types'
 
@@ -10,20 +12,14 @@ interface Props {
   onOrder?: () => void
 }
 
-function formatPrice(price: number, currency = 'COP') {
-  return new Intl.NumberFormat('es-CO', {
-    style: 'currency',
-    currency,
-    maximumFractionDigits: 0,
-  }).format(price)
-}
-
 /** Horizontal layout: description + price left, image right.
  *  Mirrors DoorDash / Uber Eats menu item pattern — shows more items
  *  per scroll height without sacrificing visual identity. */
 export function MenuItemCard({ product, businessName, onOpenProduct }: Props) {
+  const t = useTranslations('businesses.foodProducts')
+  const locale = useLocale()
   const imgUrl = cfImageUrl(product.cf_image_id)
-  const price = formatPrice(Number(product.price), product.currency ?? 'COP')
+  const price = formatProductPrice(product.price, product.currency, locale)
 
   return (
     <article
@@ -47,12 +43,12 @@ export function MenuItemCard({ product, businessName, onOpenProduct }: Props) {
         <div className="flex flex-wrap gap-1.5">
           {product.is_featured && (
             <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">
-              ✦ Destacado
+              ✦ {t('featured')}
             </span>
           )}
           {!product.is_active && (
             <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] font-medium text-neutral-500">
-              No disponible
+              {t('unavailable')}
             </span>
           )}
         </div>

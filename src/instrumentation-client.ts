@@ -1,8 +1,8 @@
 import * as Sentry from '@sentry/nextjs';
 import { SENTRY_ENVIRONMENT } from '@/config/sentry';
 
-// Extensions can stamp the server-rendered login DOM before React hydrates it.
-if (process.env.NODE_ENV === 'development' && window.location.pathname === '/login') {
+// Extensions can stamp the server-rendered DOM before React hydrates it.
+if (process.env.NODE_ENV === 'development') {
   document.querySelectorAll('[bis_skin_checked="1"]').forEach((element) => {
     element.removeAttribute('bis_skin_checked');
   });

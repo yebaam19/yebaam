@@ -1,3 +1,4 @@
+import { getTranslations } from 'next-intl/server'
 import { notFound } from 'next/navigation'
 import { requireSession } from '@/lib/auth'
 import { getBusinessById, getMyAdminRecord } from '@/features/comidas/server/business.server'
@@ -11,6 +12,7 @@ interface Props {
 }
 
 export default async function AdminPromocionesPage({ params }: Props) {
+  const t = await getTranslations('businesses.directoryContent')
   await requireSession()
   const { businessId } = await params
 
@@ -20,7 +22,7 @@ export default async function AdminPromocionesPage({ params }: Props) {
   ])
   if (!business) notFound()
   if (!adminRecord?.can_manage_promotions) {
-    return <PermissionDenied businessId={businessId} section="promociones" />
+    return <PermissionDenied businessId={businessId} section="promotions" />
   }
 
   const promotions = await getPromotionsByBusiness(businessId)
@@ -28,8 +30,8 @@ export default async function AdminPromocionesPage({ params }: Props) {
   return (
     <main className="mx-auto max-w-3xl px-4 py-8">
       <PageHeader
-        title="Promociones"
-        subtitle={`Descuentos y ofertas especiales de ${business.name}`}
+        title={t('promotions')}
+        subtitle={t('promosFor', { name: business.name })}
       />
       <PromotionForm businessId={businessId} promotions={promotions} />
     </main>

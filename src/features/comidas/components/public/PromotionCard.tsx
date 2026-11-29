@@ -1,3 +1,6 @@
+import { useFormatter, useNow, useTranslations } from 'next-intl'
+import { safeExternalHref } from '@/lib/safe-href'
+import { OutboundAction } from './detail/BusinessAction'
 import Image from 'next/image'
 import type { Promotion } from '../../types'
 import { cfImageUrl } from '@/lib/cloudflare'
@@ -15,25 +18,21 @@ function pickTheme(id: string) {
   return PROMO_THEMES[sum % PROMO_THEMES.length] ?? PROMO_THEMES[0]!
 }
 
-function formatExpiry(isoDate: string) {
-  const d = new Date(isoDate)
-  if (isNaN(d.getTime())) return null
-  const diff = d.getTime() - Date.now()
-  if (diff <= 0) return 'Venció'
-  const days = Math.floor(diff / 86_400_000)
-  if (days === 0) return 'Vence hoy'
-  if (days === 1) return 'Vence mañana'
-  if (days <= 7) return `${days} días`
-  return `Hasta el ${d.toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })}`
-}
-
 interface Props { promotion: Promotion }
 
 export function PromotionCard({ promotion }: Props) {
   const imgUrl = cfImageUrl(promotion.cf_image_id)
   const theme = pickTheme(promotion.id)
-  const expiry = promotion.ends_at ? formatExpiry(promotion.ends_at) : null
-  const isExpired = expiry === 'Venció'
+  const t = useTranslations('businesses.foodDetail')
+  const format = useFormatter()
+  const now = useNow()
+  const ends = promotion.ends_at ? new Date(promotion.ends_at) : null
+  const validEnd = ends && Number.isFinite(ends.getTime()) ? ends : null
+  const isExpired = validEnd && validEnd.getTime() <= now.getTime()
+  const expiry = validEnd && (isExpired ? t('expired') : t('validUntil', {
+    date: format.dateTime(validEnd, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }),
+  }))
+  const href = safeExternalHref(promotion.cta_url)
 
   return (
     <article className={['group relative overflow-hidden rounded-2xl', 'shadow-[0_2px_12px_rgba(0,0,0,0.08)] ring-1 ring-neutral-950/5', 'transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_8px_24px_rgba(0,0,0,0.14)]', isExpired ? 'opacity-60 grayscale' : ''].join(' ')}>
@@ -62,11 +61,11 @@ export function PromotionCard({ promotion }: Props) {
         {promotion.description && (
           <p className="mt-1.5 line-clamp-2 text-sm leading-6 text-neutral-500">{promotion.description}</p>
         )}
-        {promotion.cta_label && promotion.cta_url && !isExpired && (
-          <a href={promotion.cta_url} target="_blank" rel="noopener noreferrer" className={['mt-4 inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition-all', `bg-linear-to-r ${theme.gradient} hover:opacity-90 hover:shadow-md`].join(' ')}>
+        {promotion.cta_label && href && !isExpired && (
+          <OutboundAction href={href} className={['mt-4 inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition-all', `bg-linear-to-r ${theme.gradient} hover:opacity-90 hover:shadow-md`].join(' ')}>
             {promotion.cta_label}
             <span aria-hidden="true">→</span>
-          </a>
+          </OutboundAction>
         )}
       </div>
     </article>

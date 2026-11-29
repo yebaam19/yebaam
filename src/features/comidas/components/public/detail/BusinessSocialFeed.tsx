@@ -1,5 +1,6 @@
 'use client'
 
+import { useTranslations } from 'next-intl'
 import { useEffect } from 'react'
 import { PostCard } from '@/features/post'
 import { usePostStore } from '@/app/(app)/feed/post/stores/post.store'
@@ -20,6 +21,7 @@ interface Props {
  * no separate source of truth (fixes PRA-002).
  */
 export function BusinessSocialFeed({ businessId, onCountLoaded, adminBusinessId }: Props) {
+  const t = useTranslations('businesses.foodDetail')
   const openCreateModal = usePostStore((s) => s.openCreateModal)
   const { data, isLoading, error } = useBusinessPosts(businessId)
   const posts = data ?? []
@@ -41,7 +43,7 @@ export function BusinessSocialFeed({ businessId, onCountLoaded, adminBusinessId 
 
   if (error) {
     return (
-      <p className="py-8 text-center text-sm text-red-500">{error.message || 'Error al cargar publicaciones'}</p>
+      <p className="py-8 text-center text-sm text-red-500">{t('postsError')}</p>
     )
   }
 
@@ -50,10 +52,10 @@ export function BusinessSocialFeed({ businessId, onCountLoaded, adminBusinessId 
       return (
         <div className="rounded-[1.75rem] border border-dashed border-primary-200 bg-primary-50/40 p-8 text-center">
           <h3 className="text-lg font-semibold text-neutral-950">
-            Aún no has publicado nada
+            {t('noOwnPosts')}
           </h3>
           <p className="mt-2 text-sm leading-6 text-neutral-600">
-            Tu primera publicación aparecerá aquí y en el feed de tus seguidores.
+            {t('firstPost')}
           </p>
           <button
             type="button"
@@ -61,7 +63,7 @@ export function BusinessSocialFeed({ businessId, onCountLoaded, adminBusinessId 
             className="mt-4 inline-flex items-center gap-2 rounded-full bg-primary-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-800 active:scale-95"
           >
             <span className="text-base leading-none" aria-hidden="true">+</span>
-            Publicar ahora
+            {t('publishNow')}
           </button>
         </div>
       )
@@ -70,10 +72,10 @@ export function BusinessSocialFeed({ businessId, onCountLoaded, adminBusinessId 
     return (
       <div className="rounded-[1.75rem] border border-dashed border-neutral-300 bg-neutral-50 p-8 text-center">
         <h3 className="text-lg font-semibold text-neutral-950">
-          Sin publicaciones aún
+          {t('noPosts')}
         </h3>
         <p className="mt-2 text-sm leading-6 text-neutral-600">
-          Cuando el negocio comparta novedades aparecerán aquí.
+          {t('postsHint')}
         </p>
       </div>
     )

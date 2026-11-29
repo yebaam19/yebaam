@@ -1,132 +1,48 @@
+'use client'
+
+import { useFormatter, useTranslations } from 'next-intl'
 import Link from 'next/link'
-import { ChevronRight, Sparkles } from 'lucide-react'
-import { HeroSearch } from './HeroSearch'
-import { HeroCategoryChips } from './HeroCategoryChips'
-import { HeroStats } from './HeroStats'
-import { HeroVisual } from './HeroVisual'
+import { Search } from 'lucide-react'
 
 interface Props {
-  query?: string
+  filters: { q: string; city: string; category: string; maxUsd: number | null; openNow: boolean }
+  categories: string[]
   count: number | null
 }
 
-export function HeroSection({ count, query = '' }: Props) {
+const field = 'mt-1 block w-full rounded-xl border border-neutral-300 bg-white px-3 py-2.5'
+export function HeroSection({ count, filters, categories }: Props) {
+  const { q: query, city, category, maxUsd, openNow } = filters
+  const t = useTranslations('businesses.directorySearch')
+  const format = useFormatter()
   return (
-    <section
-      className="relative overflow-hidden bg-white"
-      aria-labelledby="hero-heading"
-    >
-      {/* Subtle background geometry — not generic blobs */}
-      <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-        {/* Top-right accent: faint secondary mesh */}
-        <div className="absolute -right-24 -top-24 h-[500px] w-[500px] rounded-full bg-[radial-gradient(circle,rgba(255,156,49,0.06)_0%,transparent_70%)]" />
-        {/* Bottom-left accent: primary green */}
-        <div className="absolute -bottom-20 -left-20 h-[400px] w-[400px] rounded-full bg-[radial-gradient(circle,rgba(22,164,76,0.06)_0%,transparent_70%)]" />
-        {/* Grid pattern overlay */}
-        <div
-          className="absolute inset-0 opacity-[0.015]"
-          style={{
-            backgroundImage:
-              'linear-gradient(rgba(0,0,0,1) 1px, transparent 1px), linear-gradient(90deg, rgba(0,0,0,1) 1px, transparent 1px)',
-            backgroundSize: '48px 48px',
-          }}
-        />
-      </div>
-
-      <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="grid min-h-[580px] grid-cols-1 items-center gap-12 py-20 lg:grid-cols-2 lg:gap-16">
-
-          {/* ── LEFT COLUMN ── */}
-          <div className="flex flex-col gap-8">
-
-            {/* Badge */}
-            <div>
-              <span
-                className={[
-                  'inline-flex items-center gap-2',
-                  'rounded-full border border-primary-200/60 bg-primary-50',
-                  'px-4 py-1.5 text-xs font-semibold text-primary-700',
-                  'ring-1 ring-inset ring-primary-500/10',
-                ].join(' ')}
-              >
-                <Sparkles size={13} aria-hidden="true" className="shrink-0" />
-                <span>Descubrimiento gastronómico</span>
-              </span>
-            </div>
-
-            {/* Headline */}
-            <div className="space-y-4">
-              <h1
-                id="hero-heading"
-                className={[
-                  'text-5xl font-black leading-[1.05] tracking-tight text-neutral-950',
-                  'sm:text-6xl lg:text-[64px]',
-                ].join(' ')}
-              >
-                El sabor de tu ciudad,{' '}
-                <span className="relative inline-block">
-                  <span className="relative z-10 text-primary-700">Yebaam te lo da</span>
-                  {/* Underline accent */}
-                  <span
-                    className="absolute -bottom-1 left-0 z-0 h-3 w-full rounded-full bg-secondary-400/40"
-                    aria-hidden="true"
-                  />
-                </span>
-                .
-              </h1>
-              <p className="max-w-lg text-lg leading-relaxed text-neutral-500">
-                Explora restaurantes locales, revisa sus menús con fotos reales, sigue los
-                que más te gustan y descubre ofertas antes que nadie.
-              </p>
-            </div>
-
-            {/* Search */}
-            <HeroSearch key={query} defaultValue={query} />
-
-            {/* Category chips */}
-            <HeroCategoryChips />
-
-            {/* Divider */}
-            <hr className="border-neutral-100" />
-
-            {/* CTA links */}
-            <div className="flex flex-wrap items-center gap-3">
-              <Link
-                href="/negocios"
-                className={[
-                  'inline-flex items-center gap-2 rounded-xl',
-                  'bg-neutral-900 px-5 py-3 text-sm font-semibold text-white',
-                  'transition-all duration-150',
-                  'hover:bg-neutral-800 hover:-translate-y-px hover:shadow-lg hover:shadow-neutral-900/20',
-                  'active:translate-y-0',
-                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2',
-                ].join(' ')}
-              >
-                Ver negocios
-                <ChevronRight size={15} aria-hidden="true" />
-              </Link>
-              <Link
-                href="/negocios/crear"
-                className={[
-                  'inline-flex items-center gap-2 rounded-xl border border-neutral-200',
-                  'bg-white px-5 py-3 text-sm font-semibold text-neutral-700',
-                  'transition-all duration-150',
-                  'hover:border-neutral-300 hover:bg-neutral-50 hover:-translate-y-px',
-                  'active:translate-y-0',
-                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2',
-                ].join(' ')}
-              >
-                Publica tu negocio
-              </Link>
-            </div>
-
-            {/* Stats */}
-            <HeroStats count={count} query={query} />
-          </div>
-
-          {/* ── RIGHT COLUMN ── */}
-          <HeroVisual />
-        </div>
+    <section aria-labelledby="hero-heading" className="bg-primary-50">
+      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+        <h1 id="hero-heading" className="text-4xl font-bold text-neutral-950 sm:text-5xl">{t('title')}</h1>
+        <p className="mt-3 text-neutral-700">{t('intro')}</p>
+        <form key={JSON.stringify(filters)} action="/negocios" method="get" role="search"
+          className="mt-6 grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_auto]">
+          <label>{t('name')}<input className={field} type="search" name="q" defaultValue={query} /></label>
+          <label>{t('category')}
+            <select className={field} name="category" defaultValue={category}>
+              <option value="">{t('all')}</option>
+              {categories.map((id) => <option key={id} value={id}>{t.has(`categories.${id}`) ? t(`categories.${id}`) : id}</option>)}
+            </select>
+          </label>
+          <label>{t('city')}<input className={field} name="city" defaultValue={city} /></label>
+          <label>{t('price')}<input type="number" name="maxUsd" className={field} min="0" step="0.01" defaultValue={maxUsd ?? ''} /></label>
+          <label className="flex items-center gap-2 py-3"><input type="checkbox" name="openNow" value="1" defaultChecked={openNow} />{t('open')}</label>
+          <button className="flex items-center justify-center gap-2 rounded-xl bg-primary-700 px-5 py-3 font-semibold text-white">
+            <Search size={16} aria-hidden="true" />{t('search')}
+          </button>
+        </form>
+        {(query || category || city || maxUsd !== null || openNow) && <Link href="/negocios" className="mt-3 inline-block underline">{t('reset')}</Link>}
+        {count !== null && (
+          <dl aria-label={t('countLabel')} className="mt-5 flex items-baseline gap-2 text-sm">
+            <dt>{query ? t('matches', { count, query }) : t('count', { count })}</dt>
+            <dd className="text-lg font-bold">{format.number(count)}</dd>
+          </dl>
+        )}
       </div>
     </section>
   )

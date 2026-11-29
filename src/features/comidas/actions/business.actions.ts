@@ -2,9 +2,10 @@
 
 import { revalidatePath } from 'next/cache'
 import { getServerClient } from '@/utils/supabase/server'
+import { isValidWebsite } from '@/lib/safe-href'
 import { z } from 'zod'
 import type { Business } from '../types'
-import { isUserBusinessAdmin } from '../server/business.server'
+import { getMyAdminRecord } from '../server/business.server'
 
 async function requireSession() {
   const client = await getServerClient()
@@ -13,8 +14,8 @@ async function requireSession() {
   return { userId: data.user.id, client }
 }
 
-async function requireBusinessAdmin(businessId: string) {
-  if (!(await isUserBusinessAdmin(businessId))) {
+async function requireBusinessEditor(businessId: string) {
+  if (!(await getMyAdminRecord(businessId))?.can_edit_business) {
     throw new Error('No tienes permisos para administrar este negocio')
   }
 }
@@ -31,7 +32,7 @@ const CreateBusinessSchema = z.object({
   phone:               z.string().optional(),
   whatsapp:            z.string().optional(),
   email:               z.string().email().optional().or(z.literal('')),
-  website:             z.string().url().optional().or(z.literal('')),
+  website:             z.string().optional().refine(isValidWebsite),
   instagram:           z.string().optional(),
   facebook:            z.string().optional(),
   tiktok:              z.string().optional(),
@@ -60,7 +61,7 @@ export async function createBusiness(formData: FormData) {
 
 export async function updateBusiness(businessId: string, formData: FormData) {
   const { client } = await requireSession()
-  await requireBusinessAdmin(businessId)
+  await requireBusinessEditor(businessId)
   const parsed = UpdateBusinessSchema.safeParse(Object.fromEntries(formData))
   if (!parsed.success) throw new Error('Datos inválidos: ' + parsed.error.message)
 
@@ -70,6 +71,7 @@ export async function updateBusiness(businessId: string, formData: FormData) {
   })
   if (error) throw new Error(error.message)
   const updated = data as Business
+  revalidatePath('/negocios')
   revalidatePath(`/negocios/${updated.slug}`)
   revalidatePath(`/negocios/admin/${businessId}/settings`)
   revalidatePath(`/negocios/admin/${businessId}`)
@@ -78,7 +80,7 @@ export async function updateBusiness(businessId: string, formData: FormData) {
 
 export async function updateBusinessStatus(businessId: string, isActive: boolean) {
   const { client } = await requireSession()
-  await requireBusinessAdmin(businessId)
+  await requireBusinessEditor(businessId)
   const { error } = await client.rpc('comidas_update_business_status', {
     p_id:        businessId,
     p_is_active: isActive,

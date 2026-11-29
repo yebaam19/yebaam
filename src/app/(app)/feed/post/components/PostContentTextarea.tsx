@@ -50,7 +50,7 @@ export default function PostContentTextarea({
         )}
         rows={backgroundColor ? 4 : hasFiles ? 3 : 6}
       />
-      {errors.content && <p className="mt-1 text-sm text-red-600">{errors.content.message}</p>}
+      {errors.content && <p className="mt-1 text-sm text-red-600">{t('composer.contentMax')}</p>}
     </div>
   )
 }

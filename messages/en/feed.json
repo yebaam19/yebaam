@@ -40,7 +40,36 @@
     "updateError": "Error updating the post",
     "uploadedCount": "{count} file(s) uploaded successfully",
     "uploadOnlyMedia": "Only image and video files are allowed",
-    "uploadLimit": "You can only upload up to 10 files"
+    "uploadLimit": "You can only upload up to 10 files",
+    "background": "Background color",
+    "contentMax": "Use a maximum of 5,000 characters.",
+    "filePreview": "Preview {number}",
+    "removeFile": "Remove {name}",
+    "createError": "Could not publish your post. Please try again.",
+    "filesAdded": "{count, plural, one {# file added} other {# files added}}",
+    "uploadError": "Could not upload the files. Please try again.",
+    "fileType": "The format of {name} is not supported.",
+    "fileSize": "{name} exceeds the {size} MB limit.",
+    "oneVideo": "You can only upload one video per post.",
+    "imageLimit": "You can upload up to {count} images per post.",
+    "colors": {
+      "none": "No color",
+      "solid-red": "Red",
+      "solid-pink": "Pink",
+      "solid-orange": "Orange",
+      "solid-yellow": "Yellow",
+      "solid-green": "Green",
+      "solid-teal": "Teal",
+      "solid-blue": "Blue",
+      "solid-indigo": "Indigo",
+      "solid-purple": "Purple",
+      "solid-magenta": "Magenta",
+      "solid-brown": "Brown",
+      "solid-gray": "Gray",
+      "solid-navy": "Navy",
+      "solid-crimson": "Crimson",
+      "solid-lime": "Lime"
+    }
   },
   "visibility": {
     "public": "Public",
@@ -100,7 +129,8 @@
     "errors": {
       "loadTitle": "Error loading posts",
       "loadFallback": "An error occurred loading the feed. Please try again."
-    }
+    },
+    "business": "Business"
   },
   "comments": {
     "inputPlaceholder": "Write a comment...",

@@ -101,7 +101,6 @@ export default function CreatePostModal() {
         if (!uploadResults) return
 
         mediaFiles = uploadResults
-        toast.success(t('composer.uploadedCount', { count: selectedFiles.length }))
       }
 
       const postData = buildPostData({
@@ -123,11 +122,10 @@ export default function CreatePostModal() {
 
       const newPost = await createPost(postData)
 
-      // `createPost` NO relanza: atrapa el error, muestra su propio toast y
-      // devuelve null. Sin esta guarda seguíamos al camino de éxito — el usuario
-      // veía un toast de error Y uno de éxito, y el modal se cerraba perdiendo
-      // el borrador.
-      if (!newPost) return
+      if (!newPost) {
+        toast.error(t('composer.createError'))
+        return
+      }
 
       // Timeline cache is updated in-place by the store (prepends the new
       // post) — do NOT invalidate it here, invalidate() deletes the entry and
@@ -158,7 +156,7 @@ export default function CreatePostModal() {
       toast.success(t('composer.createSuccess'))
     } catch (error) {
       console.error('Error creating post:', error)
-      toast.error(error instanceof Error ? error.message : 'No se pudo crear la publicación')
+      toast.error(t('composer.createError'))
     }
   })
 

@@ -1,30 +1,15 @@
 'use client'
 
+import { useFormatter, useTranslations } from 'next-intl'
+import { BusinessAction } from './detail/BusinessAction'
 import Link from 'next/link'
 import Image from 'next/image'
 import { useState, useCallback } from 'react'
-import { MapPin, Star, MessageCircle, Heart } from 'lucide-react'
+import { MapPin, Star, Heart } from 'lucide-react'
+import type { DirectoryDetails } from '../../lib/directory-details'
 import type { Business } from '../../types'
 import { toggleFollow } from '../../actions/engagement.actions'
 import { cfImageUrl } from '@/lib/cloudflare'
-
-function sanitizeWhatsApp(value: string) {
-  return value.replace(/[^\d]/g, '')
-}
-
-/** Human-readable category labels — never show raw enum to users. */
-const CATEGORY_LABELS: Record<string, string> = {
-  RESTAURANT:  'Restaurante',
-  CAFE:        'Café',
-  BAKERY:      'Panadería',
-  ICE_CREAM:   'Heladería',
-  BAR:         'Bar',
-  PIZZA:       'Pizzería',
-  FAST_FOOD:   'Comida rápida',
-  SEAFOOD:     'Mariscos',
-  SUSHI:       'Sushi',
-  VEGAN:       'Vegano',
-}
 
 const CATEGORY_EMOJI: Record<string, string> = {
   RESTAURANT:  '🍽️',
@@ -40,26 +25,25 @@ const CATEGORY_EMOJI: Record<string, string> = {
 }
 
 interface Props {
-  business: Business
+  business: Business & DirectoryDetails
   isFollowed?: boolean
   onFollowChange?: (id: string, following: boolean) => void
   isAuthenticated?: boolean
 }
 
 export function BusinessCard({ business, isFollowed: following = false, isAuthenticated = false, onFollowChange }: Props) {
+  const t = useTranslations('businesses.foodDetail')
   const [isPending, setIsPending] = useState(false)
   const [error, setError] = useState(false)
 
+  const categories = useTranslations('businesses.directorySearch.categories')
   const imgUrl = cfImageUrl(business.profile_cf_image_id)
   const emoji = CATEGORY_EMOJI[business.category] ?? '🍽️'
-  const categoryLabel = CATEGORY_LABELS[business.category] ?? business.category
+  const categoryLabel = categories.has(business.category) ? categories(business.category) : business.category
+  const format = useFormatter()
   const rating = Number(business.avg_rating ?? 0)
   const reviews = business.review_count ?? 0
   const hasRating = reviews > 0
-
-  const whatsappUrl = business.whatsapp
-    ? `https://wa.me/${sanitizeWhatsApp(business.whatsapp)}?text=${encodeURIComponent(`Hola, vi tu negocio en Yebaam. ¿Puedo hacer un pedido?`)}`
-    : null
 
   const handleFollow = useCallback(async (e: React.MouseEvent) => {
     e.preventDefault()
@@ -81,7 +65,7 @@ export function BusinessCard({ business, isFollowed: following = false, isAuthen
     <article className="group relative overflow-hidden rounded-2xl bg-white shadow-[0_2px_12px_rgba(0,0,0,0.06)] ring-1 ring-neutral-950/5 transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_8px_32px_rgba(0,0,0,0.12)]">
 
       {/* Entire card is the link for maximum clickability */}
-      <Link href={`/negocios/${business.slug}` as never} className="absolute inset-0 z-10" aria-label={`Ver ${business.name}`} />
+      <Link href={`/negocios/${business.slug}` as never} className="absolute inset-0 z-10" aria-label={t('viewNamed',{ name: business.name })} />
 
       {/* Cover image */}
       <div className="relative h-48 overflow-hidden bg-linear-to-br from-primary-50 to-primary-100 sm:h-52">
@@ -122,7 +106,7 @@ export function BusinessCard({ business, isFollowed: following = false, isAuthen
             type="button"
             onClick={handleFollow}
             disabled={isPending}
-            aria-label={following ? `Dejar de seguir ${business.name}` : `Seguir ${business.name}`}
+            aria-label={following ? t('unfollowNamed', { name: business.name }) : t('followNamed', { name: business.name })}
             aria-pressed={following}
             className={[
               'absolute right-3 top-3 z-20 flex h-8 w-8 items-center justify-center rounded-full backdrop-blur-sm transition-all duration-150',
@@ -146,7 +130,7 @@ export function BusinessCard({ business, isFollowed: following = false, isAuthen
           <div className="absolute bottom-3 right-3">
             <span className="flex items-center gap-1 rounded-full bg-white/90 px-2 py-1 text-xs font-bold text-neutral-800 backdrop-blur-sm shadow-sm">
               <Star size={11} className="fill-amber-400 text-amber-400" aria-hidden="true" />
-              {rating.toFixed(1)}
+              {format.number(rating, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
             </span>
           </div>
         )}
@@ -156,16 +140,16 @@ export function BusinessCard({ business, isFollowed: following = false, isAuthen
           <h2 className="truncate text-lg font-bold leading-tight text-white drop-shadow-sm">
             {business.name}
           </h2>
-          {business.city && (
+          {(business.area || business.city) && (
             <p className="mt-0.5 flex items-center gap-1 text-xs text-white/80">
               <MapPin size={11} aria-hidden="true" />
-              <span className="truncate">{business.city}</span>
+              <span className="truncate">{[business.area, business.city].filter(Boolean).join(', ')}</span>
             </p>
           )}
         </div>
       </div>
 
-      {error && <p role="alert">No se pudo actualizar el seguimiento. Vuelve a intentarlo.</p>}
+      {error && <p role="alert">{t('followError')}</p>}
 
       {/* Body */}
       <div className="p-4">
@@ -175,7 +159,7 @@ export function BusinessCard({ business, isFollowed: following = false, isAuthen
           </p>
         ) : (
           <p className="text-sm italic text-neutral-400">
-            Explorá su carta y novedades.
+            {t('cardHint')}
           </p>
         )}
 
@@ -183,12 +167,12 @@ export function BusinessCard({ business, isFollowed: following = false, isAuthen
         <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
           {hasRating && (
             <span className="rounded-full bg-amber-50 px-2.5 py-1 font-medium text-amber-700">
-              {reviews} reseña{reviews !== 1 ? 's' : ''}
+              {t('reviewsCount', { count: reviews })}
             </span>
           )}
           {business.address && (
             <span className="rounded-full bg-neutral-100 px-2.5 py-1 text-neutral-500">
-              Con dirección
+              {t('addressListed')}
             </span>
           )}
           {business.instagram && (
@@ -200,24 +184,10 @@ export function BusinessCard({ business, isFollowed: following = false, isAuthen
 
         {/* Footer action row */}
         <div className="mt-4 flex items-center gap-2">
-          {/* "Ver menú" — primary CTA that's visually distinct */}
-          <span className="relative z-20 inline-flex flex-1 items-center justify-center rounded-xl bg-neutral-950 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-neutral-800">
-            Ver menú
-          </span>
-
-          {/* WhatsApp — only rendered when available */}
-          {whatsappUrl && (
-            <a
-              href={whatsappUrl}
-              target="_blank"
-              rel="noreferrer"
-              onClick={(e) => e.stopPropagation()}
-              aria-label={`Contactar ${business.name} por WhatsApp`}
-              className="relative z-20 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-neutral-200 text-neutral-600 transition hover:border-green-300 hover:bg-green-50 hover:text-green-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500"
-            >
-              <MessageCircle size={16} aria-hidden="true" />
-            </a>
-          )}
+          <Link href={`/negocios/${business.slug}`} className="relative z-20 rounded-xl border border-neutral-200 px-4 py-2.5 text-sm font-semibold">
+            {t('viewProfile')}
+          </Link>
+          <BusinessAction business={business} />
         </div>
       </div>
     </article>

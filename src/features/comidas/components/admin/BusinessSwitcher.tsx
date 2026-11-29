@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import Image from 'next/image'
 import { ChevronDown, Check, LayoutDashboard } from 'lucide-react'
@@ -13,6 +14,7 @@ interface Props {
 }
 
 export function BusinessSwitcher({ currentBusinessId, businesses }: Props) {
+  const t = useTranslations('businesses.directoryAdmin')
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
 
@@ -87,7 +89,7 @@ export function BusinessSwitcher({ currentBusinessId, businesses }: Props) {
           className="absolute left-0 top-full z-50 mt-1.5 min-w-[240px] rounded-2xl border border-neutral-200 bg-white shadow-xl p-1.5"
         >
           <p className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-widest text-neutral-400">
-            Mis negocios
+            {t('mine')}
           </p>
 
           {businesses.map(({ business }) => {
@@ -130,7 +132,7 @@ export function BusinessSwitcher({ currentBusinessId, businesses }: Props) {
             className="flex items-center gap-2 rounded-xl px-3 py-2 transition hover:bg-neutral-50"
           >
             <LayoutDashboard size={14} className="shrink-0 text-neutral-400" />
-            <span className="text-sm text-neutral-500">Ver todos mis negocios</span>
+            <span className="text-sm text-neutral-500">{t('allMine')}</span>
           </Link>
         </div>
       )}

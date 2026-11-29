@@ -1,7 +1,7 @@
+import { getTranslations } from 'next-intl/server'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { getPromotionById } from '@/features/comidas/server/promotion.server'
-import { getBusinessBySlug } from '@/features/comidas/server/business.server'
 import { PromotionCard } from '@/features/comidas/components/public/PromotionCard'
 import Link from 'next/link'
 
@@ -13,7 +13,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params
   const promotion = await getPromotionById(id)
   if (!promotion) return {}
-  return { title: `${promotion.title} | Yebaam Comidas` }
+  return { title: `${promotion.title} | YEBAAM` }
 }
 
 export default async function PromocionPage({ params }: Props) {
@@ -21,10 +21,11 @@ export default async function PromocionPage({ params }: Props) {
   const promotion = await getPromotionById(id)
   if (!promotion) notFound()
 
+  const t = await getTranslations('businesses.foodDetail')
   return (
     <main className="container mx-auto px-4 py-8 max-w-2xl">
       <Link href="/promociones" className="text-sm text-muted-foreground mb-4 inline-block">
-        ← Volver a promociones
+        ← {t('backPromos')}
       </Link>
       <PromotionCard promotion={promotion} />
     </main>

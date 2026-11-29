@@ -1,6 +1,10 @@
+import { useTranslations } from 'next-intl'
+
 export default function MisSeguidosLoading() {
+  const t = useTranslations('businesses.foodDetail')
   return (
     <main className="min-h-screen bg-white">
+      <span role="status" className="sr-only">{t('loading')}</span>
       <section
         className="overflow-hidden px-4 py-12"
         style={{

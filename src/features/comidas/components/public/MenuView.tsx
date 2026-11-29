@@ -1,3 +1,5 @@
+import { useLocale, useTranslations } from 'next-intl'
+import { formatProductPrice } from '@/features/comidas/lib/format-product-price'
 import Image from 'next/image'
 import type { Business, MenuWithCategories } from '../../types'
 
@@ -14,12 +16,14 @@ interface Props {
 }
 
 export function MenuView({ business, menus }: Props) {
+  const t = useTranslations('businesses.foodProducts')
+  const locale = useLocale()
   return (
     <main className="container mx-auto px-4 py-8 max-w-3xl">
-      <h1 className="text-2xl font-bold mb-6">Menú — {business.name}</h1>
+      <h1 className="text-2xl font-bold mb-6">{t('menuTitle', { name: business.name })}</h1>
 
       {menus.length === 0 ? (
-        <p className="text-muted-foreground">Sin menú disponible.</p>
+        <p className="text-muted-foreground">{t('menuEmpty')}</p>
       ) : (
         menus.map((menu) => (
           <section key={menu.id} className="mb-10">
@@ -44,7 +48,7 @@ export function MenuView({ business, menus }: Props) {
                           )}
                         </div>
                         <span className="text-sm font-semibold flex-shrink-0">
-                          {product.currency} {product.price.toFixed(2)}
+                          {formatProductPrice(product.price, product.currency, locale)}
                         </span>
                       </li>
                     )

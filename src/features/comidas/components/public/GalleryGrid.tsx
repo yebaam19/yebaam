@@ -1,3 +1,4 @@
+import { useTranslations } from 'next-intl'
 import Image from 'next/image'
 import type { Business, MediaAsset } from '../../types'
 
@@ -14,15 +15,16 @@ interface Props {
 }
 
 export function GalleryGrid({ business, media }: Props) {
+  const t = useTranslations('businesses.foodDetail')
   const images = media.filter((m) => m.type === 'IMAGE' && m.cf_image_id)
   const videos = media.filter((m) => m.type === 'VIDEO' && m.cf_video_uid)
 
   return (
     <main className="container mx-auto px-4 py-8">
-      <h1 className="text-2xl font-bold mb-6">Galería — {business.name}</h1>
+      <h1 className="text-2xl font-bold mb-6">{t('galleryTitle', { name: business.name })}</h1>
 
       {images.length === 0 && videos.length === 0 && (
-        <p className="text-muted-foreground">Sin contenido en galería.</p>
+        <p className="text-muted-foreground">{t('galleryEmptyShort')}</p>
       )}
 
       {images.length > 0 && (

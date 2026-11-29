@@ -1,13 +1,19 @@
-import { useState } from 'react'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { useState, type ReactElement } from 'react'
+import { NextIntlClientProvider } from 'next-intl'
+import businesses from '../../../../../../messages/es/businesses.json'
+import { businessAction } from '../../../lib/business-contact'
+import { fireEvent, render as renderUI, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { BusinessGallery } from './BusinessGallery'
 import { BusinessPromosTab } from './BusinessPromosTab'
 import { BusinessTabNav, type BusinessTab } from './BusinessTabNav'
-import { HeroCategoryChips } from '../hero/HeroCategoryChips'
-import type { MediaAsset, Promotion } from '../../../types'
+import type { Business, MediaAsset, Promotion } from '../../../types'
 
 vi.mock('./BusinessHero', () => ({ cfImageUrl: (id: string | null) => id ? '/foto.png' : null }))
+
+function render(ui: ReactElement) {
+  return renderUI(<NextIntlClientProvider locale="es" messages={{ businesses }}>{ui}</NextIntlClientProvider>)
+}
 
 describe('secciones del negocio', () => {
   it('abre la foto 13 y permite volver a la primera', () => {
@@ -22,14 +28,39 @@ describe('secciones del negocio', () => {
   })
 
   it('presenta las acciones configuradas en las dos tarjetas y omite una incompleta', () => {
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
+      configurable: true, value() { this.open = true },
+    })
+    Object.defineProperty(HTMLDialogElement.prototype, 'close', {
+      configurable: true, value() { this.open = false },
+    })
     const promotions = [1, 2, 3].map((i) => ({
       id: i.toString(), title: `Oferta ${i}`, cta_label: `Reservar ${i}`,
       cta_url: i === 3 ? null : `https://ejemplo.test/${i}`, status: 'ACTIVE',
     })) as Promotion[]
     render(<BusinessPromosTab businessName="Ejemplo" promotions={promotions} />)
-    expect(screen.getByRole('link', { name: 'Reservar 1' })).toHaveAttribute('href', 'https://ejemplo.test/1')
-    expect(screen.getByRole('link', { name: 'Reservar 2' })).toHaveAttribute('href', 'https://ejemplo.test/2')
-    expect(screen.queryByRole('link', { name: 'Reservar 3' })).toBeNull()
+    for (const id of [1, 2]) {
+      expect(screen.queryByRole('link', { name: 'Continuar' })).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: `Reservar ${id}` }))
+      expect(screen.getByRole('dialog', { name: 'Vas a salir de YEBAAM' })).toBeVisible()
+      expect(screen.getByRole('link', { name: 'Continuar' })).toHaveAttribute('href', `https://ejemplo.test/${id}`)
+      fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+    }
+    expect(screen.queryByRole('button', { name: 'Reservar 3' })).toBeNull()
+  })
+
+  it('usa el destino configurado o un canal de contacto válido', () => {
+    const base = { whatsapp: 'incorrecto', email: 'hello@example.org' } as Business
+    expect(businessAction({ ...base, action_kind: 'reserve', action_url: 'https://example.org/book' })).toEqual({
+      kind: 'reserve', href: 'https://example.org/book',
+    })
+    expect(businessAction({ ...base, action_url: 'javascript:void(0)' })).toEqual({
+      kind: 'contact', href: 'mailto:hello@example.org',
+    })
+    expect(businessAction({ ...base, email: null })).toBeNull()
+    expect(businessAction({ ...base, whatsapp: '+1 (202) 555-0123', action_kind: 'order' })).toEqual({
+      kind: 'order', href: 'https://wa.me/12025550123',
+    })
   })
 
   it('activa y enfoca pestañas por teclado', () => {
@@ -45,8 +76,4 @@ describe('secciones del negocio', () => {
     expect(screen.getByRole('tab', { name: 'Carta', selected: true })).toHaveFocus()
   })
 
-  it('ofrece un enlace nativo de categoría Café', () => {
-    render(<HeroCategoryChips />)
-    expect(screen.getByRole('link', { name: 'Ver negocios de Café' })).toHaveAttribute('href', '/negocios?q=cafe')
-  })
 })

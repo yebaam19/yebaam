@@ -1,5 +1,6 @@
 'use client'
 
+import { useTranslations } from 'next-intl'
 import { useTransition, useRef } from 'react'
 import Image from 'next/image'
 import { toast } from 'sonner'
@@ -15,6 +16,7 @@ interface Props {
 }
 
 export function MediaUploader({ businessId, existing }: Props) {
+  const t = useTranslations('businesses.directoryContent')
   const [isPending, startTransition] = useTransition()
   const fileRef = useRef<HTMLInputElement>(null)
 
@@ -26,25 +28,36 @@ export function MediaUploader({ businessId, existing }: Props) {
         if (file.type.startsWith('image/')) {
           const { id } = await uploadService.uploadImage(file)
           await saveBusinessImage({ business_id: businessId, cf_image_id: id })
-          toast.success('Imagen subida')
+          toast.success(t('imageSaved'))
         } else if (file.type.startsWith('video/')) {
           const { uid } = await uploadService.uploadVideo(file)
           await saveBusinessVideo({ business_id: businessId, cf_video_uid: uid })
-          toast.success('Video subido')
+          toast.success(t('videoSaved'))
         }
-      } catch (err) {
-        toast.error(err instanceof Error ? err.message : 'Error al subir')
+      } catch {
+        toast.error(t('uploadError'))
       }
     })
     if (fileRef.current) fileRef.current.value = ''
   }
 
+  function updateAsset(operation: () => Promise<void>, success: string) {
+    startTransition(async () => {
+      try {
+        await operation()
+        toast.success(success)
+      } catch {
+        toast.error(t('mediaError'))
+      }
+    })
+  }
+
   return (
     <div className="space-y-6">
       <div>
-        <label className="block text-sm font-medium mb-2">Subir imagen o video</label>
-        <input ref={fileRef} type="file" accept="image/*,video/*" onChange={handleFileChange} disabled={isPending} className="text-sm" />
-        {isPending && <p className="text-xs text-muted-foreground mt-1">Subiendo…</p>}
+        <label htmlFor="upload-business-media" className="block text-sm font-medium mb-2">{t('uploadMedia')}</label>
+        <input id="upload-business-media" ref={fileRef} type="file" accept="image/*,video/*" onChange={handleFileChange} disabled={isPending} className="text-sm" />
+        {isPending && <p role="status" className="text-xs text-muted-foreground mt-1">{t('uploading')}</p>}
       </div>
 
       {existing.length > 0 && (
@@ -65,24 +78,28 @@ export function MediaUploader({ businessId, existing }: Props) {
               ) : (
                 <div className="aspect-square bg-muted flex items-center justify-center text-muted-foreground text-xs">Video</div>
               )}
-              <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-2">
+              <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity flex flex-col items-center justify-center gap-2">
                 {!asset.is_primary && (
                   <button
-                    onClick={() => startTransition(async () => { await setPrimaryMedia(asset.id, businessId); toast.success('Principal') })}
+                    disabled={isPending}
+                    onClick={() => updateAsset(() => setPrimaryMedia(asset.id, businessId), t('coverSaved'))}
                     className="text-xs text-white bg-primary/80 px-2 py-1 rounded"
                   >
-                    Principal
+                    {t('makeCover')}
                   </button>
                 )}
                 <button
-                  onClick={() => startTransition(async () => { await deleteMedia(asset.id); toast.success('Eliminado') })}
+                  disabled={isPending}
+                  onClick={() => {
+                    if (window.confirm(t('deleteConfirm'))) updateAsset(() => deleteMedia(asset.id), t('deleted'))
+                  }}
                   className="text-xs text-white bg-destructive/80 px-2 py-1 rounded"
                 >
-                  Eliminar
+                  {t('delete')}
                 </button>
               </div>
               {asset.is_primary && (
-                <span className="absolute top-1 left-1 bg-primary text-primary-foreground text-xs px-1.5 py-0.5 rounded">Principal</span>
+                <span className="absolute top-1 left-1 bg-primary text-primary-foreground text-xs px-1.5 py-0.5 rounded">{t('cover')}</span>
               )}
             </div>
           ))}

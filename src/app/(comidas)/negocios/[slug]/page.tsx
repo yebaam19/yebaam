@@ -1,3 +1,4 @@
+import { getTranslations } from 'next-intl/server'
 import type { Metadata } from 'next'
 import { CityBusinessDisclosures } from '@/features/comidas/components/public/CityBusinessDisclosures'
 import { notFound } from 'next/navigation'
@@ -18,8 +19,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const business = await getBusinessSummaryBySlug(slug)
   if (!business) return {}
   const path = `/negocios/${encodeURIComponent(business.slug)}`
-  const title = business.city ? `${business.name} en ${business.city}` : business.name
-  const description = business.description?.trim() || `Consulta la ficha de ${title} en el directorio de negocios de YEBAAM.`
+  const t = await getTranslations('businesses.foodDetail')
+  const title = business.city ? t('businessInCity', { name: business.name, city: business.city }) : business.name
+  const description = business.description?.trim() || t('profileMeta', { title })
   return {
     title,
     description,

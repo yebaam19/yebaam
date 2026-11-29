@@ -1,3 +1,4 @@
+import { getTranslations } from 'next-intl/server'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { getBusinessBySlug } from '@/features/comidas/server/business.server'
@@ -12,7 +13,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
   const business = await getBusinessBySlug(slug)
   if (!business) return {}
-  return { title: `Menú — ${business.name} | Yebaam` }
+  const t = await getTranslations('businesses.foodProducts')
+  return { title: `${t('menuTitle', { name: business.name })} | Yebaam` }
 }
 
 export default async function MenuPage({ params }: Props) {

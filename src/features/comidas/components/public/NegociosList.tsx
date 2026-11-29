@@ -1,5 +1,6 @@
 'use client'
 
+import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { useState, useMemo } from 'react'
 import type { Business } from '../../types'
@@ -21,6 +22,7 @@ export function NegociosList({
   isAuthenticated = false,
   followedIds,
 }: Props) {
+  const t = useTranslations('businesses.directorySearch')
   const [activeTab, setActiveTab] = useState<FilterTab>('todos')
 
   const [confirmed, setConfirmed] = useState({ source: followedIds, ids: followedIds })
@@ -49,11 +51,11 @@ export function NegociosList({
   )
 
   const tabs: { id: FilterTab; label: string }[] = [
-    { id: 'todos',    label: 'Todos' },
+    { id: 'todos',    label: t('allTab') },
     { id: 'top',      label: '⭐ Top' },
     { id: 'whatsapp', label: '💬 WhatsApp' },
     ...(isAuthenticated
-      ? [{ id: 'seguidos' as FilterTab, label: followedCount > 0 ? `★ Siguiendo (${followedCount})` : '★ Siguiendo' }]
+      ? [{ id: 'seguidos' as FilterTab, label: followedCount > 0 ? `★ ${t('following')} (${followedCount})` : `★ ${t('following')}` }]
       : []),
   ]
 
@@ -80,12 +82,10 @@ export function NegociosList({
           ))}
 
           {initialQuery && (
-            <Link href="/negocios" className="text-sm underline">Limpiar búsqueda</Link>
+            <Link href="/negocios" className="text-sm underline">{t('reset')}</Link>
           )}
           <span className="ml-auto self-center text-xs text-neutral-400">
-            {initialQuery
-              ? `${filtered.length} resultado${filtered.length !== 1 ? 's' : ''} para "${initialQuery}"`
-              : `${filtered.length} negocio${filtered.length !== 1 ? 's' : ''}`}
+            {t('shown', { count: filtered.length })}
           </span>
         </div>
 
@@ -93,7 +93,7 @@ export function NegociosList({
         {filtered.length === 0 && activeTab === 'seguidos' && !initialQuery && !ids?.size ? (
           <EmptyStateFollowing onExplore={() => setActiveTab('todos')} />
         ) : filtered.length === 0 ? (
-          <EmptyState query={initialQuery} filtered={activeTab !== 'todos'} />
+          <EmptyState query={initialQuery} />
         ) : (
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {filtered.map((b) => (
@@ -113,42 +113,42 @@ export function NegociosList({
 }
 
 function EmptyStateFollowing({ onExplore }: { onExplore: () => void }) {
+  const t = useTranslations('businesses.directorySearch')
   return (
     <div className="flex flex-col items-center justify-center gap-4 py-24 text-center">
       <span className="text-5xl">⭐</span>
-      <p className="text-lg font-semibold text-neutral-700">Aún no sigues ningún negocio</p>
+      <p className="text-lg font-semibold text-neutral-700">{t('emptyFollowing')}</p>
       <p className="max-w-sm text-sm text-neutral-500">
-        Cuando sigas un negocio, sus novedades aparecerán en tu feed. Explora y encuentra tus favoritos.
+        {t('followingHint')}
       </p>
       <button
         type="button"
         onClick={onExplore}
         className="rounded-full bg-primary-700 px-6 py-2 text-sm font-semibold text-white transition hover:bg-primary-800"
       >
-        Explorar negocios
+        {t('explore')}
       </button>
     </div>
   )
 }
 
-function EmptyState({ query, filtered }: { query: string; filtered: boolean }) {
+function EmptyState({ query }: { query: string }) {
+  const t = useTranslations('businesses.directorySearch')
   return (
     <div className="flex flex-col items-center justify-center gap-4 py-24 text-center">
       <span className="text-5xl">🍽️</span>
       <p className="text-lg font-semibold text-neutral-700">
-        {query ? `Sin resultados para "${query}"` : filtered ? 'No hay negocios que coincidan con este filtro' : 'No hay negocios registrados aún'}
+        {query ? t('noMatches', { query }) : t('empty')}
       </p>
       <p className="max-w-sm text-sm text-neutral-500">
-        {query
-          ? 'Prueba buscando por categoría, ciudad u otro nombre.'
-          : filtered ? 'Selecciona otro filtro para explorar.' : 'Cuando se registren negocios aparecerán aquí.'}
+        {t('hint')}
       </p>
       {query && (
         <Link
           href="/negocios"
           className="rounded-full bg-primary-700 px-6 py-2 text-sm font-semibold text-white transition hover:bg-primary-800"
         >
-          Ver todos los negocios
+          {t('allBusinesses')}
         </Link>
       )}
     </div>

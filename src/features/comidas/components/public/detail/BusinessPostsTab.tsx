@@ -1,11 +1,12 @@
 'use client'
 
+import { useLocale, useTranslations } from 'next-intl'
 import { cfImageUrl } from '@/lib/cloudflare'
 import type { Post } from '../../../types'
 import { BusinessSocialFeed } from './BusinessSocialFeed'
 
-function formatDate(iso: string) {
-  return new Intl.DateTimeFormat('es-CO', {
+function formatDate(iso: string, locale: string) {
+  return new Intl.DateTimeFormat(locale, {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
@@ -20,6 +21,8 @@ interface Props {
 }
 
 export function BusinessPostsTab({ posts, businessId, onSocialCountLoaded }: Props) {
+  const t = useTranslations('businesses.foodDetail')
+  const locale = useLocale()
   const published = posts
     .filter((p) => p.status === 'PUBLISHED')
     .sort((a, b) => {
@@ -33,7 +36,7 @@ export function BusinessPostsTab({ posts, businessId, onSocialCountLoaded }: Pro
       {/* Social feed posts — shown first: most recent, dynamic content */}
       <section>
         <h2 className="mb-4 text-xs font-semibold uppercase tracking-[0.18em] text-neutral-500">
-          Publicaciones
+          {t('posts')}
         </h2>
         <BusinessSocialFeed businessId={businessId} onCountLoaded={onSocialCountLoaded} />
       </section>
@@ -42,12 +45,12 @@ export function BusinessPostsTab({ posts, businessId, onSocialCountLoaded }: Pro
       {published.length > 0 && (
         <section>
           <h2 className="mb-4 text-xs font-semibold uppercase tracking-[0.18em] text-neutral-500">
-            Artículos
+            {t('articles')}
           </h2>
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {published.map((post) => {
               const cover = cfImageUrl(post.cover_cf_image_id, 'thumbnail')
-              const date = post.published_at ? formatDate(post.published_at) : null
+              const date = post.published_at ? formatDate(post.published_at, locale) : null
 
               return (
                 <article
@@ -74,7 +77,7 @@ export function BusinessPostsTab({ posts, businessId, onSocialCountLoaded }: Pro
 
                   <div className="space-y-2 p-4">
                     <div className="flex items-center gap-2 text-xs text-neutral-500">
-                      <span className="font-semibold uppercase tracking-[0.16em]">Actualización</span>
+                      <span className="font-semibold uppercase tracking-[0.16em]">{t('update')}</span>
                       {date && (
                         <>
                           <span>·</span>

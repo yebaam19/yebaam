@@ -1,15 +1,19 @@
 import type { Metadata } from 'next'
+import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
 import { ArrowLeft, Building2 } from 'lucide-react'
 import { requireSession } from '@/lib/auth'
 import { BusinessForm } from '@/features/comidas/components/admin/BusinessForm'
 
-export const metadata: Metadata = {
-  title: 'Registrar negocio — Yebaam',
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations('businesses.directoryProfile')
+  return { title: t('create') + ' — Yebaam' }
 }
 
 export default async function CrearNegocioPage() {
   await requireSession()
+  const t = await getTranslations('businesses.directoryProfile')
+  const directory = await getTranslations('businesses.hero')
 
   return (
     <div className="min-h-screen bg-neutral-50">
@@ -22,7 +26,7 @@ export default async function CrearNegocioPage() {
             className="inline-flex items-center gap-2 text-sm font-medium text-neutral-500 transition hover:text-neutral-900"
           >
             <ArrowLeft size={14} aria-hidden="true" />
-            Negocios
+            {directory('title')}
           </Link>
         </div>
       </div>
@@ -39,11 +43,10 @@ export default async function CrearNegocioPage() {
             </div>
             <div>
               <h1 className="text-2xl font-bold tracking-tight text-neutral-900">
-                Registra tu negocio
+                {t('create')}
               </h1>
               <p className="mt-1 text-sm leading-6 text-neutral-500">
-                Completa lo esencial ahora. Fotos, productos y promociones
-                los añades después desde el dashboard.
+                {t('createHint')}
               </p>
             </div>
           </div>

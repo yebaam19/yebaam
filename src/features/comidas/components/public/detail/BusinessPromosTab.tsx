@@ -1,3 +1,5 @@
+import { useLocale, useTranslations } from 'next-intl'
+import { OutboundAction } from './BusinessAction'
 import Image from 'next/image'
 import { safeExternalHref } from '@/lib/safe-href'
 import { cfImageUrl } from './BusinessHero'
@@ -8,22 +10,17 @@ function PromotionAction({ promotion }: { promotion: Promotion }) {
   if (!href || !promotion.cta_label) return null
 
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer"
-      onClick={(event) => {
-        if (!window.confirm('Vas a salir de Yebaam. El negocio se encarga de la compra, el pago y la entrega. ¿Quieres continuar?')) {
-          event.preventDefault()
-        }
-      }}
+    <OutboundAction href={href}
       className="mt-5 inline-flex items-center justify-center rounded-2xl bg-primary-700 px-6 py-3 text-sm font-semibold text-white transition hover:bg-primary-800"
     >
       {promotion.cta_label}
-    </a>
+    </OutboundAction>
   )
 }
 
-function formatDate(iso: string | null) {
+function formatDate(iso: string | null, locale: string) {
   if (!iso) return null
-  return new Intl.DateTimeFormat('es-CO', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(iso))
+  return new Intl.DateTimeFormat(locale, { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(iso))
 }
 
 interface Props {
@@ -32,14 +29,16 @@ interface Props {
 }
 
 export function BusinessPromosTab({ promotions, businessName }: Props) {
+  const t = useTranslations('businesses.foodDetail')
+  const locale = useLocale()
   const active = promotions.filter((p) => p.status === 'ACTIVE' || !p.status)
 
   if (active.length === 0) {
     return (
       <div className="rounded-3xl border border-dashed border-neutral-300 bg-white p-10 text-center">
-        <h3 className="text-lg font-semibold text-neutral-900">No hay ofertas disponibles</h3>
+        <h3 className="text-lg font-semibold text-neutral-900">{t('noOffers')}</h3>
         <p className="mt-2 text-sm text-neutral-500">
-          Cuando existan promociones activas de {businessName}, aparecerán aquí.
+          {t('offerHint', { name: businessName })}
         </p>
       </div>
     )
@@ -67,12 +66,12 @@ export function BusinessPromosTab({ promotions, businessName }: Props) {
             )}
             {featured.is_highlighted && (
               <span className="absolute left-4 top-4 rounded-full bg-secondary-700 px-3 py-1 text-xs font-bold text-white">
-                Destacada
+                {t('featured')}
               </span>
             )}
           </div>
           <div className="p-6 sm:p-8">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-secondary-700">Oferta especial</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-secondary-700">{t('specialOffer')}</p>
             <h3 className="mt-2 text-2xl font-semibold text-neutral-950">{featured.title}</h3>
             {featured.description && (
               <p className="mt-3 text-sm leading-7 text-neutral-600">{featured.description}</p>
@@ -80,7 +79,7 @@ export function BusinessPromosTab({ promotions, businessName }: Props) {
             <div className="mt-4 flex flex-wrap gap-3 text-sm text-neutral-500">
               {featured.ends_at && (
                 <span className="rounded-full bg-neutral-100 px-3 py-1">
-                  Vigente hasta: {formatDate(featured.ends_at)}
+                  {t('validUntil', { date: formatDate(featured.ends_at, locale) ?? '' })}
                 </span>
               )}
             </div>
@@ -107,7 +106,7 @@ export function BusinessPromosTab({ promotions, businessName }: Props) {
                   )}
                   {promo.is_highlighted && (
                     <span className="absolute left-3 top-3 rounded-full bg-secondary-700 px-2.5 py-0.5 text-xs font-bold text-white">
-                      Destacada
+                      {t('featured')}
                     </span>
                   )}
                 </div>
@@ -118,7 +117,7 @@ export function BusinessPromosTab({ promotions, businessName }: Props) {
                     <p className="line-clamp-2 text-sm leading-6 text-neutral-600">{promo.description}</p>
                   )}
                   {promo.ends_at && (
-                    <p className="text-xs text-neutral-500">Vigente hasta: {formatDate(promo.ends_at)}</p>
+                    <p className="text-xs text-neutral-500">{t('validUntil', { date: formatDate(promo.ends_at, locale) ?? '' })}</p>
                   )}
                   <PromotionAction promotion={promo} />
                 </div>

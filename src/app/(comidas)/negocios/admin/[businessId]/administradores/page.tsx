@@ -1,3 +1,4 @@
+import { getTranslations } from 'next-intl/server'
 import { notFound } from 'next/navigation'
 import { requireSession } from '@/lib/auth'
 import { getBusinessById, getBusinessAdmins } from '@/features/comidas/server/business.server'
@@ -10,6 +11,7 @@ interface Props {
 
 export default async function AdminAdministradoresPage({ params }: Props) {
   await requireSession()
+  const t = await getTranslations('businesses.directoryManagement')
   const { businessId } = await params
 
   const [business, admins] = await Promise.all([
@@ -21,8 +23,8 @@ export default async function AdminAdministradoresPage({ params }: Props) {
   return (
     <main className="mx-auto max-w-3xl px-4 py-8">
       <PageHeader
-        title="Administradores"
-        subtitle={`Usuarios con acceso al panel de ${business.name}`}
+        title={t('admins')}
+        subtitle={business.name}
       />
       <BusinessAdminForm businessId={businessId} admins={admins} />
     </main>

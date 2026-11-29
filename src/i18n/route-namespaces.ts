@@ -123,7 +123,7 @@ const ROUTE_NAMESPACES: ReadonlyArray<readonly [string, Namespace[]]> = [
   ['/umbral', ['common']],
 
   // Secondary platforms migrated in — their own layouts, no app shell.
-  ['/negocios', ['feed', 'businesses', 'common']],
+  ['/negocios', ['feed', 'businesses', 'common', 'avatar']],
   ['/escuelas', ['common']],
   ['/artistas', ['common']],
   ['/artista', ['common']],
@@ -133,7 +133,7 @@ const ROUTE_NAMESPACES: ReadonlyArray<readonly [string, Namespace[]]> = [
   ['/oportunidades', ['common']],
   ['/portafolio', ['common']],
   ['/programas', ['common']],
-  ['/promociones', ['common']],
+  ['/promociones', ['businesses', 'common']],
 ];
 
 /** First segment of every route the app actually declares. Anything else is a username. */
