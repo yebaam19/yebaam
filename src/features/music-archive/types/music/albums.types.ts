@@ -48,6 +48,12 @@ export interface AdminAlbumListItem {
   track_count: number;
 }
 
+export interface AdminAlbumPage {
+  rows: AdminAlbumListItem[];
+  pages: number;
+  total: number;
+}
+
 export interface AlbumWithDetails extends MusicAlbumRow {
   artist: Pick<MusicArtistRow, 'id' | 'name' | 'slug' | 'photo_cf_image_id'>;
   label: Pick<MusicLabelRow, 'id' | 'name' | 'slug'> | null;

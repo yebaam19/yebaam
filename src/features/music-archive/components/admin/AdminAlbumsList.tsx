@@ -3,25 +3,23 @@
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { DeleteConfirmDialog } from '@/features/professional-profile/components/dialogs';
-import { deleteAlbum, listAdminAlbums } from '../../actions/albums.actions';
-import type { AdminAlbumListItem } from '../../types/music.types';
+import { deleteAlbum } from '../../actions/albums.actions';
+import type { AdminAlbumListItem, AdminAlbumPage } from '../../types/music.types';
 import { inputCls } from '../upload/constants';
-import { useAdminEntitySearch } from './useAdminEntitySearch';
+import { useAlbumPages } from './albums-list/useAlbumPages';
 import { useAlbumBulkSelection } from './albums-list/useAlbumBulkSelection';
 import { AlbumsTable } from './albums-list/AlbumsTable';
 import { AdminAlbumEditor } from './AdminAlbumEditor';
 
 interface Props {
-  initialAlbums: AdminAlbumListItem[];
+  initialAlbums: AdminAlbumPage;
 }
 
 export function AdminAlbumsList({ initialAlbums }: Props) {
   const t = useTranslations('musica.admin.albumsList');
-  const { query, setQuery, rows, setRows, pending, error, refresh } =
-    useAdminEntitySearch<AdminAlbumListItem>({
-      initial: initialAlbums,
-      fetcher: listAdminAlbums,
-    });
+  const { query, search, rows, setRows, pending, error, page, pages, total, load } =
+    useAlbumPages(initialAlbums);
+  const refresh = () => load(page);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<AdminAlbumListItem | null>(null);
   const {
@@ -35,18 +33,34 @@ export function AdminAlbumsList({ initialAlbums }: Props) {
     bulkError,
   } = useAlbumBulkSelection({ rows, setRows });
 
+  const pagination = pages > 1 && (
+    <label className="flex items-center gap-2 text-sm">
+      {t('page')}
+      <select
+        className="rounded-md border px-2 py-1"
+        value={page}
+        disabled={pending || bulkPending}
+        onChange={(event) => { clearSelection(); load(Number(event.target.value)); }}
+      >
+        {Array.from({ length: pages }, (_, i) => (
+          <option key={i} value={i + 1}>{t('pageOf', { page: i + 1, pages })}</option>
+        ))}
+      </select>
+    </label>
+  );
+
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3">
         <input
           type="search"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => { clearSelection(); search(e.target.value); }}
           placeholder={t('searchPlaceholder')}
           className={`${inputCls} max-w-md`}
         />
         <span className="text-xs text-zinc-500">
-          {pending ? t('searching') : t('countLabel', { count: rows.length })}
+          {pending ? t('searching') : t('countLabel', { count: total })}
         </span>
         <span className="ml-auto text-xs text-zinc-500">
           {t.rich('uploadHint', {
@@ -95,6 +109,7 @@ export function AdminAlbumsList({ initialAlbums }: Props) {
         </div>
       )}
 
+      {pagination}
       <AlbumsTable
         rows={rows}
         selected={selected}
@@ -105,6 +120,8 @@ export function AdminAlbumsList({ initialAlbums }: Props) {
         onEdit={setEditingId}
         onDelete={setDeleting}
       />
+
+      {pagination}
 
       {editingId && (
         <AdminAlbumEditor
@@ -149,7 +166,8 @@ export function AdminAlbumsList({ initialAlbums }: Props) {
           if (!deleting) return;
           const res = await deleteAlbum(deleting.id);
           if (res.ok) {
-            setRows((prev) => prev.filter((r) => r.id !== deleting.id));
+            clearSelection();
+            load(rows.length === 1 && page > 1 ? page - 1 : page);
           } else {
             alert(res.error);
           }

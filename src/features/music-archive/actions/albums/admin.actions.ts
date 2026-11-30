@@ -5,7 +5,7 @@ import { getServiceClient } from '@/utils/supabase/server';
 import { deleteAudio } from '@/lib/cloudflare/r2';
 import { deleteImage } from '@/lib/cloudflare/images';
 import type {
-  AdminAlbumListItem,
+  AdminAlbumPage,
   MusicAlbumRow,
   MusicArtistRow,
   MusicLabelRow,
@@ -96,20 +96,26 @@ export async function deleteAlbum(id: string): Promise<ActionResult<{ deleted: t
   return { ok: true, data: { deleted: true } };
 }
 
-export async function listAdminAlbums(q?: string): Promise<ActionResult<AdminAlbumListItem[]>> {
+const PAGE_SIZE = 200;
+
+export async function listAdminAlbums(q?: string, page = 1): Promise<ActionResult<AdminAlbumPage>> {
   const gate = await adminGate();
   if (!gate.ok) return gate;
   const service = getServiceClient();
+  if (!Number.isSafeInteger(page) || page < 1) return { ok: false, error: 'Página inválida.' };
+  const start = (page - 1) * PAGE_SIZE;
   let query = service
     .from('music_albums')
     .select(
-      'id, title, slug, year, country, format, cover_cf_image_id, catalog_number, condition, for_trade, artist_id, music_artists!inner(name)',
+      'id, title, slug, year, country, format, cover_cf_image_id, catalog_number, condition, for_trade, artist_id, music_artists!inner(name), music_tracks(count)',
+      { count: 'exact' },
     )
     .order('created_at', { ascending: false })
-    .limit(200);
+    .order('id', { ascending: false })
+    .range(start, start + PAGE_SIZE - 1);
   const trimmed = q?.trim();
   if (trimmed) query = query.ilike('title', `%${trimmed}%`);
-  const { data, error } = await query;
+  const { data, error, count } = await query;
   if (error) return { ok: false, error: error.message };
 
   type Row = {
@@ -124,43 +130,36 @@ export async function listAdminAlbums(q?: string): Promise<ActionResult<AdminAlb
     condition: string | null;
     for_trade: boolean;
     artist_id: string;
+    music_tracks: { count: number }[];
     music_artists: { name: string } | { name: string }[];
   };
   const rows = (data ?? []) as unknown as Row[];
 
-  // Track counts in one round-trip rather than N+1.
-  const albumIds = rows.map((r) => r.id);
-  const countsByAlbum = new Map<string, number>();
-  if (albumIds.length > 0) {
-    const { data: trackRows } = await service
-      .from('music_tracks')
-      .select('album_id')
-      .in('album_id', albumIds);
-    for (const t of (trackRows ?? []) as Array<{ album_id: string }>) {
-      countsByAlbum.set(t.album_id, (countsByAlbum.get(t.album_id) ?? 0) + 1);
-    }
-  }
-
+  const total = count ?? 0;
   return {
     ok: true,
-    data: rows.map((r) => {
-      const artist = Array.isArray(r.music_artists) ? r.music_artists[0] : r.music_artists;
-      return {
-        id: r.id,
-        title: r.title,
-        slug: r.slug,
-        year: r.year,
-        country: r.country,
-        format: r.format,
-        cover_cf_image_id: r.cover_cf_image_id,
-        catalog_number: r.catalog_number,
-        condition: r.condition,
-        for_trade: Boolean(r.for_trade),
-        artist_id: r.artist_id,
-        artist_name: artist?.name ?? 'Desconocido',
-        track_count: countsByAlbum.get(r.id) ?? 0,
-      };
-    }),
+    data: {
+      total,
+      pages: Math.max(1, Math.ceil(total / PAGE_SIZE)),
+      rows: rows.map((r) => {
+        const artist = Array.isArray(r.music_artists) ? r.music_artists[0] : r.music_artists;
+        return {
+          id: r.id,
+          title: r.title,
+          slug: r.slug,
+          year: r.year,
+          country: r.country,
+          format: r.format,
+          cover_cf_image_id: r.cover_cf_image_id,
+          catalog_number: r.catalog_number,
+          condition: r.condition,
+          for_trade: Boolean(r.for_trade),
+          artist_id: r.artist_id,
+          artist_name: artist?.name ?? 'Desconocido',
+          track_count: r.music_tracks[0]?.count ?? 0,
+        };
+      }),
+    },
   };
 }
 

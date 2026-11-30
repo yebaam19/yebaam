@@ -39,6 +39,7 @@ export type {
 export type {
   MusicAlbumRow,
   AdminAlbumListItem,
+  AdminAlbumPage,
   AlbumWithDetails,
   CreateAlbumDto,
   UpdateAlbumDto,

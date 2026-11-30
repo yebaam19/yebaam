@@ -15,7 +15,7 @@ import { AdminMusicMediaList } from './admin/AdminMusicMediaList';
 import { AdminGenresList, type AdminGenreRow } from './admin/AdminGenresList';
 import { AdminMusicStats } from './admin/AdminMusicStats';
 import type { MusicMediaItem } from '../types/music-media.types';
-import type { AdminAlbumListItem } from '../types/music.types';
+import type { AdminAlbumPage } from '../types/music.types';
 import type { MusicArchiveStats } from '../actions/admin-stats.actions';
 
 interface RecentImport {
@@ -117,7 +117,7 @@ interface ArticleRow {
 interface Props {
   recentImports: RecentImport[];
   recentError: string | null;
-  initialAlbums: AdminAlbumListItem[];
+  initialAlbums: AdminAlbumPage;
   initialArtists: ArtistRow[];
   initialLabels: LabelRow[];
   pendingRequests: PendingRow[];

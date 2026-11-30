@@ -960,6 +960,8 @@
       "deleteDescriptionNoCascade": "No se puede deshacer."
     },
     "albumsList": {
+      "page": "Página",
+      "pageOf": "{page} de {pages}",
       "searchPlaceholder": "Buscar álbum…",
       "searching": "Buscando…",
       "countLabel": "{count, plural, =1 {# álbum} other {# álbumes}}",
