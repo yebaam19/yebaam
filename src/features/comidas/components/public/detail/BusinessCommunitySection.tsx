@@ -1,8 +1,9 @@
 'use client'
 
 import { useTranslations } from 'next-intl'
-import { useState, useTransition } from 'react'
+import { useRef, useState, useTransition } from 'react'
 import { Users, UserPlus, X } from 'lucide-react'
+import { Dialog, DialogPanel, DialogTitle } from '@headlessui/react'
 
 import type { CommunityUserPreview as CommunityUser } from '../../../types'
 import type { CommunityPreviews } from '../../../server/engagement.server'
@@ -95,6 +96,7 @@ function CommunityCard({
             {users.length > 5 && (
               <button
                 type="button"
+                aria-haspopup="dialog"
                 onClick={() => setOpen(true)}
                 className="w-full rounded-2xl border border-neutral-200 bg-white px-3 py-2 text-sm font-medium text-neutral-700 transition hover:bg-neutral-50"
               >
@@ -123,30 +125,34 @@ function Modal({
   users: CommunityUser[]
 }) {
   const t = useTranslations('businesses.foodDetail')
-  if (!open) return null
+  const closeButton = useRef<HTMLButtonElement>(null)
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-950/50 p-4">
-      <div className="w-full max-w-md overflow-hidden rounded-[1.75rem] bg-white shadow-xl">
-        <div className="flex items-center justify-between border-b border-neutral-100 px-5 py-4">
-          <h2 className="text-lg font-semibold text-neutral-950">{title}</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-full p-1.5 text-neutral-500 hover:bg-neutral-100"
-            aria-label={t('close')}
-          >
-            <X size={18} />
-          </button>
-        </div>
-        <div className="max-h-96 space-y-4 overflow-y-auto p-5">
-          {users.length > 0 ? (
-            users.map((user) => <UserItem key={user.id} user={user} />)
-          ) : (
-            <p className="text-center text-sm text-neutral-500">{t('noUsers')}</p>
-          )}
-        </div>
+    <Dialog open={open} onClose={onClose} initialFocus={closeButton} className="relative z-50">
+      <div className="fixed inset-0 bg-neutral-950/50" aria-hidden="true" />
+      <div className="fixed inset-0 flex items-center justify-center p-4">
+        <DialogPanel className="flex max-h-full w-full max-w-md flex-col overflow-hidden rounded-[1.75rem] bg-white shadow-xl">
+          <div className="flex items-center justify-between border-b border-neutral-100 px-5 py-4">
+            <DialogTitle as="h2" className="text-lg font-semibold text-neutral-950">{title}</DialogTitle>
+            <button
+              ref={closeButton}
+              type="button"
+              onClick={onClose}
+              className="rounded-full p-1.5 text-neutral-500 hover:bg-neutral-100"
+              aria-label={t('close')}
+            >
+              <X size={18} />
+            </button>
+          </div>
+          <div className="max-h-96 space-y-4 overflow-y-auto p-5">
+            {users.length > 0 ? (
+              users.map((user) => <UserItem key={user.id} user={user} />)
+            ) : (
+              <p className="text-center text-sm text-neutral-500">{t('noUsers')}</p>
+            )}
+          </div>
+        </DialogPanel>
       </div>
-    </div>
+    </Dialog>
   )
 }
 

@@ -965,6 +965,7 @@
       "searchPlaceholder": "Buscar álbum…",
       "searching": "Buscando…",
       "countLabel": "{count, plural, =1 {# álbum} other {# álbumes}}",
+      "loadError": "No se pudieron cargar los álbumes.",
       "uploadHint": "Para agregar un disco nuevo, usa la pestaña <strong>Subir disco</strong>.",
       "selectedCount": "{count, plural, =1 {# seleccionado} other {# seleccionados}}",
       "markForTrade": "Marcar para intercambio",

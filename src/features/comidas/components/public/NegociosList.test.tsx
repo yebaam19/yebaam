@@ -1,4 +1,5 @@
 import { fireEvent, render as renderUI, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { NextIntlClientProvider } from 'next-intl'
 import messages from '../../../../../messages/es/businesses.json'
@@ -59,5 +60,28 @@ describe('directorio de negocios', () => {
     await waitFor(() => expect(screen.getByText('Seguidor')).toBeVisible())
     expect(screen.getByText('Cliente 0')).toBeVisible()
     expect(retryCommunityPreview).toHaveBeenCalledExactlyOnceWith('b1', 'followers')
+  })
+
+  it('nombra el diálogo, mueve el foco adentro y lo devuelve al cerrar con Escape', async () => {
+    const user = userEvent.setup()
+    const customers = Array.from({ length: 6 }, (_, i) => ({ id: String(i), name: `Cliente ${i}` }))
+    render(<BusinessCommunitySection businessSlug="b1" businessName="Luna"
+      customers={customers} followers={[]} />)
+    const trigger = screen.getByRole('button', { name: 'Ver 6 perfiles' })
+    await user.tab()
+    expect(trigger).toHaveFocus()
+    await user.keyboard('{Enter}')
+    const dialog = await screen.findByRole('dialog', { name: 'Clientes' })
+    const close = screen.getByRole('button', { name: 'Cerrar' })
+    expect(dialog).toContainElement(close)
+    expect(screen.getByText('Cliente 5')).toBeVisible()
+    await waitFor(() => expect(close).toHaveFocus())
+    await user.tab()
+    expect(close).toHaveFocus()
+    await user.tab({ shift: true })
+    expect(close).toHaveFocus()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await waitFor(() => expect(trigger).toHaveFocus())
   })
 })

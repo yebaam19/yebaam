@@ -12,12 +12,13 @@ import { AlbumsTable } from './albums-list/AlbumsTable';
 import { AdminAlbumEditor } from './AdminAlbumEditor';
 
 interface Props {
-  initialAlbums: AdminAlbumPage;
+  initialAlbums: AdminAlbumPage | null;
 }
 
 export function AdminAlbumsList({ initialAlbums }: Props) {
   const t = useTranslations('musica.admin.albumsList');
-  const { query, search, rows, setRows, pending, error, page, pages, total, load } =
+  const common = useTranslations('common');
+  const { query, search, rows, setRows, pending, failedPage, page, pages, total, load } =
     useAlbumPages(initialAlbums);
   const refresh = () => load(page);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -59,9 +60,11 @@ export function AdminAlbumsList({ initialAlbums }: Props) {
           placeholder={t('searchPlaceholder')}
           className={`${inputCls} max-w-md`}
         />
-        <span className="text-xs text-zinc-500">
-          {pending ? t('searching') : t('countLabel', { count: total })}
-        </span>
+        {failedPage === null && (
+          <span className="text-xs text-zinc-500">
+            {pending ? t('searching') : t('countLabel', { count: total })}
+          </span>
+        )}
         <span className="ml-auto text-xs text-zinc-500">
           {t.rich('uploadHint', {
             strong: (chunks) => <strong>{chunks}</strong>,
@@ -103,25 +106,29 @@ export function AdminAlbumsList({ initialAlbums }: Props) {
           {bulkError}
         </div>
       )}
-      {error && (
-        <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
-          {error}
+      {failedPage !== null ? (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-200">
+          <p role="alert">{t('loadError')}</p>
+          <button type="button" className="font-medium underline" onClick={() => load(failedPage)}>
+            {common('retry')}
+          </button>
         </div>
+      ) : (
+        <>
+          {pagination}
+          <AlbumsTable
+            rows={rows}
+            selected={selected}
+            allOnPageSelected={allOnPageSelected}
+            pending={pending}
+            onToggleSelect={toggleSelect}
+            onSelectAll={selectAllOnPage}
+            onEdit={setEditingId}
+            onDelete={setDeleting}
+          />
+          {pagination}
+        </>
       )}
-
-      {pagination}
-      <AlbumsTable
-        rows={rows}
-        selected={selected}
-        allOnPageSelected={allOnPageSelected}
-        pending={pending}
-        onToggleSelect={toggleSelect}
-        onSelectAll={selectAllOnPage}
-        onEdit={setEditingId}
-        onDelete={setDeleting}
-      />
-
-      {pagination}
 
       {editingId && (
         <AdminAlbumEditor

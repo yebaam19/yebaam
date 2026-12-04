@@ -117,7 +117,7 @@ interface ArticleRow {
 interface Props {
   recentImports: RecentImport[];
   recentError: string | null;
-  initialAlbums: AdminAlbumPage;
+  initialAlbums: AdminAlbumPage | null;
   initialArtists: ArtistRow[];
   initialLabels: LabelRow[];
   pendingRequests: PendingRow[];

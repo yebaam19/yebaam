@@ -51,7 +51,7 @@ export default async function AdminMusicPage() {
       <AdminMusicTabs
         recentImports={recent.ok ? recent.data : []}
         recentError={recent.ok ? null : recent.error}
-        initialAlbums={albums.ok ? albums.data : { rows: [], pages: 1, total: 0 }}
+        initialAlbums={albums.ok ? albums.data : null}
         initialArtists={artists.ok ? artists.data : []}
         initialLabels={labels.ok ? labels.data : []}
         pendingRequests={pending.ok ? pending.data : []}
