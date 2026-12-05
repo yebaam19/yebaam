@@ -5,33 +5,13 @@ import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
 import { EllipsisHorizontalIcon, PlayIcon } from '@/components/icons/heroicons-shim';
 import { imageUrl } from '@/lib/media/urls';
-import type { MusicAlbumRow } from '../types/music.types';
+import type { AlbumCardRow } from '../server/album-card-fields';
 
 interface Props {
-  album: MusicAlbumRow;
+  album: AlbumCardRow;
   artistName?: string;
   /** First card of a grid: it is the LCP element, so don't lazy-load it. */
   isLcp?: boolean;
-}
-
-const WAVEFORM_BARS = [
-  18, 32, 24, 48, 36, 62, 28, 78, 42, 58, 24, 70, 36, 88, 52, 32, 64, 40, 76, 28,
-  56, 84, 38, 60, 30, 72, 46, 90, 26, 54, 38, 68, 22, 80, 44, 56, 30, 74, 50, 36,
-  62, 28, 78, 42, 60, 26, 70, 38, 84, 32, 56, 44, 76, 30, 66, 24, 88, 40, 58, 34,
-];
-
-function WaveformFallback() {
-  return (
-    <div className="flex h-full w-full items-end justify-between gap-[2px] bg-zinc-950 px-2 py-3">
-      {WAVEFORM_BARS.map((h, i) => (
-        <span
-          key={i}
-          className="flex-1 rounded-[1px] bg-white/90"
-          style={{ height: `${h}%` }}
-        />
-      ))}
-    </div>
-  );
 }
 
 export function AlbumCoverCard({ album, artistName, isLcp = false }: Props) {
@@ -56,7 +36,10 @@ export function AlbumCoverCard({ album, artistName, isLcp = false }: Props) {
             />
           ) : (
             <>
-              <WaveformFallback />
+              <div
+                aria-hidden="true"
+                className="h-full w-full bg-zinc-950 bg-[url('/music/album-waveform.svg')] bg-size-[100%_100%] bg-origin-content bg-no-repeat px-2 py-3"
+              />
               <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
                 <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white shadow-md transition group-hover:scale-105">
                   <PlayIcon className="h-6 w-6 translate-x-[1px] text-zinc-900" />

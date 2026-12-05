@@ -1,5 +1,6 @@
 import 'server-only';
 import { cache } from 'react';
+import { ALBUM_CARD_FIELDS, type AlbumCardRow } from './album-card-fields';
 import { getServerClient } from '@/utils/supabase/server';
 import type {
   AlbumWithDetails,
@@ -19,14 +20,14 @@ export type { SearchTrackResult, MusicSearchResult } from './music-search.server
 
 export type { MusicSearchHit };
 
-export const listLatestAlbums = cache(async (limit = 24): Promise<MusicAlbumRow[]> => {
+export const listLatestAlbums = cache(async (limit = 24): Promise<AlbumCardRow[]> => {
   const client = await getServerClient();
   const { data } = await client
     .from('music_albums')
-    .select('*')
+    .select(ALBUM_CARD_FIELDS)
     .order('created_at', { ascending: false })
     .limit(limit);
-  return (data as MusicAlbumRow[] | null) ?? [];
+  return data ?? [];
 });
 
 export interface AlbumsPage {
