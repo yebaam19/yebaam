@@ -18,18 +18,8 @@ async function loadMessages(locale: Locale, namespaces: readonly Namespace[]) {
   return messages;
 }
 
-// NOTE — do not re-introduce per-route namespace loading here without also
-// moving the provider. `namespacesForPath()` (route-namespaces.ts) trims the
-// ~290 KB catalog to just what a route needs, and measured -86% off the RSC
-// payload. But `app/layout.tsx` mounts `NextIntlClientProvider`, and the App
-// Router does NOT re-render a shared layout on client-side navigation — so
-// after a soft nav from /feed into /[username], the page still held /feed's
-// namespaces and `useTranslations('profile')` threw MISSING_MESSAGE. A hard
-// reload of the same URL was fine, which is why it survived server-side checks.
-//
-// To land this properly the provider has to sit somewhere that re-renders per
-// navigation (an `(app)/template.tsx` holding a nested provider, or per-page
-// providers), with the root keeping only the always-constant shell namespaces.
+// Server components can request any namespace. AppIntlProvider controls which
+// messages cross the client boundary and handles soft navigation separately.
 export default getRequestConfig(async () => {
   const cookieStore = await cookies();
 

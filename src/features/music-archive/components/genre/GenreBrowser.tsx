@@ -160,6 +160,7 @@ function FamilyAccordion({
           const active = activeSlug === g.slug;
           return (
             <Link
+              prefetch={false}
               key={g.id}
               href={buildGenreHref(currentParams, active ? undefined : g.slug)}
               className={pillClass(active)}
@@ -198,6 +199,7 @@ function SearchResults({ results, activeSlug, currentParams }: SearchResultsProp
           const active = activeSlug === g.slug;
           return (
             <Link
+              prefetch={false}
               key={g.id}
               href={buildGenreHref(currentParams, active ? undefined : g.slug)}
               className={`${pillClass(active)} inline-flex items-center gap-1.5`}

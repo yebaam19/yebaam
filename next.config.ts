@@ -2,6 +2,8 @@ import { withSentryConfig } from '@sentry/nextjs'
 import type { NextConfig } from 'next'
 import createNextIntlPlugin from 'next-intl/plugin'
 import path from 'node:path'
+import { PHASE_PRODUCTION_BUILD } from 'next/constants'
+import { buildMusicCatalogs } from './scripts/build-music-catalogs'
 import { resolveSentryEnvironment } from './src/lib/sentry-environment'
 
 const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts')
@@ -69,6 +71,10 @@ const nextConfig: NextConfig = {
     // powerful APIs (camera/mic/geo are used first-party for calls & posts).
     return [
       {
+        source: '/i18n-assets/:locale(es|en)/:group(music|blogs|additional).:hash([a-f0-9]{20}).json',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
+      },
+      {
         source: '/:path*',
         headers: [
           { key: 'X-Content-Type-Options', value: 'nosniff' },
@@ -126,7 +132,15 @@ const nextConfig: NextConfig = {
   },
 }
 
-export default withSentryConfig(withNextIntl(nextConfig), {
+const configureNext = (phase: string) => withSentryConfig(withNextIntl({
+  ...nextConfig,
+  env: {
+    ...nextConfig.env,
+    YEBAAM_MUSIC_CATALOGS: phase === PHASE_PRODUCTION_BUILD
+      ? JSON.stringify(buildMusicCatalogs(__dirname))
+      : '',
+  },
+}), {
   org: process.env.SENTRY_ORG,
   project: process.env.SENTRY_PROJECT,
   authToken: process.env.SENTRY_AUTH_TOKEN,
@@ -134,3 +148,5 @@ export default withSentryConfig(withNextIntl(nextConfig), {
   widenClientFileUpload: true,
   tunnelRoute: '/monitoring',
 })
+
+export default configureNext

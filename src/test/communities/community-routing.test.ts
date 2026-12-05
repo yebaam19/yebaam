@@ -1,12 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
+import { PHASE_PRODUCTION_SERVER } from 'next/constants';
 import { getRedirectUrl, unstable_getResponseFromNextConfig } from 'next/experimental/testing/server';
 import type { NextConfig } from 'next';
 import { namespacesForPath } from '@/i18n/route-namespaces';
 import { getMenuForUser } from '@/config/menuConfig';
-import nextConfig from '../../../next.config';
+import configureNext from '../../../next.config';
 
 vi.mock('@sentry/nextjs', () => ({ withSentryConfig: (config: NextConfig) => config }));
 vi.mock('next-intl/plugin', () => ({ default: () => (config: NextConfig) => config }));
+
+const nextConfig = configureNext(PHASE_PRODUCTION_SERVER);
 
 describe('independent community routes', () => {
   it.each(['', '/qa', '/qa/articulos/articulo?view=all', '/qa/miembros?page=3'])(

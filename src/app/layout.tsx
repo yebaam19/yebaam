@@ -4,8 +4,8 @@ import { Poppins } from 'next/font/google';
 import { Analytics } from '@vercel/analytics/next';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import { Toaster } from 'sonner';
-import { NextIntlClientProvider } from 'next-intl';
-import { getLocale, getMessages } from 'next-intl/server';
+import { AppIntlProvider } from '@/i18n/AppIntlProvider';
+import { getLocale } from 'next-intl/server';
 
 import { AuthProvider } from '@/features/auth/context/auth-context';
 import { ThemeSync } from '@/components/settings/ThemeSync';
@@ -81,7 +81,7 @@ const structuredData = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [locale, messages] = await Promise.all([getLocale(), getMessages()]);
+  const locale = await getLocale();
   return (
     <html lang={locale} className={poppins.className} suppressHydrationWarning>
       <head>
@@ -97,14 +97,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
         />
         <ErrorBoundary>
-          <NextIntlClientProvider locale={locale} messages={messages}>
+          <AppIntlProvider>
             <ThemeSync />
             <AuthProvider>
               <OfflineIndicator />
               <div className="min-w-0">{children}</div>
               <Toaster position="top-center" richColors />
             </AuthProvider>
-          </NextIntlClientProvider>
+          </AppIntlProvider>
         </ErrorBoundary>
         <Analytics />
         <SpeedInsights />

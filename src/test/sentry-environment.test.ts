@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
+import { PHASE_PRODUCTION_SERVER } from 'next/constants';
 import { resolveSentryEnvironment } from '@/lib/sentry-environment';
 
 const sentry = vi.hoisted(() => ({ init: vi.fn() }));
@@ -35,7 +36,7 @@ it.each(['', 'preview', 'production'])('embeds one shared label for all SDKs wit
   vi.stubEnv('NEXT_PUBLIC_SENTRY_DSN', '');
   vi.stubEnv('VERCEL_ENV', deployment);
   const { default: config } = await import('../../next.config');
-  const label = config.env?.NEXT_PUBLIC_SENTRY_ENVIRONMENT;
+  const label = config(PHASE_PRODUCTION_SERVER).env?.NEXT_PUBLIC_SENTRY_ENVIRONMENT;
   expect(label).toBe(deployment || 'local');
   // Next replaces this property at build time in each of the three bundles.
   vi.stubEnv('NEXT_PUBLIC_SENTRY_ENVIRONMENT', String(label));

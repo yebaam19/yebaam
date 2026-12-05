@@ -199,3 +199,5 @@ tokens.json
 
 !src/features/communities/components/questions/DESIGN.md
 !src/features/communities/components/CommunityArticleComposer/DESIGN.md
+
+/public/i18n-assets/

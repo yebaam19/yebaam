@@ -1,12 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
+import { PHASE_PRODUCTION_SERVER } from 'next/constants';
 import { getRedirectUrl, unstable_getResponseFromNextConfig } from 'next/experimental/testing/server';
 import type { NextConfig } from 'next';
 import { getMenuForUser } from '@/config/menuConfig';
 import { namespacesForPath } from '@/i18n/route-namespaces';
-import nextConfig from '../../next.config';
+import configureNext from '../../next.config';
 
 vi.mock('@sentry/nextjs', () => ({ withSentryConfig: (config: NextConfig) => config }));
 vi.mock('next-intl/plugin', () => ({ default: () => (config: NextConfig) => config }));
+
+const nextConfig = configureNext(PHASE_PRODUCTION_SERVER);
 
 const routes = ['profiles', 'friends', 'clubs', 'blogs', 'familias', 'professional-profile', 'chat-publico'];
 

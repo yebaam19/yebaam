@@ -10,16 +10,18 @@ import type { AlbumCardRow } from '../server/album-card-fields';
 interface Props {
   album: AlbumCardRow;
   artistName?: string;
+  prefetch?: false;
   /** First card of a grid: it is the LCP element, so don't lazy-load it. */
   isLcp?: boolean;
 }
 
-export function AlbumCoverCard({ album, artistName, isLcp = false }: Props) {
+export function AlbumCoverCard({ album, artistName, prefetch, isLcp = false }: Props) {
   const t = useTranslations('musica');
   const cover = album.cover_cf_image_id ? imageUrl(album.cover_cf_image_id, 'thumbnail') : null;
   return (
     <div className="group relative">
       <Link
+        prefetch={prefetch}
         href={`/musica/albumes/${album.slug}` as Route}
         className="block overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm transition hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900"
       >

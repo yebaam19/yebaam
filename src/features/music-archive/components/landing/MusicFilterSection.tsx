@@ -24,7 +24,7 @@ export function MusicFilterSection({ heading, pills }: Props) {
       <h2 className="text-base font-medium text-zinc-900 dark:text-zinc-100">{heading}</h2>
       <div className="flex flex-wrap gap-2">
         {pills.map((p) => (
-          <Link key={p.key} href={p.href} className={pillClass(p.active)} aria-pressed={p.active}>
+          <Link prefetch={false} key={p.key} href={p.href} className={pillClass(p.active)} aria-pressed={p.active}>
             {p.label}
           </Link>
         ))}

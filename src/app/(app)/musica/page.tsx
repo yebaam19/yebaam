@@ -176,6 +176,7 @@ export default async function MusicArchiveLandingPage({
             {albums.map((a, index) => (
               <AlbumCoverCard
                 key={a.id}
+                prefetch={false}
                 album={a}
                 artistName={artistsById.get(a.artist_id)}
                 isLcp={index === 0}
