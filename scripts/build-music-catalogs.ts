@@ -11,11 +11,11 @@ export function buildMusicCatalogs(root: string) {
     const source = join(root, 'messages', locale);
     const directory = join(root, 'public/i18n-assets', locale);
     mkdirSync(directory, { recursive: true });
-    const groups: Record<keyof MusicCatalogAssets, Record<string, unknown>> = { music: {}, blogs: {}, additional: {} };
+    const groups: Record<keyof MusicCatalogAssets, Record<string, unknown>> = { shell: {}, music: {}, blogs: {}, additional: {} };
     for (const file of readdirSync(source).filter(f => f.endsWith('.json')).sort()) {
       const namespace = file.slice(0, -5);
-      if (shell.has(namespace)) continue;
-      const group = namespace === 'musica' ? groups.music : namespace === 'blogs' ? groups.blogs : groups.additional;
+      const group = shell.has(namespace) ? groups.shell
+        : namespace === 'musica' ? groups.music : namespace === 'blogs' ? groups.blogs : groups.additional;
       group[namespace] = JSON.parse(readFileSync(join(source, file), 'utf8'));
     }
     function write(group: keyof MusicCatalogAssets) {
@@ -25,7 +25,7 @@ export function buildMusicCatalogs(root: string) {
       writeFileSync(join(directory, filename), body);
       return `${locale}/${filename}`;
     }
-    result[locale] = { music: write('music'), blogs: write('blogs'), additional: write('additional') };
+    result[locale] = { shell: write('shell'), music: write('music'), blogs: write('blogs'), additional: write('additional') };
   }
   writeFileSync(join(root, 'public/i18n-assets/_headers'), [
     '/*',

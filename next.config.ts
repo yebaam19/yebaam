@@ -2,7 +2,8 @@ import { withSentryConfig } from '@sentry/nextjs'
 import type { NextConfig } from 'next'
 import createNextIntlPlugin from 'next-intl/plugin'
 import path from 'node:path'
-import { PHASE_PRODUCTION_BUILD } from 'next/constants'
+import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_BUILD } from 'next/constants'
+import { buildSignupLocations } from './scripts/build-signup-locations'
 import { buildMusicCatalogs } from './scripts/build-music-catalogs'
 import { resolveSentryEnvironment } from './src/lib/sentry-environment'
 
@@ -71,7 +72,11 @@ const nextConfig: NextConfig = {
     // powerful APIs (camera/mic/geo are used first-party for calls & posts).
     return [
       {
-        source: '/i18n-assets/:locale(es|en)/:group(music|blogs|additional).:hash([a-f0-9]{20}).json',
+        source: '/signup-locations/:version([a-f0-9]{20})/:country([A-Z]{2}).json',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
+      },
+      {
+        source: '/i18n-assets/:locale(es|en)/:group(shell|music|blogs|additional).:hash([a-f0-9]{20}).json',
         headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
       },
       {
@@ -136,6 +141,9 @@ const configureNext = (phase: string) => withSentryConfig(withNextIntl({
   ...nextConfig,
   env: {
     ...nextConfig.env,
+    NEXT_PUBLIC_SIGNUP_LOCATIONS_VERSION: [PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_BUILD].includes(phase)
+      ? buildSignupLocations(__dirname)
+      : '',
     YEBAAM_MUSIC_CATALOGS: phase === PHASE_PRODUCTION_BUILD
       ? JSON.stringify(buildMusicCatalogs(__dirname))
       : '',

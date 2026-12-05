@@ -1,25 +1,15 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import Country from 'country-state-city/lib/country'
 
 const COUNTRIES = Country.getAllCountries().sort((a, b) => a.name.localeCompare(b.name, 'es'))
 
 type StateRow = { name: string; isoCode: string }
-type CityRow = { name: string }
-
-let stateModule: typeof import('country-state-city/lib/state') | null = null
-let cityModule: typeof import('country-state-city/lib/city') | null = null
-
-async function loadStateModule() {
-  if (!stateModule) stateModule = await import('country-state-city/lib/state')
-  return stateModule.default
-}
-
-async function loadCityModule() {
-  if (!cityModule) cityModule = await import('country-state-city/lib/city')
-  return cityModule.default
+interface LocationCatalog {
+  states: StateRow[]
+  cities: Record<string, string[]>
 }
 
 interface LocationFieldsProps {
@@ -41,11 +31,7 @@ function emit(
 
 export function LocationFields({ country, state, city, onChange }: LocationFieldsProps) {
   const t = useTranslations('auth')
-  // {key, rows} of the last completed load (success or failure); everything
-  // else (rows to show, loading flags) is derived from the current key match,
-  // so no state resets are needed when country/state change.
-  const [statesData, setStatesData] = useState<{ key: string; rows: StateRow[] }>({ key: '', rows: [] })
-  const [citiesData, setCitiesData] = useState<{ key: string; rows: CityRow[] }>({ key: '', rows: [] })
+  const [loaded, setLoaded] = useState<{ country: string; catalog: LocationCatalog } | null>(null)
 
   useEffect(() => {
     if (!country) emit(onChange, 'country', 'CO')
@@ -53,50 +39,28 @@ export function LocationFields({ country, state, city, onChange }: LocationField
 
   useEffect(() => {
     if (!country) return
-    let cancelled = false
-    loadStateModule()
-      .then((State) => {
-        if (cancelled) return
-        const rows = State.getStatesOfCountry(country) as StateRow[]
-        rows.sort((a, b) => a.name.localeCompare(b.name, 'es'))
-        setStatesData({ key: country, rows })
-      })
-      // Chunk load can fail (mobile network, stale deploy) — degrade to the
-      // free-text branch instead of leaving an unhandled rejection.
-      .catch(() => {
-        if (!cancelled) setStatesData({ key: country, rows: [] })
-      })
-    return () => {
-      cancelled = true
+    const controller = new AbortController()
+    async function load() {
+      let catalog: LocationCatalog = { states: [], cities: {} }
+      try {
+        const url = `/signup-locations/${process.env.NEXT_PUBLIC_SIGNUP_LOCATIONS_VERSION}/${encodeURIComponent(country)}.json`
+        const response = await fetch(url, { signal: controller.signal })
+        if (response.ok) catalog = await response.json()
+      } catch { /* Preserve free-text entry if the catalogue cannot be loaded. */ }
+      if (!controller.signal.aborted) setLoaded({ country, catalog })
     }
+    void load()
+    return () => controller.abort()
   }, [country])
 
-  const cityKey = `${country}|${state}`
-
-  useEffect(() => {
-    if (!country || !state) return
-    let cancelled = false
-    loadCityModule()
-      .then((City) => {
-        if (cancelled) return
-        const rows = City.getCitiesOfState(country, state) as CityRow[]
-        rows.sort((a, b) => a.name.localeCompare(b.name, 'es'))
-        setCitiesData({ key: `${country}|${state}`, rows })
-      })
-      .catch(() => {
-        if (!cancelled) setCitiesData({ key: `${country}|${state}`, rows: [] })
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [country, state])
-
-  const statesLoaded = statesData.key === country
-  const states = statesLoaded ? statesData.rows : []
-  const isLoadingStates = Boolean(country) && !statesLoaded
-  const citiesLoaded = citiesData.key === cityKey
-  const cities = citiesLoaded ? citiesData.rows : []
-  const isLoadingCities = Boolean(country && state) && !citiesLoaded
+  const catalog = loaded?.country === country ? loaded.catalog : null
+  const states = useMemo(() => [...(catalog?.states ?? [])].sort((a, b) => a.name.localeCompare(b.name, 'es')), [catalog])
+  const cities = useMemo(() => {
+    const names = catalog?.cities[state]
+    return Array.isArray(names) ? [...names].sort((a, b) => a.localeCompare(b, 'es')) : []
+  }, [catalog, state])
+  const isLoadingStates = Boolean(country) && !catalog
+  const isLoadingCities = Boolean(state) && isLoadingStates
 
   const handleCountryChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     onChange(e)
@@ -112,7 +76,7 @@ export function LocationFields({ country, state, city, onChange }: LocationField
   const noStatesAvailable = !isLoadingStates && country && states.length === 0
   // A `required` select with zero real options can never be satisfied and
   // blocks the whole form — fall back to free text (dataset gap or failed load).
-  const noCitiesAvailable = citiesLoaded && Boolean(state) && cities.length === 0
+  const noCitiesAvailable = catalog && Boolean(state) && cities.length === 0
 
   return (
     <div>
@@ -193,8 +157,8 @@ export function LocationFields({ country, state, city, onChange }: LocationField
                   : t('signup.cityPlaceholderSelect')}
             </option>
             {cities.map((c) => (
-              <option key={c.name} value={c.name}>
-                {c.name}
+              <option key={c} value={c}>
+                {c}
               </option>
             ))}
           </select>

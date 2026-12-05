@@ -16,6 +16,8 @@ it('reconstructs every locale from the shell and the versioned assets', () => {
     for (const locale of LOCALES) {
       const assets = manifest[locale];
       const read = (file: string) => JSON.parse(readFileSync(join(root, 'public/i18n-assets', file), 'utf8'));
+      const shell = read(assets.shell);
+      expect(Object.keys(shell).sort()).toEqual([...MUSIC_SHELL_NAMESPACES].sort());
       const music = read(assets.music);
       const blogs = read(assets.blogs);
       const rest = read(assets.additional);
@@ -23,7 +25,7 @@ it('reconstructs every locale from the shell and the versioned assets', () => {
       expect(Object.keys(blogs)).toEqual(['blogs']);
       expect([...MUSIC_SHELL_NAMESPACES, 'musica', 'blogs', ...Object.keys(rest)].sort())
         .toEqual([...ALL_NAMESPACES].sort());
-      for (const [name, messages] of Object.entries({ ...music, ...blogs, ...rest })) {
+      for (const [name, messages] of Object.entries({ ...shell, ...music, ...blogs, ...rest })) {
         expect(messages).toEqual(JSON.parse(readFileSync(join(root, 'messages', locale, name + '.json'), 'utf8')));
       }
     }
