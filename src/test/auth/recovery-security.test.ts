@@ -2,6 +2,10 @@ import { beforeEach, expect, it, vi } from 'vitest';
 const { find, update, captcha, consume, reset } = vi.hoisted(() => ({
   find: vi.fn(), update: vi.fn(), captcha: vi.fn(), consume: vi.fn(), reset: vi.fn(),
 }));
+const { after, send } = vi.hoisted(() => ({
+  after: vi.fn<(task: () => Promise<void>) => void>(), send: vi.fn(),
+}));
+vi.mock('next/server', () => ({ after }));
 vi.mock('@/features/auth/actions/_otp-shared', () => ({
   findUserByEmail: find, generateCode: () => '123456', hashCode: (v: string) => `hash:${v}`,
   getRemoteIp: async () => '192.0.2.1', consumeOtpAttempt: consume, resetOtpAttempts: reset,
@@ -11,7 +15,7 @@ vi.mock('@/utils/supabase/server', () => ({ getServiceClient: () => ({
   auth: { admin: { updateUserById: update } },
   from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null }) }) }) }),
 }) }));
-vi.mock('@/services/email/resend.service', () => ({ sendPasswordResetEmail: vi.fn() }));
+vi.mock('@/services/email/resend.service', () => ({ sendPasswordResetEmail: send }));
 vi.mock('@/lib/turnstile', () => ({ verifyTurnstileToken: captcha }));
 vi.mock('@/lib/api/rate-limit', () => ({ checkRateLimit: () => ({ ok: true }) }));
 import { requestPasswordResetAction, resetPasswordAction } from '@/features/auth/actions/password-recovery.actions';
@@ -20,9 +24,20 @@ beforeEach(() => {
   consume.mockResolvedValue({ available: true, lockedOut: false });
 });
 const input = { email: 'synthetic@example.invalid', otp: '123456', newPassword: 'Synthetic-Password123!' };
-it('returns identical reset requests for existing and absent users', async () => {
+it('acknowledges both requests before lookup and sends only to the existing account', async () => {
   find.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 'synthetic', app_metadata: {} });
-  expect(await requestPasswordResetAction(input)).toEqual(await requestPasswordResetAction(input));
+  const first = await requestPasswordResetAction(input);
+  expect(first).toMatchObject({ ok: true });
+  expect(await requestPasswordResetAction(input)).toEqual(first);
+  expect(after).toHaveBeenCalledTimes(2);
+  expect(find).not.toHaveBeenCalled();
+  await after.mock.calls[0][0]();
+  expect(update).not.toHaveBeenCalled();
+  expect(send).not.toHaveBeenCalled();
+  await after.mock.calls[1][0]();
+  expect(update).toHaveBeenCalledOnce();
+  expect(send).toHaveBeenCalledOnce();
+  expect(send).toHaveBeenCalledWith({ to: input.email, code: '123456', firstName: null });
 });
 it('keeps wrong-code responses independent of account existence', async () => {
   find.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 'synthetic', app_metadata: {} });
@@ -39,5 +54,6 @@ it('keeps successful password recovery', async () => {
 it('rejects a missing CAPTCHA before looking up the account', async () => {
   captcha.mockResolvedValue({ ok: false, reason: 'CAPTCHA requerido' });
   expect(await requestPasswordResetAction(input)).toMatchObject({ ok: false });
+  expect(after).not.toHaveBeenCalled();
   expect(find).not.toHaveBeenCalled();
 });

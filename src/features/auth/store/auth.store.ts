@@ -123,7 +123,6 @@ export const useAuthStore = create<AuthState>()(
             
             return response;
           } catch (error) {
-            console.error('[AuthStore] Error al registrar:', error);
             set({ 
               user: null,
               isAuthenticated: false,

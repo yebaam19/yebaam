@@ -5,7 +5,6 @@ import { sendOtpEmail } from '@/services/email/resend.service';
 import { generateCode, hashCode, otpExpiresAt } from './_otp-shared';
 import State from 'country-state-city/lib/cjs/state';
 import Country from 'country-state-city/lib/cjs/country';
-import type { AuthActionResult } from '../interfaces/auth.interfaces';
 
 // Non-action helpers for the signup/OTP flow. Kept out of `otp-signup.actions.ts`
 // (a `'use server'` module, which may only export async actions) so the action
@@ -41,12 +40,13 @@ export async function issueOtpFor(userId: string, email: string, firstName?: str
   const codeHash = hashCode(code);
   const expiresAt = otpExpiresAt();
 
-  await admin
+  const { error: revokeError } = await admin
     .from('otp_codes')
     .update({ consumed_at: new Date().toISOString() })
     .eq('user_id', userId)
     .eq('purpose', 'signup')
     .is('consumed_at', null);
+  if (revokeError) throw new Error('No se pudo reemplazar el código de verificación');
 
   const { error: insertError } = await admin.from('otp_codes').insert({
     user_id: userId,
@@ -56,7 +56,7 @@ export async function issueOtpFor(userId: string, email: string, firstName?: str
     purpose: 'signup',
   });
   if (insertError) {
-    throw new Error(insertError.message || 'No se pudo generar el código de verificación');
+    throw new Error('No se pudo generar el código de verificación');
   }
 
   await sendOtpEmail({ to: email, code, firstName });
@@ -72,9 +72,20 @@ export const signupAcknowledgement = {
   message: 'Si tu cuenta necesita verificación, revisa tu correo.',
 } as const;
 
-export async function recoverExistingAccount(email: string): Promise<AuthActionResult> {
-  const { data: pendingId, error } = await getServiceClient().rpc('pending_password_signup_id', { p_email: email });
+export async function recoverExistingAccount(email: string, expectedUserId?: string): Promise<void> {
+  const admin = getServiceClient();
+  const { data: pendingId, error } = await admin.rpc('pending_password_signup_id', { p_email: email });
   if (error) throw new Error('No se pudo recuperar el registro pendiente');
-  if (pendingId) await issueOtpFor(pendingId, email.trim().toLowerCase());
-  return signupAcknowledgement;
+  if (!pendingId || (expectedUserId !== undefined && pendingId !== expectedUserId)) return;
+  const { data: profile } = await admin.from('profiles').select('first_name').eq('id', pendingId).maybeSingle();
+  await issueOtpFor(pendingId, email, profile?.first_name);
+}
+
+export async function resendPendingSignupCode(inputEmail: string): Promise<void> {
+  const email = inputEmail.trim().toLowerCase();
+  const { data, error } = await getServiceClient().from('otp_codes').select('user_id')
+    .in('email', [inputEmail, email]).eq('purpose', 'signup')
+    .order('created_at', { ascending: false }).limit(1).maybeSingle();
+  if (error) throw new Error('OTP lookup failed');
+  if (data) await recoverExistingAccount(email, data.user_id);
 }

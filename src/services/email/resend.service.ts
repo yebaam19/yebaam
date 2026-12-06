@@ -90,7 +90,7 @@ export async function sendOtpEmail(params: {
   const { error } = await getClient().emails.send({
     from: fromEmail,
     to,
-    subject: `Tu código de verificación: ${code}`,
+    subject: 'Verifica tu correo de Yebaam',
     html,
     text,
   });
@@ -144,7 +144,7 @@ export async function sendPasswordResetEmail(params: {
   const { error } = await getClient().emails.send({
     from: fromEmail,
     to,
-    subject: `Restablece tu contraseña: ${code}`,
+    subject: 'Restablece tu contraseña de Yebaam',
     html,
     text,
   });

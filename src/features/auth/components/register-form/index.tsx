@@ -122,7 +122,6 @@ export function RegisterForm({ termsVersion }: { termsVersion: string }) {
       if (redirectParam) verifyParams.set('redirect', sanitizeRedirectPath(redirectParam));
       router.push(verifyParams.size ? `/verify-email?${verifyParams}` : '/verify-email');
     } catch (err) {
-      console.error('[RegisterForm] Error en registro:', err);
       toast.error((err instanceof Error && err.message) || t('signup.genericError'));
       setCaptchaToken(null);
       turnstileRef.current?.reset();

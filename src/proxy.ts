@@ -130,7 +130,7 @@ export async function proxy(request: NextRequest) {
         // without even reaching this branch.)
       } else if (error.status && error.status !== 401) {
         // Genuine unexpected failure — surface it but don't crash the request.
-        console.warn('[proxy] supabase.auth.getClaims error:', error.message)
+        console.warn('[proxy] supabase.auth.getClaims returned an error')
       }
     } else {
       user = claimsUser
@@ -141,7 +141,7 @@ export async function proxy(request: NextRequest) {
     } else if (isAnonymousSessionError(err)) {
       // Normal case: no cookies → no user. Not an error, do not log.
     } else {
-      console.warn('[proxy] supabase.auth.getClaims threw:', err)
+      console.warn('[proxy] supabase.auth.getClaims threw an unexpected error')
     }
   }
 

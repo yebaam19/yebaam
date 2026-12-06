@@ -1,5 +1,6 @@
 'use server';
 
+import { after } from 'next/server';
 import { getServiceClient } from '@/utils/supabase/server';
 import { sendPasswordResetEmail } from '@/services/email/resend.service';
 import { verifyTurnstileToken } from '@/lib/turnstile';
@@ -67,10 +68,19 @@ export async function requestPasswordResetAction(
       return { ok: false, error: captcha.reason };
     }
 
+    // Keep both account lookup and email delivery outside the public response time.
+    after(() => deliverPasswordResetCode(email));
+    return { ok: true, message: PASSWORD_RESET_ACK };
+  } catch {
+    console.error('[password-recovery] unexpected_failure');
+    return { ok: true, message: PASSWORD_RESET_ACK };
+  }
+}
+
+async function deliverPasswordResetCode(email: string): Promise<void> {
+  try {
     const user = await findUserByEmail(email);
-    if (!user) {
-      return { ok: true, message: PASSWORD_RESET_ACK };
-    }
+    if (!user) return;
 
     const admin = getServiceClient();
     const code = generateCode();
@@ -91,7 +101,7 @@ export async function requestPasswordResetAction(
     });
     if (updateError) {
       console.error('[password-recovery] metadata_write_failed');
-      return { ok: true, message: PASSWORD_RESET_ACK };
+      return;
     }
 
     const { data: profile } = await admin
@@ -101,11 +111,8 @@ export async function requestPasswordResetAction(
       .maybeSingle();
 
     await sendPasswordResetEmail({ to: email, code, firstName: profile?.first_name ?? null });
-
-    return { ok: true, message: PASSWORD_RESET_ACK };
   } catch {
-    console.error('[password-recovery] unexpected_failure');
-    return { ok: true, message: PASSWORD_RESET_ACK };
+    console.error('[password-recovery] delivery_failed');
   }
 }
 
