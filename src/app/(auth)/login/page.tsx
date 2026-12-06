@@ -53,6 +53,7 @@ const Page = async ({ searchParams }: { searchParams: Promise<{ redirect?: strin
           <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-xl dark:bg-neutral-900">
             <h2 className="mb-6 text-center text-2xl font-semibold text-gray-800 dark:text-white">{t('login.title')}</h2>
 
+            <noscript><p>{t('javascriptRequired')}</p></noscript>
             <Suspense
               fallback={
                 <div className="flex items-center justify-center py-12">

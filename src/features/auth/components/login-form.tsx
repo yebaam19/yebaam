@@ -93,7 +93,7 @@ export function LoginForm({ showForgotPassword = true }: LoginFormProps) {
   }
 
   return (
-    <form onSubmit={handleSubmit} aria-busy={busy} className="space-y-4">
+    <form method="post" onSubmit={handleSubmit} aria-busy={busy} className="space-y-4">
       {/* Email */}
       <div>
         <label htmlFor="identifier" className="mb-2 block text-sm font-medium text-gray-700">
@@ -103,6 +103,7 @@ export function LoginForm({ showForgotPassword = true }: LoginFormProps) {
           type="email"
           id="identifier"
           name="identifier"
+          autoComplete="username"
           value={identifier}
           onChange={(e) => setIdentifier(e.target.value)}
           placeholder={t('login.emailPlaceholder')}
@@ -120,6 +121,7 @@ export function LoginForm({ showForgotPassword = true }: LoginFormProps) {
           type="password"
           id="password"
           name="password"
+          autoComplete="current-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           placeholder={t('login.passwordPlaceholder')}

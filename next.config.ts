@@ -94,6 +94,13 @@ const nextConfig: NextConfig = {
           { key: 'X-DNS-Prefetch-Control', value: 'on' },
         ],
       },
+      {
+        source: '/:authPage(login|signup)',
+        headers: [
+          { key: 'Content-Security-Policy', value: "frame-ancestors 'self'; form-action 'self'; base-uri 'self'; object-src 'none'" },
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+        ],
+      },
     ]
   },
   typedRoutes: true,

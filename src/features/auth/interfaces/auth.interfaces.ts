@@ -46,6 +46,7 @@ export interface RegisterDTO {
   city: string;
   occupation: OccupationSlug;
   acceptedTerms: boolean;
+  termsVersion: string;
   captchaToken?: string;
 }
 

@@ -4,6 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { Suspense } from 'react';
 
+import { signupTermsVersion } from '@/features/legal/content/signup-terms-version.server';
 import { RegisterForm } from '@/features/auth/components/register-form';
 import { sanitizeRedirectPath } from '@/lib/auth/safe-redirect';
 import BackgroundImage from '@/images/brand/Background-1.png';
@@ -38,6 +39,7 @@ const Page = async ({ searchParams }: { searchParams: Promise<{ redirect?: strin
           </div>
           <div className="border-t border-neutral-200 dark:border-neutral-700" />
           <div className="px-4 pt-4 pb-5 sm:px-6 sm:pb-6">
+            <noscript><p>{t('javascriptRequired')}</p></noscript>
             <Suspense
               fallback={
                 <div className="flex items-center justify-center py-12">
@@ -45,7 +47,7 @@ const Page = async ({ searchParams }: { searchParams: Promise<{ redirect?: strin
                 </div>
               }
             >
-              <RegisterForm />
+              <RegisterForm termsVersion={signupTermsVersion} />
             </Suspense>
           </div>
           <div className="border-t border-neutral-200 dark:border-neutral-700" />

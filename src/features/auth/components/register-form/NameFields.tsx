@@ -15,6 +15,8 @@ export function NameFields({ firstName, lastName, onChange }: NameFieldsProps) {
       <input
         type="text"
         name="firstName"
+        aria-label={t('signup.firstNamePlaceholder')}
+        autoComplete="given-name"
         value={firstName}
         onChange={onChange}
         placeholder={t('signup.firstNamePlaceholder')}
@@ -24,6 +26,8 @@ export function NameFields({ firstName, lastName, onChange }: NameFieldsProps) {
       <input
         type="text"
         name="lastName"
+        aria-label={t('signup.lastNamePlaceholder')}
+        autoComplete="family-name"
         value={lastName}
         onChange={onChange}
         placeholder={t('signup.lastNamePlaceholder')}

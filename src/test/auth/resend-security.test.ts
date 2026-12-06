@@ -2,7 +2,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 const { lookup, user, issue, captcha } = vi.hoisted(() => ({ lookup: vi.fn(), user: vi.fn(), issue: vi.fn(), captcha: vi.fn() }));
 vi.mock('@/utils/supabase/server', () => ({ getServiceClient: () => ({
   auth: { admin: { getUserById: user } },
-  from: () => { const q = { select: () => q, eq: () => q, order: () => q, limit: () => q, maybeSingle: lookup }; return q; },
+  from: () => { const q = { select: () => q, eq: () => q, in: () => q, order: () => q, limit: () => q, maybeSingle: lookup }; return q; },
 }) }));
 vi.mock('@/features/auth/actions/_signup-helpers', () => ({ issueOtpFor: issue }));
 vi.mock('@/features/auth/actions/_otp-shared', () => ({ getRemoteIp: async () => '192.0.2.1' }));

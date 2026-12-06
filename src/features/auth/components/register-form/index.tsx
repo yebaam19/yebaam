@@ -17,7 +17,7 @@ import { OccupationField } from './OccupationField';
 import { CredentialsFields } from './CredentialsFields';
 import { isOccupationSlug, type OccupationSlug } from '../../constants/occupations';
 
-export function RegisterForm() {
+export function RegisterForm({ termsVersion }: { termsVersion: string }) {
   const router = useRouter();
   const t = useTranslations('auth');
   const searchParams = useSearchParams();
@@ -109,16 +109,14 @@ export function RegisterForm() {
         city: formData.city,
         occupation: formData.occupation as OccupationSlug,
         acceptedTerms: formData.acceptedTerms,
+        termsVersion,
         secondName: formData.secondName || undefined,
         secondLastName: formData.secondLastName || undefined,
         captchaToken: captchaToken ?? undefined,
       };
 
-      const response = await register(payload);
-
-      // pendingVerification: el email ya tenía un registro sin confirmar y se
-      // reemitió el código — el mensaje del servidor explica esa situación.
-      toast.success(response?.pendingVerification ? response.message : t('signup.successToast'));
+      await register(payload);
+      toast.success(t('signup.successToast'));
       setAuthEmail('verify', formData.email);
       const verifyParams = new URLSearchParams();
       if (redirectParam) verifyParams.set('redirect', sanitizeRedirectPath(redirectParam));
@@ -132,7 +130,7 @@ export function RegisterForm() {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form method="post" onSubmit={handleSubmit} className="space-y-4">
       {/* Nombres y Apellidos */}
       <NameFields
         firstName={formData.firstName}
@@ -217,7 +215,7 @@ export function RegisterForm() {
       {/* Submit button */}
       <button
         type="submit"
-        disabled={isLoading}
+        disabled={isLoading || !captchaToken}
         className="w-full py-3 px-4 bg-yellow-500 hover:bg-yellow-600 disabled:bg-gray-400 text-white font-semibold text-base rounded-lg transition-all shadow-md hover:shadow-lg disabled:cursor-not-allowed disabled:shadow-none"
       >
         {isLoading ? (

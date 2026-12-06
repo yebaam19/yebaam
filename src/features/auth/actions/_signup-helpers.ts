@@ -2,7 +2,7 @@ import 'server-only';
 
 import { getServiceClient } from '@/utils/supabase/server';
 import { sendOtpEmail } from '@/services/email/resend.service';
-import { generateCode, hashCode, otpExpiresAt, findUserByEmail } from './_otp-shared';
+import { generateCode, hashCode, otpExpiresAt } from './_otp-shared';
 import State from 'country-state-city/lib/cjs/state';
 import Country from 'country-state-city/lib/cjs/country';
 import type { AuthActionResult } from '../interfaces/auth.interfaces';
@@ -67,32 +67,14 @@ export function isEmailExistsError(error: { code?: string; message?: string } | 
   return error.code === 'email_exists' || /already been registered/i.test(error.message ?? '');
 }
 
-/**
- * El email ya tiene cuenta: si está sin confirmar (registro a medias),
- * reemite el OTP para que el usuario aterrice en /verify-email; si ya
- * está confirmada, le decimos que inicie sesión.
- */
+export const signupAcknowledgement = {
+  ok: true,
+  message: 'Si tu cuenta necesita verificación, revisa tu correo.',
+} as const;
+
 export async function recoverExistingAccount(email: string): Promise<AuthActionResult> {
-  const existing = await findUserByEmail(email);
-
-  if (existing && !existing.email_confirmed_at) {
-    const admin = getServiceClient();
-    const { data: profile } = await admin
-      .from('profiles')
-      .select('first_name')
-      .eq('id', existing.id)
-      .maybeSingle();
-
-    await issueOtpFor(existing.id, email, profile?.first_name ?? null);
-    return {
-      ok: true,
-      pendingVerification: true,
-      message: 'Ya tenías un registro pendiente. Te enviamos un nuevo código de verificación.',
-    };
-  }
-
-  return {
-    ok: false,
-    error: 'Este correo ya está registrado. Inicia sesión o usa "¿Olvidaste tu contraseña?".',
-  };
+  const { data: pendingId, error } = await getServiceClient().rpc('pending_password_signup_id', { p_email: email });
+  if (error) throw new Error('No se pudo recuperar el registro pendiente');
+  if (pendingId) await issueOtpFor(pendingId, email.trim().toLowerCase());
+  return signupAcknowledgement;
 }

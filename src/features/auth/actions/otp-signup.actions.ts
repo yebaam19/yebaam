@@ -15,7 +15,10 @@ import {
   issueOtpFor,
   isEmailExistsError,
   recoverExistingAccount,
+  signupAcknowledgement,
 } from './_signup-helpers';
+import { signupTermsVersion } from '@/features/legal/content/signup-terms-version.server';
+import { validateSignupDetails } from '../utils/validate-signup-details';
 import { isOccupationSlug } from '../constants/occupations';
 import { checkRateLimit } from '@/lib/api/rate-limit';
 import type {
@@ -53,6 +56,12 @@ export async function signupWithOtpAction(userData: RegisterDTO): Promise<AuthAc
       return { ok: false, error: 'Ocupación inválida o requerida' };
     }
 
+    const detailsError = validateSignupDetails(userData);
+    if (detailsError) return { ok: false, error: detailsError };
+    if (userData.termsVersion !== signupTermsVersion) {
+      return { ok: false, error: 'Los términos cambiaron. Actualiza la página y revísalos antes de continuar.' };
+    }
+
     const captcha = await verifyTurnstileToken(userData.captchaToken, {
       remoteIp: await getRemoteIp(),
       expectedAction: 'signup',
@@ -62,11 +71,22 @@ export async function signupWithOtpAction(userData: RegisterDTO): Promise<AuthAc
     }
 
     const admin = getServiceClient();
-
+    const email = userData.email.trim().toLowerCase();
     const { data: created, error: createError } = await admin.auth.admin.createUser({
-      email: userData.email,
+      email,
       password: userData.password,
       email_confirm: false,
+      app_metadata: {
+        password_signup: {
+          first_name: userData.firstName.trim(), last_name: userData.lastName.trim(),
+          middle_name: userData.secondName, second_last_name: userData.secondLastName,
+          birth_date: userData.birthDate, gender: userData.gender,
+          country: resolveCountryName(userData.country),
+          state: resolveStateName(userData.country, userData.state),
+          city: userData.city, occupation: userData.occupation,
+          terms_sha256: signupTermsVersion,
+        },
+      },
       user_metadata: {
         name: [userData.firstName, userData.lastName].filter(Boolean).join(' '),
       },
@@ -74,34 +94,17 @@ export async function signupWithOtpAction(userData: RegisterDTO): Promise<AuthAc
 
     if (createError || !created?.user) {
       if (isEmailExistsError(createError)) {
-        return recoverExistingAccount(userData.email);
+        return await recoverExistingAccount(email);
       }
       console.error('[signup] createUser failed:', createError?.message);
-      return { ok: false, error: createError?.message || 'Error al registrar usuario' };
+      return { ok: false, error: 'No pudimos completar el registro. Intenta de nuevo.' };
     }
 
     const userId = created.user.id;
 
-    await admin
-      .from('profiles')
-      .update({
-        username: userData.email.split('@')[0] || null,
-        first_name: userData.firstName,
-        middle_name: userData.secondName ?? null,
-        last_name: userData.lastName,
-        second_last_name: userData.secondLastName ?? null,
-        birth_date: userData.birthDate,
-        gender: userData.gender,
-        country: resolveCountryName(userData.country),
-        state: resolveStateName(userData.country, userData.state),
-        city: userData.city,
-        occupation: userData.occupation,
-      })
-      .eq('id', userId);
+    await issueOtpFor(userId, email, userData.firstName);
 
-    await issueOtpFor(userId, userData.email, userData.firstName);
-
-    return { ok: true, message: 'Account created. Check your email to verify your account.' };
+    return signupAcknowledgement;
   } catch (err) {
     // Si createUser ya pasó, el reintento entra por recoverExistingAccount.
     console.error('[signup] unexpected error:', err);
@@ -130,7 +133,7 @@ export async function verifyOtpAction(payload: VerifyEmailRequest): Promise<Auth
     const { data: row, error: selectError } = await admin
       .from('otp_codes')
       .select('id, user_id, email, expires_at, consumed_at, attempts')
-      .eq('email', payload.email)
+      .in('email', [payload.email, emailKey])
       .eq('purpose', 'signup')
       .is('consumed_at', null)
       .order('created_at', { ascending: false })
@@ -209,7 +212,7 @@ export async function resendOtpAction(payload: ResendOtpRequest): Promise<AuthAc
     const { data: existing, error: existingError } = await admin
       .from('otp_codes')
       .select('user_id')
-      .eq('email', payload.email)
+      .in('email', [payload.email, payload.email.trim().toLowerCase()])
       .eq('purpose', 'signup')
       .order('created_at', { ascending: false })
       .limit(1)
@@ -236,7 +239,7 @@ export async function resendOtpAction(payload: ResendOtpRequest): Promise<AuthAc
       .eq('id', existing.user_id)
       .maybeSingle();
 
-    await issueOtpFor(existing.user_id, payload.email, profile?.first_name ?? null);
+    await issueOtpFor(existing.user_id, payload.email.trim().toLowerCase(), profile?.first_name ?? null);
 
     return ack;
   } catch {
