@@ -16,12 +16,13 @@ const RESERVED = new Set(['login', 'signup', 'verify-email', 'forgot-password', 
  * Blocks open redirects (`//evil.com`, `/\\evil.com`, encoded tricks).
  */
 export function sanitizeRedirectPath(
-  value: string | null | undefined,
+  value: string | string[] | null | undefined,
   fallback: string = DEFAULT_FALLBACK,
 ): string {
-  if (!value) return fallback;
-
-  const trimmed = value.trim();
+  // App Router provides an array for repeated keys. Match URLSearchParams.get().
+  const destination = Array.isArray(value) ? value[0] : value;
+  if (!destination) return fallback;
+  const trimmed = destination.trim();
   if (!trimmed.startsWith('/') || trimmed.startsWith('//')) return fallback;
   if (/[\x00-\x1f\\]/.test(trimmed)) return fallback;
 

@@ -17,7 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-const Page = async ({ searchParams }: { searchParams: Promise<{ redirect?: string }> }) => {
+const Page = async ({ searchParams }: { searchParams: Promise<{ redirect?: string | string[] }> }) => {
   const t = await getTranslations('auth');
   // Keep a pending post-auth destination (e.g. a shared /umbral link) alive
   // when the visitor crosses to the signup page instead of signing in.

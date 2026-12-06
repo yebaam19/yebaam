@@ -17,7 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-const Page = async ({ searchParams }: { searchParams: Promise<{ redirect?: string }> }) => {
+const Page = async ({ searchParams }: { searchParams: Promise<{ redirect?: string | string[] }> }) => {
   const t = await getTranslations('auth');
   // Mirror of the login page: keep a pending post-auth destination alive
   // when the visitor crosses to the login page instead of registering.

@@ -2,6 +2,10 @@ import { describe,expect,it } from 'vitest';
 import { sanitizeRedirectPath } from './safe-redirect';
 
 describe('sanitizeRedirectPath', () => {
+  it('validates the first destination for repeated query parameters', () => {
+    expect(sanitizeRedirectPath(['/friends', '/feed'])).toBe('/friends');
+    expect(sanitizeRedirectPath(['', '/friends'])).toBe('/feed');
+  });
   it('allows normal in-app paths', () => {
     expect(sanitizeRedirectPath('/feed')).toBe('/feed');
     expect(sanitizeRedirectPath('/familias?tab=mine')).toBe('/familias?tab=mine');

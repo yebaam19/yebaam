@@ -39,9 +39,14 @@ export const createClient = (request: NextRequest) => {
       getAll() {
         return request.cookies.getAll();
       },
-      setAll(cookiesToSet) {
+      setAll(cookiesToSet, headers) {
         cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
+        const previousCookies = supabaseResponse.cookies.getAll();
         supabaseResponse = NextResponse.next({ request: { headers: buildRequestHeaders(request) } });
+        previousCookies.forEach((cookie) => supabaseResponse.cookies.set(cookie));
+        for (const [name, value] of Object.entries(headers)) {
+          supabaseResponse.headers.set(name, value);
+        }
         cookiesToSet.forEach(({ name, value, options }) =>
           supabaseResponse.cookies.set(name, value, options),
         );
@@ -53,6 +58,7 @@ export const createClient = (request: NextRequest) => {
     for (const cookie of request.cookies.getAll()) {
       if (cookie.name.startsWith('sb-')) {
         supabaseResponse.cookies.set(cookie.name, '', { maxAge: 0, path: '/' });
+        supabaseResponse.headers.set('Cache-Control', 'private, no-store');
       }
     }
   };
@@ -79,6 +85,12 @@ export const redirectWithCookies = (
   client: ReturnType<typeof createClient>,
 ): NextResponse => {
   const response = NextResponse.redirect(url);
+  // Auth redirects depend on the caller even when no cookie was rotated.
+  response.headers.set('Cache-Control', client.supabaseResponse.headers.get('Cache-Control') ?? 'private, no-store');
+  for (const name of ['Expires', 'Pragma']) {
+    const value = client.supabaseResponse.headers.get(name);
+    if (value !== null) response.headers.set(name, value);
+  }
   for (const cookie of client.supabaseResponse.cookies.getAll()) {
     response.cookies.set(cookie);
   }
