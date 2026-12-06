@@ -12,7 +12,8 @@
     "legal:build": "node scripts/build-legal.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
-    "music-cache:check": "wrangler types workers/music-cache/env.d.ts -c workers/music-cache/wrangler.jsonc --env-interface MusicCacheEnv --include-runtime=false --check && tsc -p workers/music-cache/tsconfig.json && wrangler deploy -c workers/music-cache/wrangler.jsonc --dry-run --outdir .wrangler/music-cache-build && node --test workers/music-cache/runtime.test.mjs"
+    "music-cache:check": "wrangler types workers/music-cache/env.d.ts -c workers/music-cache/wrangler.jsonc --env-interface MusicCacheEnv --include-runtime=false --check && tsc -p workers/music-cache/tsconfig.json && wrangler deploy -c workers/music-cache/wrangler.jsonc --dry-run --outdir .wrangler/music-cache-build && node --test workers/music-cache/runtime.test.mjs",
+    "test:auth": "vitest run src/test/auth src/features/auth src/lib/auth"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1045.0",
@@ -93,11 +94,13 @@
     "prettier-plugin-organize-imports": "^4.0.0",
     "prettier-plugin-tailwindcss": "^0.6.11",
     "tailwindcss": "^4.1.5",
+    "turbo": "2.11.7",
     "vitest": "^4.1.6",
     "wrangler": "4.147.0"
   },
   "overrides": {
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3"
-  }
+  },
+  "packageManager": "pnpm@11.25.0"
 }

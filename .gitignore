@@ -202,3 +202,4 @@ tokens.json
 
 /public/i18n-assets/
 /public/signup-locations/
+.turbo/
