@@ -48,8 +48,20 @@ it('keeps successful password recovery', async () => {
     code_hash: 'hash:123456', expires_at: new Date(Date.now() + 60000).toISOString(), attempts: 0,
   } } });
   expect(await resetPasswordAction(input)).toMatchObject({ ok: true });
-  expect(update).toHaveBeenCalledWith('synthetic', expect.objectContaining({ password: input.newPassword }));
+  expect(update).toHaveBeenCalledWith('synthetic', {
+    password: input.newPassword, app_metadata: { password_reset: null },
+  });
   expect(reset).toHaveBeenCalled();
+});
+it('keeps the counter locked when Auth cannot retire the recovery code', async () => {
+  find.mockResolvedValue({ id: 'synthetic', app_metadata: { password_reset: {
+    code_hash: 'hash:123456', expires_at: new Date(Date.now() + 60000).toISOString(),
+  } } });
+  consume.mockResolvedValue({ available: true, lockedOut: true });
+  update.mockResolvedValue({ error: { message: 'synthetic revocation failure' } });
+  expect((await resetPasswordAction(input)).ok).toBe(false);
+  expect(update).toHaveBeenCalledWith('synthetic', { app_metadata: { password_reset: null } });
+  expect(reset).not.toHaveBeenCalled();
 });
 it('rejects a missing CAPTCHA before looking up the account', async () => {
   captcha.mockResolvedValue({ ok: false, reason: 'CAPTCHA requerido' });

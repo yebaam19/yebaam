@@ -95,7 +95,6 @@ async function deliverPasswordResetCode(email: string): Promise<void> {
 
     const { error: updateError } = await admin.auth.admin.updateUserById(user.id, {
       app_metadata: {
-        ...(user.app_metadata ?? {}),
         password_reset: passwordReset,
       },
     });
@@ -116,10 +115,11 @@ async function deliverPasswordResetCode(email: string): Promise<void> {
   }
 }
 
-async function clearPasswordResetMetadata(userId: string, currentAppMetadata: Record<string, unknown>) {
+async function clearPasswordResetMetadata(userId: string) {
   const admin = getServiceClient();
-  const { password_reset: _drop, ...rest } = currentAppMetadata;
-  await admin.auth.admin.updateUserById(userId, { app_metadata: rest });
+  // GoTrue merges metadata patches. Omitting the key leaves the challenge active.
+  const { error } = await admin.auth.admin.updateUserById(userId, { app_metadata: { password_reset: null } });
+  if (error) throw new Error('Password reset revocation failed');
 }
 
 export async function resetPasswordAction(
@@ -153,15 +153,14 @@ export async function resetPasswordAction(
       return { ok: false, error: 'Código inválido' };
     }
 
-    const appMetadata = (user.app_metadata ?? {}) as Record<string, unknown>;
-    const reset = appMetadata.password_reset as PasswordResetMetadata | undefined;
+    const reset = user.app_metadata?.password_reset as PasswordResetMetadata | undefined;
 
     if (!reset) {
       return { ok: false, error: 'Código inválido' };
     }
 
     if (new Date(reset.expires_at).getTime() < Date.now()) {
-      await clearPasswordResetMetadata(user.id, appMetadata);
+      await clearPasswordResetMetadata(user.id);
       return { ok: false, error: 'Código inválido' };
     }
 
@@ -169,7 +168,7 @@ export async function resetPasswordAction(
     // parallel guesses costs one attempt each rather than one between them.
     const attempt = await consumeOtpAttempt(user.id, 'password_reset');
     if (attempt.lockedOut) {
-      await clearPasswordResetMetadata(user.id, appMetadata);
+      await clearPasswordResetMetadata(user.id);
       await resetOtpAttempts(user.id, 'password_reset');
       return { ok: false, error: 'Código inválido' };
     }
@@ -180,10 +179,9 @@ export async function resetPasswordAction(
       return { ok: false, error: 'Código inválido' };
     }
 
-    const { password_reset: _drop, ...restMetadata } = appMetadata;
     const { error: updateError } = await admin.auth.admin.updateUserById(user.id, {
       password: newPassword,
-      app_metadata: restMetadata,
+      app_metadata: { password_reset: null },
     });
     if (updateError) {
       return { ok: false, error: 'No se pudo actualizar la contraseña' };
