@@ -56,7 +56,7 @@ interface AuthState {
 export const useAuthStore = create<AuthState>()(
   devtools(
     persist(
-      (set, get) => ({
+      (set) => ({
         // Estado inicial
         user: null,
         isAuthenticated: false,
@@ -108,22 +108,16 @@ export const useAuthStore = create<AuthState>()(
         register: async (userData: RegisterDTO) => {
           set({ isLoading: true, error: null });
           try {
-          
-            
             const response = await authService.register(userData);
-            
-           
-            // NO autenticar - el usuario debe verificar email primero
-            set({ 
+            set({
               user: null,
               isAuthenticated: false,
               isLoading: false,
               error: null
             });
-            
             return response;
           } catch (error) {
-            set({ 
+            set({
               user: null,
               isAuthenticated: false,
               isLoading: false,

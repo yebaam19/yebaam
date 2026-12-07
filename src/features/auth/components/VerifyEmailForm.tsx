@@ -56,9 +56,7 @@ export default function VerifyEmailForm() {
       if (redirectParam) loginParams.set('redirect', sanitizeRedirectPath(redirectParam))
       router.push(`/login?${loginParams.toString()}`)
     } catch (error) {
-      const err = error as { response?: { data?: { message?: string } }; message?: string }
-      const errorMessage = err.response?.data?.message || err.message || t('verifyEmail.invalidCodeError')
-      toast.error(errorMessage)
+      toast.error(error instanceof Error && error.message ? error.message : t('verifyEmail.invalidCodeError'))
     } finally {
       setIsSubmitting(false)
     }
@@ -74,9 +72,7 @@ export default function VerifyEmailForm() {
       await resendOtp({ email: getValues('email'), captchaToken: captchaToken ?? undefined })
       toast.success(t('verifyEmail.resendSuccessToast'))
     } catch (error) {
-      const err = error as { response?: { data?: { message?: string } }; message?: string }
-      const errorMessage = err.response?.data?.message || err.message || t('verifyEmail.resendError')
-      toast.error(errorMessage)
+      toast.error(error instanceof Error && error.message ? error.message : t('verifyEmail.resendError'))
     } finally {
       setCaptchaToken(null)
       turnstileRef.current?.reset()

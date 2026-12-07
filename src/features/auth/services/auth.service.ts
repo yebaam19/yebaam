@@ -193,27 +193,6 @@ export class AuthService {
     );
   }
 
-  isAuthenticated(): boolean {
-    // Session presence is the source of truth. `getUser()` would be async;
-    // this is a cheap sync check using Supabase's in-memory session cache.
-    if (typeof window === 'undefined') return false;
-    try {
-      const raw = window.localStorage.getItem('sb-auth-token');
-      return Boolean(raw);
-    } catch {
-      return false;
-    }
-  }
-
-  /**
-   * Kept for API parity with the old Supabase-backed service. Supabase's
-   * `@supabase/ssr` package syncs the session cookie automatically, so
-   * there's nothing to mark here.
-   */
-  markSessionHint(): void {
-    // no-op
-  }
-
   /**
    * After a Google OAuth round trip, Supabase's detectSessionInUrl hook
    * consumes the code and populates the session. Read it back and hydrate
