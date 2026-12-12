@@ -9,7 +9,8 @@
 import { useFriendshipsStore } from '@/features/friendships/store/friendships.store';
 import { useAuth } from '@/features/auth/context/auth-context';
 import { usePostStore } from '@/app/(app)/feed/post/stores/post.store';
-import { ProfilePageSkeleton, UserProfileComponent } from '@/features/profile/components';
+import { ProfilePageSkeleton } from '@/features/profile/components/skeletons/ProfilePageSkeleton';
+import UserProfileComponent from '@/features/profile/components/profile/UserProfile';
 import { useProfile } from '@/features/profile/hooks/useProfile';
 import CompleteAuthenticationBanner from '@/features/verification/components/CompleteAuthenticationBanner';
 import { useFetch } from '@/lib/hooks/useFetch';
@@ -34,6 +35,7 @@ interface UserProfilePageClientProps {
 
 export default function UserProfilePageClient({ username }: UserProfilePageClientProps) {
   const t = useTranslations('profile');
+  const common = useTranslations('common');
   const searchParams = useSearchParams();
   const { user: currentUser, isInitialized } = useAuth();
   const openCreateModal = usePostStore((s) => s.openCreateModal);
@@ -53,7 +55,7 @@ export default function UserProfilePageClient({ username }: UserProfilePageClien
 
   // Fetch user profile (skipped via early-return below for reserved routes -- but
   // hook order must stay stable, so we always call it).
-  const { profile: user, isLoading } = useProfile(isReservedRoute ? '' : username);
+  const { profile: user, isLoading, error, refetch } = useProfile(isReservedRoute ? '' : username);
 
   // Live friend count for this profile (any user, not just the current one).
   const { data: friendCountData } = useFetch<{ count: number }>(
@@ -106,6 +108,15 @@ export default function UserProfilePageClient({ username }: UserProfilePageClien
     return <ProfilePageSkeleton />;
   }
 
+  if (error) {
+    return (
+      <div role="alert" className="mx-auto max-w-5xl p-8 text-center">
+        <p>{common('error')}</p>
+        <button type="button" className="mt-3 font-medium text-primary" onClick={refetch}>{common('retry')}</button>
+      </div>
+    );
+  }
+
   if (!user) {
     return (
       <div className="flex min-h-screen items-center justify-center">
@@ -143,6 +154,7 @@ export default function UserProfilePageClient({ username }: UserProfilePageClien
 
       {/* Content Area with Sidebar Layout */}
       <ProfileTabPanels
+        key={user.userId}
         user={user}
         loggedInUserId={currentUser?.id || ''}
         isOwnProfile={isOwnProfile}

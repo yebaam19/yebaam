@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { ArrowPathIcon, PlusIcon } from '@/components/icons/heroicons-shim';
+import { ProfilePanelSkeleton } from '@/features/profile/components/skeletons/ProfilePanelSkeleton';
+import { PlusIcon } from '@/components/icons/heroicons-shim';
 import { PawIcon } from '@/components/icons/PawIcon';
 import { getPetsForProfileAction } from '@/features/pets/actions/pets.actions';
 import type { PetRow } from '@/features/pets/types/pet.types';
@@ -52,11 +53,7 @@ function PetList({ userId, ownerUsername, isOwnProfile, slug }: UserPetsProps & 
   }, [userId]);
 
   if (loading) {
-    return (
-      <div className="flex justify-center py-12">
-        <ArrowPathIcon className="h-8 w-8 animate-spin text-emerald-600" />
-      </div>
-    );
+    return <ProfilePanelSkeleton />;
   }
 
   if (pets.length === 0) {

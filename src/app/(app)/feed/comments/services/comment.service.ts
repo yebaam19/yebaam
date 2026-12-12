@@ -79,6 +79,7 @@ export class CommentService {
       .from('comments')
       .insert([
         {
+          id: data.id,
           post_id: data.postId,
           author_id: userId,
           content: data.content,
@@ -87,6 +88,14 @@ export class CommentService {
       ])
       .select(commentFields)
       .single();
+    // The insert can commit before a lost HTTP response. Confirm by ID before restoring a draft.
+    if (data.id && error && (!error.code || error.code === '23505')) {
+      const { data: saved } = await supabase.from('comments').select(commentFields)
+        .eq('id', data.id).eq('author_id', userId).eq('post_id', data.postId).maybeSingle();
+      if (saved && saved.content === data.content && saved.parent_comment_id === (data.parentId ?? null)) {
+        return rowToComment(saved as DbComment);
+      }
+    }
     if (error || !inserted) throw new Error(error?.message || 'Error al crear comentario');
 
     const row = inserted as DbComment;

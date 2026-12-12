@@ -6,7 +6,8 @@ import { useAuth } from '@/features/auth/context/auth-context';
 import { useProfile } from '@/features/profile/hooks/useProfile';
 import { friendshipsService, type Friend } from '@/features/friendships/services/friendships.service';
 import ProfileFriendsFull from '../components/ProfileFriendsFull';
-import { ProfilePageSkeleton } from '@/features/profile/components';
+import { ProfilePanelSkeleton } from '@/features/profile/components/skeletons/ProfilePanelSkeleton';
+import { ProfilePageSkeleton } from '@/features/profile/components/skeletons/ProfilePageSkeleton';
 
 export default function UserFriendsPage() {
   const params = useParams();
@@ -70,9 +71,7 @@ export default function UserFriendsPage() {
   return (
     <div className="mx-auto w-full min-w-0 max-w-5xl px-3 py-4 sm:px-6 sm:py-6 lg:px-8">
       {isLoadingFriends ? (
-        <div className="flex min-h-64 items-center justify-center">
-          <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-primary-600" />
-        </div>
+        <ProfilePanelSkeleton />
       ) : (
         <ProfileFriendsFull
           username={username}

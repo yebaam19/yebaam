@@ -11,22 +11,24 @@ import type {
   UploadImageResponse,
   UserProfile,
 } from '../interfaces/profile.interfaces';
-import type { DbProfile } from './profile/profile.types';
+import type { DbProfile, UserBadgeJoinedRow } from './profile/profile.types';
 import { mapDbToProfile, mapUpdateToDb } from './profile/profile.mappers';
-import { fetchProfileBadges } from './profile/profile.reads';
+import { fetchProfileBadges, groupBadges, PROFILE_FIELDS, PROFILE_WITH_BADGES } from './profile/profile.reads';
 
 class ProfileService {
-  async getProfileByUsername(username: string): Promise<UserProfile | null> {
-    const { data, error } = await supabase
+  async getProfileByUsername(username: string, signal?: AbortSignal): Promise<UserProfile | null> {
+    const query = supabase
       .from('profiles')
-      .select('*')
+      .select(PROFILE_WITH_BADGES)
       .eq('username', username)
-      .maybeSingle();
+      .is('grants.revoked_at', null)
+      .order('awarded_at', { referencedTable: 'grants', ascending: true });
+    if (signal) query.abortSignal(signal);
+    const { data, error } = await query.maybeSingle();
     if (error) throw new Error(error.message || 'Error al cargar perfil');
     if (!data) return null;
-    const profileRow = data as DbProfile;
-    const badges = await fetchProfileBadges(profileRow.id);
-    return mapDbToProfile(profileRow, undefined, badges);
+    const row = data as unknown as DbProfile & { grants: UserBadgeJoinedRow[] };
+    return mapDbToProfile(row, undefined, groupBadges(row.grants));
   }
 
   async getMyProfile(): Promise<UserProfile> {
@@ -35,7 +37,7 @@ class ProfileService {
     if (!user) throw new Error('Not authenticated');
 
     const [profileRes, badges] = await Promise.all([
-      supabase.from('profiles').select('*').eq('id', user.id).single(),
+      supabase.from('profiles').select(PROFILE_FIELDS).eq('id', user.id).single(),
       fetchProfileBadges(user.id),
     ]);
     if (profileRes.error || !profileRes.data) {

@@ -3,17 +3,16 @@
 /**
  * UserPosts Component
  *
- * Lista de posts del usuario con scroll infinito
+ * Lista de publicaciones recientes del perfil
  * Integrado con el sistema de posts y PostCard
  */
 
 import PostCard from '@/app/(app)/feed/post/components/PostCard'
 import type { Post } from '@/app/(app)/feed/post/interfaces/post.interfaces'
 import { usePostStore } from '@/app/(app)/feed/post/stores/post.store'
-import { useAuth } from '@/features/auth/context/auth-context'
-import { ArrowPathIcon } from '@/components/icons/heroicons-shim'
+import { PostCardSkeleton } from '../skeletons/PostCardSkeleton'
 import { useTranslations } from 'next-intl'
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 interface UserPostsProps {
   userId: string
@@ -21,26 +20,21 @@ interface UserPostsProps {
 }
 
 export default function UserPosts({ userId, isOwnProfile = false }: UserPostsProps) {
-  const t = useTranslations('profile.posts')
-  const { user: currentUser } = useAuth()
+  const t = useTranslations('profile')
   const posts = usePostStore((state) => state.posts)
-  const isLoading = usePostStore((state) => state.isLoading)
   const fetchUserPosts = usePostStore((state) => state.fetchUserPosts)
   const fetchMyPosts = usePostStore((state) => state.fetchMyPosts)
-  const hasLoadedPosts = useRef(false)
+  const [loadedId, setLoadedId] = useState<string>()
 
+  const requested = useRef<string | null>(null)
   useEffect(() => {
-    if (userId && !hasLoadedPosts.current) {
-      hasLoadedPosts.current = true
-
-      // Si es el perfil del usuario autenticado, usar fetchMyPosts
-      if (currentUser?.id === userId) {
-        fetchMyPosts({ limit: 20 })
-      } else {
-        fetchUserPosts(userId, { limit: 20 })
-      }
-    }
-  }, [userId, currentUser?.id, fetchUserPosts, fetchMyPosts])
+    if (requested.current === userId) return
+    requested.current = userId
+    const request = isOwnProfile ? fetchMyPosts({ limit: 20 }) : fetchUserPosts(userId, { limit: 20 })
+    void request.then(() => {
+      if (requested.current === userId) setLoadedId(userId)
+    })
+  }, [userId, isOwnProfile, fetchUserPosts, fetchMyPosts])
 
   // Filtrar posts del usuario específico desde el store y eliminar duplicados
   const userPosts = useMemo(() => {
@@ -60,19 +54,15 @@ export default function UserPosts({ userId, isOwnProfile = false }: UserPostsPro
     })
   }, [posts, userId])
 
-  if (isLoading && userPosts.length === 0) {
-    return (
-      <div className="flex justify-center py-8">
-        <ArrowPathIcon className="text-primary h-8 w-8 animate-spin" />
-      </div>
-    )
+  if (loadedId !== userId && !userPosts.length) {
+    return <div role="status"><span className="sr-only">{t('userPosts.loading')}</span><PostCardSkeleton /></div>
   }
 
   if (userPosts.length === 0) {
     return (
       <div className="rounded-xl bg-white p-8 text-center shadow-sm dark:bg-gray-800">
         <p className="text-muted-foreground">
-          {isOwnProfile ? t('emptyOwn') : t('emptyOther')}
+          {isOwnProfile ? t('posts.emptyOwn') : t('posts.emptyOther')}
         </p>
       </div>
     )

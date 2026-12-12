@@ -1,6 +1,7 @@
 'use client';
 
-import { ArrowPathIcon,HomeIcon } from '@/components/icons/heroicons-shim';
+import { ProfilePanelSkeleton } from '@/features/profile/components/skeletons/ProfilePanelSkeleton';
+import { HomeIcon } from '@/components/icons/heroicons-shim';
 import { getFamiliesForProfileAction } from '@/features/families/actions/families.actions';
 import type { FamilyWithViewer } from '@/features/families/types/family.types';
 import { imageUrl } from '@/lib/media/urls';
@@ -40,11 +41,7 @@ function FamiliesList({ userId, isOwnProfile }: UserFamiliesProps) {
   }, [userId]);
 
   if (loading) {
-    return (
-      <div className="flex justify-center py-12">
-        <ArrowPathIcon className="h-8 w-8 animate-spin text-primary" />
-      </div>
-    );
+    return <ProfilePanelSkeleton />;
   }
 
   if (families.length === 0) {

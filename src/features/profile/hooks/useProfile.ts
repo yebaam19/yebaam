@@ -5,7 +5,9 @@
  * Estos hooks facilitan el acceso al estado y acciones del store de perfil
  */
 
-import React from 'react'
+import { useEffect } from 'react'
+import { useLocalQuery } from '@/lib/hooks/useFetch'
+import { profileService } from '../services/profile.service'
 import { useShallow } from 'zustand/react/shallow'
 import { useProfileStore } from '../store/profile.store'
 import { profileMapKey } from '../store/profile-map-key'
@@ -60,9 +62,10 @@ export const useUserPosts = () => {
 /**
  * Hook para fotos del usuario
  */
-export const useUserPhotos = () => {
-  return useProfileStore(
+export const useUserPhotos = (userId?: string) => {
+  const state = useProfileStore(
     useShallow((state) => ({
+      owner: state.photosUserId,
       photos: state.userPhotos,
       isLoading: state.isLoadingPhotos,
       hasMore: state.hasMorePhotos,
@@ -70,14 +73,20 @@ export const useUserPhotos = () => {
       loadMore: state.loadMorePhotos,
     }))
   )
+  const { owner, fetchUserPhotos } = state
+  useEffect(() => {
+    if (userId && owner !== userId) void fetchUserPhotos(userId)
+  }, [userId, owner, fetchUserPhotos])
+  return userId && owner !== userId ? { ...state, photos: [], isLoading: true } : state
 }
 
 /**
  * Hook para videos del usuario
  */
-export const useUserVideos = () => {
-  return useProfileStore(
+export const useUserVideos = (userId?: string) => {
+  const state = useProfileStore(
     useShallow((state) => ({
+      owner: state.videosUserId,
       videos: state.userVideos,
       isLoading: state.isLoadingVideos,
       hasMore: state.hasMoreVideos,
@@ -85,60 +94,34 @@ export const useUserVideos = () => {
       loadMore: state.loadMoreVideos,
     }))
   )
+  const { owner, fetchUserVideos } = state
+  useEffect(() => {
+    if (userId && owner !== userId) void fetchUserVideos(userId)
+  }, [userId, owner, fetchUserVideos])
+  return userId && owner !== userId ? { ...state, videos: [], isLoading: true } : state
 }
 
 /**
  * Hook para obtener perfil por username (con carga automática)
  */
 export const useProfile = (username: string) => {
-  const profile = useProfileStore(
-    (state) =>
-      state.profiles.get(profileMapKey(username)) ?? (username?.trim() ? state.profiles.get(username) : undefined)
+  const key = profileMapKey(username)
+  const profile = useProfileStore(state => state.profiles.get(key))
+  const { isLoading, error, refetch } = useLocalQuery(
+    key && !profile ? key : null,
+    signal => profileService.getProfileByUsername(username.trim(), signal),
+    {
+      onSuccess(result) {
+        if (result) useProfileStore.getState().handleProfileUpdated(result)
+      },
+    },
   )
-  const currentProfile = useProfileStore((state) => state.currentProfile)
-  const isLoading = useProfileStore((state) => state.isLoading)
-  const fetchProfileByUsername = useProfileStore((state) => state.fetchProfileByUsername)
 
-  // Usar ref para evitar bucle infinito
-  const hasAttemptedFetch = React.useRef(false)
-
-  // Si el perfil no está en cache y no estamos cargando, cargarlo
-  React.useEffect(() => {
-    if (!profile && !isLoading && username && !hasAttemptedFetch.current) {
-      hasAttemptedFetch.current = true
-      fetchProfileByUsername(username)
+  useEffect(() => {
+    if (profile && useProfileStore.getState().currentProfile !== profile) {
+      useProfileStore.setState({ currentProfile: profile })
     }
-  }, [username, profile, isLoading, fetchProfileByUsername])
+  }, [profile])
 
-  // Reset el flag cuando cambia el username
-  React.useEffect(() => {
-    hasAttemptedFetch.current = false
-  }, [username])
-
-  const routeKey = username?.trim() ? profileMapKey(username) : ''
-
-  const effectiveProfile =
-    profile ||
-    (currentProfile && routeKey && profileMapKey(currentProfile.username) === routeKey
-      ? currentProfile
-      : null)
-
-  // Al navegar a un perfil ya cacheado fetch no corre; mantener currentProfile alineado con la ruta
-  React.useEffect(() => {
-    if (!routeKey) return
-    const cached = useProfileStore.getState().profiles.get(routeKey)
-    const current = useProfileStore.getState().currentProfile
-    const aligned =
-      cached ||
-      (current && profileMapKey(current.username || '') === routeKey ? current : null)
-    if (!aligned || profileMapKey(aligned.username || '') !== routeKey) return
-    if (useProfileStore.getState().currentProfile?.userId !== aligned.userId) {
-      useProfileStore.setState({ currentProfile: aligned })
-    }
-  }, [routeKey, profile?.userId, currentProfile?.userId])
-
-  return {
-    profile: effectiveProfile,
-    isLoading,
-  }
+  return { profile, isLoading, error, refetch }
 }

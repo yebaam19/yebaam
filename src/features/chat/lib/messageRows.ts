@@ -33,11 +33,20 @@ export function rowToMessage(row: DbMessageRow): Message {
 const byCreatedAt = (a: ChatMessage, b: ChatMessage) =>
   new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
 
-/** Merge history with messages received during the request. */
-export function mergeMessages(previous: ChatMessage[], incoming: ChatMessage[]): ChatMessage[] {
+function version(message: ChatMessage) {
+  return new Date(message.updatedAt ?? message.editedAt ?? message.createdAt).getTime();
+}
+
+/** Live edits win ties with an older history snapshot. A deleted row stays deleted. */
+export function mergeMessages(previous: ChatMessage[], incoming: ChatMessage[], live = false): ChatMessage[] {
   const merged = new Map(previous.map((message) => [message.id, message]));
   for (const message of incoming) {
-    if (!merged.has(message.id)) merged.set(message.id, message);
+    const current = merged.get(message.id);
+    if (current?.isDeleted || (current && message.isTemporary)) continue;
+    if (!current || message.isDeleted || version(message) > version(current) ||
+        (live && version(message) === version(current))) {
+      merged.set(message.id, message);
+    }
   }
   return [...merged.values()].sort(byCreatedAt);
 }

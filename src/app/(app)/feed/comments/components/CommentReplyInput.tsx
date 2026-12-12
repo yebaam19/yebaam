@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, FormEvent } from 'react';
 import { XMarkIcon } from '@/components/icons/heroicons-shim';
 import { useAuth } from '@/features/auth';
-import { useCommentStore } from '../store/comment.store';
+import { useCommentDraft } from './useCommentDraft';
+import { PendingComment } from './PendingComment';
 import { CommentAuthorAvatar } from './CommentAuthorAvatar';
 import { CommentTextarea } from './CommentTextarea';
 import { SubmitButton } from './SubmitButton';
@@ -29,48 +29,13 @@ export function CommentReplyInput({
   className = ''
 }: CommentReplyInputProps) {
   const { user } = useAuth();
-  const { createComment } = useCommentStore();
-  
-  const [content, setContent] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    
-    if (!content.trim()) {
-      setError('La respuesta no puede estar vacía');
-      return;
-    }
-
-    if (content.length > 500) {
-      setError('La respuesta es demasiado larga (máximo 500 caracteres)');
-      return;
-    }
-
-    setIsSubmitting(true);
-    setError(null);
-
-    try {
-      await createComment({
-        postId,
-        content: content.trim(),
-        parentId: parentCommentId,
-      });
-
-      // Limpiar y cerrar
-      setContent('');
-      onReplyCreated?.();
-      onCancel();
-      
-      console.log(' [CommentReplyInput] Respuesta creada exitosamente');
-    } catch (err) {
-      console.error(' [CommentReplyInput] Error al crear respuesta:', err);
-      setError(err instanceof Error ? err.message : 'Error al crear respuesta');
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
+  const { content, setContent, handleSubmit, error, isSubmitting, preview } = useCommentDraft({
+    postId, parentId: parentCommentId,
+    onCreated: () => { onReplyCreated?.(); onCancel(); },
+    empty: 'La respuesta no puede estar vacía',
+    tooLong: 'La respuesta es demasiado larga (máximo 500 caracteres)',
+    failed: 'Error al crear respuesta',
+  });
 
   if (!user) {
     return null;
@@ -85,6 +50,7 @@ export function CommentReplyInput({
         </span>
         <button
           type="button"
+          disabled={isSubmitting}
           onClick={onCancel}
           className="p-1 hover:bg-gray-100 dark:hover:bg-neutral-800 rounded-full transition-colors"
           aria-label="Cancelar respuesta"
@@ -119,13 +85,15 @@ export function CommentReplyInput({
         </div>
 
         <div className="flex-shrink-0">
-          <SubmitButton 
+          <SubmitButton
+            aria-label="Enviar respuesta"
             isLoading={isSubmitting}
             hasContent={!!content.trim()}
             disabled={!content.trim() || isSubmitting}
           />
         </div>
       </form>
+      <PendingComment text={preview} />
     </div>
   );
 }

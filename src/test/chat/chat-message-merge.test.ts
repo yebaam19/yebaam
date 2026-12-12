@@ -17,3 +17,13 @@ describe('chat history reconciliation', () => {
     expect(previous).toEqual([recent]);
   });
 });
+
+it('refreshes cached edits without reviving deleted content', () => {
+  const cached = message('m', '2026-10-11T12:00:00Z');
+  const edit = { ...cached, content: 'edited', updatedAt: '2026-10-11T12:01:00Z' };
+  const deleted = { ...edit, isDeleted: true, content: '' };
+  expect(mergeMessages([cached], [edit])).toEqual([edit]);
+  expect(mergeMessages([edit], [cached], true)).toEqual([edit]);
+  expect(mergeMessages([edit], [deleted])).toEqual([deleted]);
+  expect(mergeMessages([deleted], [edit], true)).toEqual([deleted]);
+});

@@ -6,7 +6,10 @@
  * Muestra fotos y videos del usuario
  */
 
-import { ArrowPathIcon, PlusIcon } from '@/components/icons/heroicons-shim'
+import { ProfilePanelSkeleton } from '@/features/profile/components/skeletons/ProfilePanelSkeleton'
+import { StreamVideo } from '@/components/media/StreamVideo'
+import { PlusIcon } from '@/components/icons/heroicons-shim'
+import { withImageVariant } from '@/lib/media/urls'
 import Image from 'next/image'
 import { useTranslations } from 'next-intl'
 import { useEffect, useState } from 'react'
@@ -21,13 +24,13 @@ interface UserMediaProps {
 
 export function UserVideos({ userId }: UserMediaProps) {
   const t = useTranslations('profile.media')
-  const { videos: profileVideos, isLoading: isLoadingProfile, fetchUserVideos } = useUserVideos()
   const { user } = useAuth()
   const [uploadVideoOpen, setUploadVideoOpen] = useState(false)
   const [selectedAlbumId, setSelectedAlbumId] = useState<string | null>(null)
   const { fetchMyAlbums, albums, fetchMyVideos, videos: myVideos, isLoadingVideos } = useProfileMediaStore()
   
   const isOwnProfile = user?.id === userId
+  const { videos: profileVideos, isLoading: isLoadingProfile } = useUserVideos(isOwnProfile ? undefined : userId)
   
   // Usar los videos del media store si es perfil propio, sino usar los del profile store
   const allVideos = isOwnProfile ? myVideos : profileVideos
@@ -44,29 +47,17 @@ export function UserVideos({ userId }: UserMediaProps) {
     : null
 
   useEffect(() => {
-    if (isOwnProfile) {
-      // Si es mi perfil, cargar desde el media store
-      fetchMyVideos()
-    } else {
-      // Si es otro perfil, cargar desde el profile store
-      if (!profileVideos && !isLoadingProfile) {
-        fetchUserVideos(userId)
-      }
-    }
-  }, [userId, isOwnProfile, fetchMyVideos, fetchUserVideos, profileVideos, isLoadingProfile])
-  
+    if (isOwnProfile) void fetchMyVideos()
+  }, [isOwnProfile, fetchMyVideos])
+
   useEffect(() => {
     if (isOwnProfile && albums.length === 0) {
       fetchMyAlbums()
     }
   }, [isOwnProfile, albums.length, fetchMyAlbums])
 
-  if (isLoading) {
-    return (
-      <div className="flex justify-center py-8">
-        <ArrowPathIcon className="text-primary h-8 w-8 animate-spin" />
-      </div>
-    )
+  if (isLoading && !allVideos.length) {
+    return <ProfilePanelSkeleton grid />
   }
 
   if (!videos || videos.length === 0) {
@@ -137,7 +128,7 @@ export function UserVideos({ userId }: UserMediaProps) {
               >
                 {album.coverPhotoUrl ? (
                   <Image
-                    src={album.coverPhotoUrl}
+                    src={withImageVariant(album.coverPhotoUrl, 'thumbnail')}
                     alt={album.name}
                     fill
                     sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
@@ -177,28 +168,27 @@ export function UserVideos({ userId }: UserMediaProps) {
         </h3>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {videos.map((video, index) => {
-            const isCloudflareStream =
-              typeof video.url === 'string' && video.url.includes('iframe.videodelivery.net')
+            const uid = video.url?.match(/^https:\/\/iframe\.videodelivery\.net\/([a-zA-Z0-9_-]+)$/)?.[1]
             return (
               <div
                 key={video.id || index}
                 className="aspect-video relative overflow-hidden rounded-lg bg-neutral-100 dark:bg-neutral-800"
               >
                 {video.url ? (
-                  isCloudflareStream ? (
+                  uid ? (
+                    <StreamVideo uid={uid} feedPlayback title={video.caption || `Video ${index + 1}`} />
+                  ) : video.url.startsWith('https://iframe.videodelivery.net/') ? (
                     <iframe
-                      src={
-                        video.thumbnailUrl
-                          ? `${video.url}?poster=${encodeURIComponent(video.thumbnailUrl)}`
-                          : video.url
-                      }
-                      className="w-full h-full"
-                      allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture;"
+                      src={video.url}
+                      loading="lazy"
+                      className="h-full w-full"
+                      allow="autoplay; encrypted-media; picture-in-picture"
                       allowFullScreen
                       title={video.caption || `Video ${index + 1}`}
                     />
                   ) : (
                     <video
+                      preload="none"
                       src={video.url}
                       controls
                       className="w-full h-full object-cover"

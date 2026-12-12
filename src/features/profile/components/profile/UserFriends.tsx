@@ -5,7 +5,8 @@ import Link from 'next/link';
 import type { Route } from 'next';
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { ArrowPathIcon, UsersIcon } from '@/components/icons/heroicons-shim';
+import { ProfilePanelSkeleton } from '@/features/profile/components/skeletons/ProfilePanelSkeleton';
+import { UsersIcon } from '@/components/icons/heroicons-shim';
 import { useFriendshipsStore } from '@/features/friendships/store/friendships.store';
 import {
   friendshipsService,
@@ -52,11 +53,7 @@ function FriendsList({ userId, isOwnProfile }: UserFriendsProps) {
   const isLoading = isOwnProfile ? ownLoading || !ownInitialized : otherLoading;
 
   if (isLoading) {
-    return (
-      <div className="flex justify-center py-12">
-        <ArrowPathIcon className="text-primary h-8 w-8 animate-spin" />
-      </div>
-    );
+    return <ProfilePanelSkeleton />;
   }
 
   if (friends.length === 0) {

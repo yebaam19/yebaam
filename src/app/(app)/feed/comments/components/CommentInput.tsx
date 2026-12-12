@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import { useAuth } from '@/features/auth';
-import { useCommentStore } from '../store/comment.store';
+import { useCommentDraft } from './useCommentDraft';
+import { PendingComment } from './PendingComment';
 import { CommentAuthorAvatar } from './CommentAuthorAvatar';
 import { CommentTextarea } from './CommentTextarea';
 import { SubmitButton } from './SubmitButton';
@@ -27,42 +27,12 @@ export function CommentInput({
 }: CommentInputProps) {
   const t = useTranslations('feed');
   const { user } = useAuth();
-  const createComment = useCommentStore(state => state.createComment);
-
-  const [content, setContent] = useState('');
-  const [pending, setPending] = useState('');
-  const isSubmitting = Boolean(pending);
-  const [error, setError] = useState<string | null>(null);
-
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (isSubmitting) return;
-
-    if (!content.trim()) {
-      setError(t('comments.errors.empty'));
-      return;
-    }
-
-    if (content.length > 500) {
-      setError(t('comments.errors.tooLong'));
-      return;
-    }
-
-    const draft = content;
-    setContent('');
-    setPending(draft);
-    setError(null);
-
-    try {
-      await createComment({ postId, content: draft.trim() });
-      onCommentCreated?.();
-    } catch (err) {
-      setContent(draft);
-      setError(err instanceof Error ? err.message : t('comments.errors.createDefault'));
-    } finally {
-      setPending('');
-    }
-  };
+  const { content, setContent, handleSubmit, error, isSubmitting, preview } = useCommentDraft({
+    postId, onCreated: onCommentCreated,
+    empty: t('comments.errors.empty'),
+    tooLong: t('comments.errors.tooLong'),
+    failed: t('comments.errors.createDefault'),
+  });
 
   if (!user) {
     return null; // No mostrar si no hay usuario autenticado
@@ -95,12 +65,7 @@ export function CommentInput({
           hasContent={content.trim().length > 0}
         />
       </form>
-      {pending && (
-        <div role="status" className="mt-2 rounded-lg bg-neutral-100 p-3 text-sm break-words dark:bg-neutral-800">
-          <p className="whitespace-pre-wrap">{pending}</p>
-          <span className="text-xs text-neutral-500">Enviando…</span>
-        </div>
-      )}
+      <PendingComment text={preview} />
     </>
   );
 }

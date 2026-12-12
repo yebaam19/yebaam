@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { ReactionButton } from '@/app/(app)/feed/reacions/components/ReactionButton/ReactionButton';
 import { useReactionStore } from '@/app/(app)/feed/reacions/store/reaction.store';
+import { CommentReplyInput } from '@/app/(app)/feed/comments/components/CommentReplyInput';
 import { CommentInput } from '@/app/(app)/feed/comments/components/CommentInput';
 import { ReactionType } from '@/app/(app)/feed/reacions/interfaces/reaction.interfaces';
 
@@ -14,7 +15,7 @@ vi.mock('@/app/(app)/feed/reacions/services/reaction.service', () => ({
 vi.mock('@/features/auth/store/auth.store', () => ({ useAuthStore: { getState: () => ({ user: viewer }), subscribe: vi.fn() } }));
 vi.mock('@/features/auth', () => ({ useAuth: () => ({ user: viewer }) }));
 vi.mock('@/app/(app)/feed/comments/store/comment.store', () => ({
-  useCommentStore: (select: (state: { createComment: typeof createComment }) => unknown) => select({ createComment }),
+  useCommentStore: (select: (state: { commentsByPost: object; createComment: typeof createComment }) => unknown) => select({ createComment, commentsByPost: {} }),
 }));
 vi.mock('@/app/(app)/feed/comments/components/CommentAuthorAvatar', () => ({ CommentAuthorAvatar: () => null }));
 vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
@@ -70,4 +71,25 @@ it('previews a pending comment and restores its draft on failure', async () => {
   expect(input).toHaveValue('hola');
   expect(screen.queryByRole('status')).toBeNull();
   expect(screen.getByText('offline')).toBeVisible();
+});
+
+it('previews a reply, prevents duplicate submits and restores the text on error', async () => {
+  const request = Promise.withResolvers<never>();
+  createComment.mockReturnValueOnce(request.promise);
+  const cancel = vi.fn();
+  render(<CommentReplyInput postId="p" parentCommentId="c" onCancel={cancel}
+    replyingTo={{ username: 'ana', fullName: 'Ana' }} />);
+  const input = screen.getByRole('textbox');
+  fireEvent.change(input, { target: { value: 'respuesta' } });
+  const send = screen.getByRole('button', { name: 'Enviar respuesta' });
+  fireEvent.click(send);
+  fireEvent.click(send);
+  expect(screen.getByRole('status')).toHaveTextContent('respuesta');
+  expect(createComment).toHaveBeenCalledExactlyOnceWith({
+    postId: 'p', parentId: 'c', content: 'respuesta', id: expect.any(String),
+  });
+  await act(async () => request.reject(new Error('offline')));
+  expect(input).toHaveValue('respuesta');
+  expect(cancel).not.toHaveBeenCalled();
+  expect(send).toBeEnabled();
 });

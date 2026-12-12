@@ -1,12 +1,12 @@
 import { useState, useEffect } from 'react';
 import type { ChatMessage } from '@/features/chat/types';
-import { rowToMessage, mergeMessages, type DbMessageRow } from '@/features/chat/lib/messageRows';
+import { mergeMessages } from '@/features/chat/lib/messageRows';
 import { useAuthStore } from '@/features/auth/store/auth.store';
 import { chatService } from '@/features/chat/services/chat.service';
 import { useChatNotifications } from '@/features/chat/context/chat-notification.context';
+import { loadRecentHistory } from '@/features/chat/lib/recent-history';
 import { conversationCache } from '@/features/chat/lib/conversation-cache';
-import { fetchDecryptedContent, isEncryptedContent } from '@/features/chat/lib/messageCipher';
-import { subscribeToTable, unsubscribe } from '@/utils/supabase/realtime';
+import { watchThread } from '@/features/chat/lib/watch-thread';
 
 interface UseChatConversationProps {
   contactId: string;
@@ -50,7 +50,7 @@ export function useChatConversation({ contactId, conversationId: explicitConvId 
   useEffect(() => {
     if (!contactId || !user?.id) return;
     let isMounted = true;
-    let channel: ReturnType<typeof subscribeToTable> | null = null;
+    let stopWatching: (() => void) | undefined;
     let openedConvId: string | null = null;
 
     const run = async () => {
@@ -74,44 +74,11 @@ export function useChatConversation({ contactId, conversationId: explicitConvId 
         setConversationId(convId);
         markConversationAsOpen(convId);
 
-        // Subscribe BEFORE fetching so nothing that lands mid-fetch is lost.
-        channel = subscribeToTable<DbMessageRow>({
-          channel: `chat:conv:${convId}`,
-          table: 'messages',
-          filter: `conversation_id=eq.${convId}`,
-          events: ['INSERT', 'UPDATE'],
-          onChange: (payload) => {
-            if (!isMounted) return;
-            const row = payload.new as DbMessageRow;
-            if (!row?.id) return;
-            // UPDATE (edit / soft-delete) → replace in place; INSERT → append.
-            const applyIncoming = (incoming: ReturnType<typeof rowToMessage>) => {
-              setMessages((prev) => {
-                const idx = prev.findIndex((m) => m.id === incoming.id);
-                if (idx !== -1) {
-                  const next = [...prev];
-                  next[idx] = incoming;
-                  return next;
-                }
-                return mergeMessages(prev, [incoming]);
-              });
-            };
-            // Private-chat rows arrive as ciphertext — resolve the plaintext
-            // through the membership-gated single-message endpoint first.
-            if (isEncryptedContent(row.content)) {
-              void fetchDecryptedContent(row.conversation_id, row.id).then((plain) => {
-                if (!isMounted || plain === null) return;
-                applyIncoming(rowToMessage({ ...row, content: plain }));
-              });
-              return;
-            }
-            applyIncoming(rowToMessage(row));
-          },
-        });
+        stopWatching = watchThread(convId, setMessages);
 
         // Step B: revalidate history. If we already painted cached messages,
         // this happens silently behind them (stale-while-revalidate).
-        const result = await chatService.getRecentConversationMessages(convId);
+        const result = await loadRecentHistory(convId);
         if (!isMounted) return;
         setMessages((prev) => mergeMessages(prev, result.messages));
         setIsLoadingMessages(false);
@@ -138,7 +105,7 @@ export function useChatConversation({ contactId, conversationId: explicitConvId 
 
     return () => {
       isMounted = false;
-      unsubscribe(channel);
+      stopWatching?.();
       if (openedConvId) markConversationAsClosed(openedConvId);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

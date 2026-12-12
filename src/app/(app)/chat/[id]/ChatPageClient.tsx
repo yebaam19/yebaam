@@ -1,7 +1,7 @@
 'use client';
 
 import type { ChatMessage } from '@/features/chat/types';
-import { rowToMessage, mergeMessages, type DbMessageRow } from '@/features/chat/lib/messageRows';
+import { mergeMessages } from '@/features/chat/lib/messageRows';
 import { useRouter } from 'next/navigation';
 import type { Route } from 'next';
 import { useCallback, useEffect, useState } from 'react';
@@ -9,14 +9,14 @@ import { toast } from 'sonner';
 import { useTranslations } from 'next-intl';
 
 import { useChatStore } from '@/features/chat/store/chat.store';
+import { loadRecentHistory } from '@/features/chat/lib/recent-history';
 import { conversationCache } from '@/features/chat/lib/conversation-cache';
 import { useOutgoingMessages } from '@/features/chat/hooks/useOutgoingMessages';
 import NewMessageDialog from '@/components/chat/NewMessageDialog';
 import { useAuthStore } from '@/features/auth/store/auth.store';
 import { chatService } from '@/features/chat/services/chat.service';
 import { type Conversation } from '@/features/chat/types';
-import { subscribeToTable, unsubscribe } from '@/utils/supabase/realtime';
-import { fetchDecryptedContent, isEncryptedContent } from '@/features/chat/lib/messageCipher';
+import { watchThread } from '@/features/chat/lib/watch-thread';
 import { loadConversationDisplay, type ParticipantDisplay } from '@/features/chat/lib/conversationDisplay';
 import InboxPanel from './_components/InboxPanel';
 import ConversationPane from './_components/ConversationPane';
@@ -58,7 +58,7 @@ export default function ChatPageClient({ contactId }: ChatPageClientProps) {
     if (!contactId || !userId) return;
 
     let isMounted = true;
-    let channel: ReturnType<typeof subscribeToTable> | null = null;
+    let stopWatching: (() => void) | undefined;
 
     const loadConversation = async () => {
       try {
@@ -73,7 +73,7 @@ export default function ChatPageClient({ contactId }: ChatPageClientProps) {
 
         let resolvedConversationId: string;
         let conversationSnapshot: Conversation | null = null;
-        let historyRequest: ReturnType<typeof chatService.getRecentConversationMessages>;
+        let historyRequest: ReturnType<typeof loadRecentHistory>;
 
         const known = useChatStore.getState().conversations.find((item) => item.id === contactId);
         const cachedId = known?.id ?? conversationCache.getConvId(contactId);
@@ -84,63 +84,28 @@ export default function ChatPageClient({ contactId }: ChatPageClientProps) {
           setConversationId(cachedId);
           const cached = conversationCache.getMessages(cachedId);
           if (cached) { setMessages(cached); setIsLoading(false); }
-          historyRequest = chatService.getRecentConversationMessages(cachedId);
+          historyRequest = loadRecentHistory(cachedId);
         } else if (direct) {
           conversationSnapshot = direct;
           resolvedConversationId = direct.id;
-          historyRequest = chatService.getRecentConversationMessages(resolvedConversationId);
+          historyRequest = loadRecentHistory(resolvedConversationId);
         } else {
           try {
-            const probed = await chatService.getRecentConversationMessages(contactId);
+            const probed = await loadRecentHistory(contactId);
             historyRequest = Promise.resolve(probed);
             resolvedConversationId = contactId;
           } catch {
             const conversation = await chatService.createOrGetConversation(contactId);
             conversationSnapshot = conversation;
             resolvedConversationId = conversation.id;
-            historyRequest = chatService.getRecentConversationMessages(resolvedConversationId);
+            historyRequest = loadRecentHistory(resolvedConversationId);
           }
         }
 
         if (!isMounted) { await historyRequest; return; }
         setConversationId(resolvedConversationId);
 
-        // Subscribe BEFORE painting so a message landing mid-load isn't lost.
-        // (Replaces the old socket.io path — `chatSocket` is dead, so the full
-        // page had no live delivery; group threads depend on this.)
-        channel = subscribeToTable<DbMessageRow>({
-          channel: `chat:conv:${resolvedConversationId}`,
-          table: 'messages',
-          filter: `conversation_id=eq.${resolvedConversationId}`,
-          events: ['INSERT', 'UPDATE'],
-          onChange: (payload) => {
-            if (!isMounted) return;
-            const row = payload.new as DbMessageRow;
-            if (!row?.id) return;
-            // UPDATE (edit / soft-delete) → replace in place; INSERT → append.
-            const applyIncoming = (incoming: ReturnType<typeof rowToMessage>) => {
-              setMessages((prev) => {
-                const idx = prev.findIndex((m) => m.id === incoming.id);
-                if (idx !== -1) {
-                  const next = [...prev];
-                  next[idx] = incoming;
-                  return next;
-                }
-                return mergeMessages(prev, [incoming]);
-              });
-            };
-            // Private-chat rows arrive as ciphertext — resolve the plaintext
-            // through the membership-gated single-message endpoint first.
-            if (isEncryptedContent(row.content)) {
-              void fetchDecryptedContent(row.conversation_id, row.id).then((plain) => {
-                if (!isMounted || plain === null) return;
-                applyIncoming(rowToMessage({ ...row, content: plain }));
-              });
-              return;
-            }
-            applyIncoming(rowToMessage(row));
-          },
-        });
+        stopWatching = watchThread(resolvedConversationId, setMessages);
 
         const result = await historyRequest;
         if (!isMounted) return;
@@ -171,7 +136,7 @@ export default function ChatPageClient({ contactId }: ChatPageClientProps) {
 
     return () => {
       isMounted = false;
-      unsubscribe(channel);
+      stopWatching?.();
     };
   }, [contactId, userId, t]);
 

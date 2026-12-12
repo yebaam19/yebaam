@@ -1,50 +1,24 @@
-/**
- * Profile Page Skeleton Component
- *
- * Skeleton de alta fidelidad para la página completa del perfil de usuario
- * Replica exactamente la estructura visual de /[username]/page
- */
-
-import { PostCardSkeleton } from './PostCardSkeleton';
-import { ProfileSidebarSkeleton } from './ProfileSidebarSkeleton';
-import { ProfileTabsSkeleton } from './ProfileTabsSkeleton';
-import { UserDetailsSkeleton } from './UserDetailsSkeleton';
-import { UserProfileSkeleton } from './UserProfileSkeleton';
+import { useTranslations } from 'next-intl'
+import { PostCardSkeleton } from './PostCardSkeleton'
+import { ProfileTabsSkeleton } from './ProfileTabsSkeleton'
+import { UserDetailsSkeleton } from './UserDetailsSkeleton'
+import { UserProfileSkeleton } from './UserProfileSkeleton'
 
 export function ProfilePageSkeleton() {
+  const t = useTranslations('common')
   return (
-    <>
-      {/* Header with cover and avatar */}
+    <div role="status" className="motion-reduce:[&_*]:animate-none">
+      <span className="sr-only">{t('loading')}</span>
       <UserProfileSkeleton />
-
-      {/* Tabs Navigation */}
       <ProfileTabsSkeleton />
-
-      {/* Content Area with Sidebar Layout */}
-      <div className="mx-auto max-w-5xl p-4">
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-4">
-          {/* Main Content */}
-          <div className="space-y-6 lg:col-span-3">
-            <div className="mx-auto max-w-3xl space-y-6">
-              {/* Posts */}
-              <PostCardSkeleton />
-              <PostCardSkeleton />
-              <PostCardSkeleton />
-            </div>
-          </div>
-
-          {/* Sidebar */}
-          <div className="lg:col-span-1">
-            <div className="sticky top-20 space-y-6">
-              {/* About Card */}
-              <UserDetailsSkeleton />
-
-              {/* Sidebar Navigation */}
-              <ProfileSidebarSkeleton />
-            </div>
-          </div>
+      <div className="mx-auto grid max-w-5xl gap-5 p-3 sm:p-4 lg:grid-cols-4">
+        <div className="min-w-0 lg:col-span-3">
+          <PostCardSkeleton />
+        </div>
+        <div className="hidden lg:block">
+          <UserDetailsSkeleton />
         </div>
       </div>
-    </>
-  );
+    </div>
+  )
 }

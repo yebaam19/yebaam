@@ -42,6 +42,7 @@ export interface Comment {
  * DTO para crear un comentario
  */
 export interface CreateCommentDTO {
+  id?: string;
   postId: string;
   content: string;
   parentId?: string | null; // Para respuestas

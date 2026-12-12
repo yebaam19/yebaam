@@ -74,6 +74,7 @@ export const useProfileStore = create<ProfileState>()(
       reset: () =>
         set({
           currentProfile: null,
+          profiles: new Map(),
           userPosts: [],
           userPhotos: [],
           userVideos: [],

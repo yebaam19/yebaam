@@ -1,6 +1,7 @@
 'use client';
 
 import { PhotoIcon } from '@/components/icons/heroicons-shim';
+import { withImageVariant } from '@/lib/media/urls';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useMemo } from 'react';
@@ -21,16 +22,12 @@ export default function ProfilePhotosPreview({ userId, username }: ProfilePhotos
   const { user: currentUser } = useAuth();
   const isOwnProfile = currentUser?.id === userId;
 
-  const { photos: profilePhotos, fetchUserPhotos } = useUserPhotos();
+  const { photos: profilePhotos, isLoading } = useUserPhotos(isOwnProfile ? undefined : userId);
   const { photos: myPhotos, fetchMyPhotos } = useProfileMediaStore();
 
   useEffect(() => {
-    if (isOwnProfile) {
-      fetchMyPhotos();
-    } else {
-      fetchUserPhotos(userId);
-    }
-  }, [userId, isOwnProfile, fetchMyPhotos, fetchUserPhotos]);
+    if (isOwnProfile && !useProfileMediaStore.getState().isLoadingPhotos) void fetchMyPhotos();
+  }, [isOwnProfile, fetchMyPhotos]);
 
   const photos = useMemo<PhotoLike[]>(() => {
     const source = (isOwnProfile ? myPhotos : profilePhotos) as Array<{
@@ -57,7 +54,9 @@ export default function ProfilePhotosPreview({ userId, username }: ProfilePhotos
         </Link>
       </div>
 
-      {photos.length === 0 ? (
+      {!isOwnProfile && isLoading ? (
+        <div className="aspect-[3/2] rounded-lg bg-neutral-100 dark:bg-neutral-700" />
+      ) : photos.length === 0 ? (
         <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-gray-200 py-6 text-center dark:border-gray-700">
           <PhotoIcon className="h-8 w-8 text-gray-400" />
           <p className="text-sm text-gray-500 dark:text-gray-400">{t('noPhotos')}</p>
@@ -71,7 +70,7 @@ export default function ProfilePhotosPreview({ userId, username }: ProfilePhotos
               className="group relative aspect-square overflow-hidden rounded-md bg-gray-100 dark:bg-gray-700"
             >
               <Image
-                src={photo.url}
+                src={withImageVariant(photo.url, 'thumbnail')}
                 alt={photo.caption || 'Foto'}
                 fill
                 className="object-cover object-center transition-opacity group-hover:opacity-95"

@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import { preloadHistory } from '@/features/chat/lib/recent-history';
 import Avatar from '@/ui/Avatar';
 import type { MessageMedia } from '@/features/chat/types';
 
@@ -22,6 +23,7 @@ interface ConversationItemProps {
 }
 
 export default function ConversationItem({
+  id,
   displayName,
   displayAvatar,
   lastMessage,
@@ -48,7 +50,13 @@ export default function ConversationItem({
 
   return (
     <button
-      onClick={onClick}
+      onPointerDown={event => {
+        if (!isActive && event.button === 0 && event.pointerType === 'mouse') preloadHistory(id);
+      }}
+      onClick={() => {
+        if (!isActive) preloadHistory(id);
+        onClick();
+      }}
       className={`w-full flex items-center gap-3 px-3 py-2.5 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors ${
         isActive ? 'bg-neutral-100 dark:bg-neutral-800' : ''
       }`}

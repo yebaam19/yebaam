@@ -6,7 +6,9 @@
  * Muestra fotos y videos del usuario
  */
 
-import { ArrowPathIcon, PlusIcon } from '@/components/icons/heroicons-shim'
+import { ProfilePanelSkeleton } from '@/features/profile/components/skeletons/ProfilePanelSkeleton'
+import { PlusIcon } from '@/components/icons/heroicons-shim'
+import { withImageVariant } from '@/lib/media/urls'
 import Image from 'next/image'
 import { useTranslations } from 'next-intl'
 import { useEffect, useState } from 'react'
@@ -22,7 +24,6 @@ interface UserMediaProps {
 
 export function UserPhotos({ userId }: UserMediaProps) {
   const t = useTranslations('profile.media')
-  const { photos: profilePhotos, isLoading: isLoadingProfile, fetchUserPhotos } = useUserPhotos()
   const { user } = useAuth()
   const [uploadPhotoOpen, setUploadPhotoOpen] = useState(false)
   const [createAlbumOpen, setCreateAlbumOpen] = useState(false)
@@ -30,6 +31,7 @@ export function UserPhotos({ userId }: UserMediaProps) {
   const { fetchMyAlbums, albums, fetchMyPhotos, photos: myPhotos, isLoadingPhotos } = useProfileMediaStore()
   
   const isOwnProfile = user?.id === userId
+  const { photos: profilePhotos, isLoading: isLoadingProfile } = useUserPhotos(isOwnProfile ? undefined : userId)
   
   // Usar las fotos del media store si es perfil propio, sino usar las del profile store
   const allPhotos = isOwnProfile ? myPhotos : profilePhotos
@@ -46,29 +48,17 @@ export function UserPhotos({ userId }: UserMediaProps) {
     : null
 
   useEffect(() => {
-    if (isOwnProfile) {
-      // Si es mi perfil, cargar desde el media store
-      fetchMyPhotos()
-    } else {
-      // Si es otro perfil, cargar desde el profile store
-      if (!profilePhotos && !isLoadingProfile) {
-        fetchUserPhotos(userId)
-      }
-    }
-  }, [userId, isOwnProfile, fetchMyPhotos, fetchUserPhotos, profilePhotos, isLoadingProfile])
-  
+    if (isOwnProfile && !useProfileMediaStore.getState().isLoadingPhotos) void fetchMyPhotos()
+  }, [isOwnProfile, fetchMyPhotos])
+
   useEffect(() => {
     if (isOwnProfile && albums.length === 0) {
       fetchMyAlbums()
     }
   }, [isOwnProfile, albums.length, fetchMyAlbums])
 
-  if (isLoading) {
-    return (
-      <div className="flex justify-center py-8">
-        <ArrowPathIcon className="text-primary h-8 w-8 animate-spin" />
-      </div>
-    )
+  if (isLoading && !allPhotos.length) {
+    return <ProfilePanelSkeleton grid />
   }
 
   if (!photos || photos.length === 0) {
@@ -156,7 +146,7 @@ export function UserPhotos({ userId }: UserMediaProps) {
               >
                 {album.coverPhotoUrl ? (
                   <Image
-                    src={album.coverPhotoUrl}
+                    src={withImageVariant(album.coverPhotoUrl, 'thumbnail')}
                     alt={album.name}
                     fill
                     sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
@@ -200,7 +190,7 @@ export function UserPhotos({ userId }: UserMediaProps) {
               key={photo.id || index}
               className="relative aspect-square overflow-hidden rounded-lg bg-neutral-100 dark:bg-neutral-800"
             >
-              {photo.url && <Image src={photo.url} alt={`Photo ${index + 1}`} fill sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw" className="object-cover object-center" unoptimized />}
+              {photo.url && <Image src={withImageVariant(photo.url, 'thumbnail')} alt={`Photo ${index + 1}`} fill sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw" className="object-cover object-center" unoptimized />}
             </div>
           ))}
         </div>
