@@ -27,7 +27,8 @@ vi.mock('@/features/auth/actions/_signup-helpers', () => ({
   recoverExistingAccount: recover, signupAcknowledgement: { ok: true, message: 'ok' },
 }));
 vi.mock('@/lib/turnstile', () => ({ verifyTurnstileToken: captcha }));
-vi.mock('@/lib/api/rate-limit', () => ({ checkRateLimit: () => ({ ok: true }) }));
+const allowVerification = vi.hoisted(() => vi.fn(async () => true));
+vi.mock('@/features/auth/actions/_verification-limit', () => ({ allowVerification }));
 
 const input: RegisterDTO = {
   email: 'test@example.invalid', password: 'SyntheticPassword1', firstName: 'Ana', lastName: 'Test',
@@ -85,4 +86,12 @@ it('preserves the lock when the database cannot revoke the pending code', async 
   expect(reset).not.toHaveBeenCalled();
   expect(confirm).not.toHaveBeenCalled();
   expect(JSON.stringify(result)).not.toContain('synthetic database failure');
+});
+
+it('stops before account lookup if the shared limit is reached or unavailable', async () => {
+  allowVerification.mockResolvedValueOnce(false).mockRejectedValueOnce(new Error('internal'));
+  expect((await verifyOtpAction({ email: input.email, otp: '123456' })).ok).toBe(false);
+  expect((await verifyOtpAction({ email: input.email, otp: '123456' })).ok).toBe(false);
+  expect(allowVerification).toHaveBeenCalledWith('signup', input.email);
+  expect(read).not.toHaveBeenCalled();
 });

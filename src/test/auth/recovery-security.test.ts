@@ -17,7 +17,8 @@ vi.mock('@/utils/supabase/server', () => ({ getServiceClient: () => ({
 }) }));
 vi.mock('@/services/email/resend.service', () => ({ sendPasswordResetEmail: send }));
 vi.mock('@/lib/turnstile', () => ({ verifyTurnstileToken: captcha }));
-vi.mock('@/lib/api/rate-limit', () => ({ checkRateLimit: () => ({ ok: true }) }));
+const allowVerification = vi.hoisted(() => vi.fn(async () => true));
+vi.mock('@/features/auth/actions/_verification-limit', () => ({ allowVerification }));
 import { requestPasswordResetAction, resetPasswordAction } from '@/features/auth/actions/password-recovery.actions';
 beforeEach(() => {
   vi.resetAllMocks(); captcha.mockResolvedValue({ ok: true }); update.mockResolvedValue({ error: null });
@@ -67,5 +68,13 @@ it('rejects a missing CAPTCHA before looking up the account', async () => {
   captcha.mockResolvedValue({ ok: false, reason: 'CAPTCHA requerido' });
   expect(await requestPasswordResetAction(input)).toMatchObject({ ok: false });
   expect(after).not.toHaveBeenCalled();
+  expect(find).not.toHaveBeenCalled();
+});
+
+it('stops before account lookup if the shared limit is reached or unavailable', async () => {
+  allowVerification.mockResolvedValueOnce(false).mockRejectedValueOnce(new Error('internal'));
+  expect((await resetPasswordAction(input)).ok).toBe(false);
+  expect((await resetPasswordAction(input)).ok).toBe(false);
+  expect(allowVerification).toHaveBeenCalledWith('password_reset', input.email);
   expect(find).not.toHaveBeenCalled();
 });

@@ -14,18 +14,9 @@ import {
   resetOtpAttempts,
   OTP_TTL_MINUTES,
 } from './_otp-shared';
-import { checkRateLimit } from '@/lib/api/rate-limit';
+import { allowVerification } from './_verification-limit';
 import type { AuthActionResult } from '../interfaces/auth.interfaces';
 
-/**
- * Ceiling on reset attempts per email and per IP.
- *
- * `resetPasswordAction` has no CAPTCHA of its own (only the *request* step
- * does), so before this it could be called as fast as the network allowed.
- * Deliberately generous for a human who mistypes a code, and nowhere near
- * enough to walk a 6-digit space.
- */
-const RESET_ATTEMPT_LIMIT = { limit: 20, windowMs: 15 * 60 * 1000 };
 
 // Igual que en otp-signup.actions.ts: los errores esperados se devuelven
 // como { ok: false, error } porque Next.js redacta los mensajes lanzados
@@ -130,7 +121,7 @@ export async function resetPasswordAction(
     const otp = input.otp?.trim();
     const newPassword = input.newPassword;
 
-    if (!email || !otp || !newPassword) {
+    if (!email || email.length > 254 || !otp || !/^\d{6}$/.test(otp) || !newPassword) {
       return { ok: false, error: 'Email, código y nueva contraseña son requeridos' };
     }
 
@@ -139,12 +130,7 @@ export async function resetPasswordAction(
       return { ok: false, error: passwordError };
     }
 
-    // Cheap pre-gate before findUserByEmail, which pages through listUsers and
-    // is what made the race window wide enough to exploit in the first place.
-    const ip = await getRemoteIp();
-    const byEmail = checkRateLimit(`pwreset:email:${email}`, RESET_ATTEMPT_LIMIT);
-    const byIp = ip ? checkRateLimit(`pwreset:ip:${ip}`, RESET_ATTEMPT_LIMIT) : { ok: true };
-    if (!byEmail.ok || !byIp.ok) {
+    if (!await allowVerification('password_reset', email)) {
       return { ok: false, error: 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.' };
     }
 
