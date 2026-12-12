@@ -9,21 +9,29 @@ describe('music crawler policy', () => {
   const training = rules.find((rule) => rule.userAgent === 'ClaudeBot')!;
   const generalDisallow = general.disallow as string[];
 
-  it('excludes the music root, query variants and children for ClaudeBot only', () => {
+  it('keeps the full archive exclusion for ClaudeBot', () => {
     expect(training.disallow).toEqual([
-      ...generalDisallow, '/musica$', '/musica?', '/musica/',
+      ...generalDisallow, '/musica$', '/musica/',
     ]);
     expect(training.allow).toBe('/');
     expect(training.disallow).not.toContain('/');
   });
 
+  it.each(['GPTBot', 'meta-externalagent', 'SERankingBacklinksBot'])(
+    'excludes the landing page for %s but keeps album pages accessible',
+    (agent) => {
+      const rule = rules.find((r) => Array.isArray(r.userAgent) && r.userAgent.includes(agent));
+      expect(rule?.disallow).toEqual([...generalDisallow, '/musica$']);
+    },
+  );
+
   it.each(['Googlebot', 'Bingbot', 'OAI-SearchBot', 'Claude-SearchBot', 'Claude-User'])(
-    'leaves %s on the existing general policy',
+    'leaves %s able to crawl the music root and album pages',
     (agent) => {
       expect(rules.some((rule) => rule.userAgent === agent)).toBe(false);
       expect(general.allow).toBe('/');
       expect(general.disallow).not.toContain('/');
-      expect(generalDisallow.some((path) => path.startsWith('/musica'))).toBe(false);
+      expect(generalDisallow.filter((path) => path.startsWith('/musica'))).toEqual(['/musica?']);
     },
   );
 
@@ -38,8 +46,9 @@ describe('music crawler policy', () => {
   it('serializes separate groups into the actual Next.js robots format', () => {
     const output = resolveRobots(policy);
     expect(output).toContain('User-Agent: *\nAllow: /\n');
+    expect(output).toContain('User-Agent: GPTBot\nUser-Agent: meta-externalagent\nUser-Agent: SERankingBacklinksBot\nAllow: /\n');
     expect(output).toContain('User-Agent: ClaudeBot\nAllow: /\n');
-    expect(output).toContain('Disallow: /musica$\nDisallow: /musica?\nDisallow: /musica/\n');
+    expect(output).toContain('Disallow: /musica?\nDisallow: /musica$\nDisallow: /musica/\n');
     expect(output).toContain(`Sitemap: ${policy.sitemap}`);
   });
 });

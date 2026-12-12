@@ -1,6 +1,6 @@
 import 'server-only';
 import { cache } from 'react';
-import { ALBUM_CARD_FIELDS, type AlbumCardRow } from './album-card-fields';
+import { ALBUM_CARD_FIELDS, type AlbumCardWithArtist } from './album-card-fields';
 import { getServerClient } from '@/utils/supabase/server';
 import type {
   AlbumWithDetails,
@@ -20,18 +20,19 @@ export type { SearchTrackResult, MusicSearchResult } from './music-search.server
 
 export type { MusicSearchHit };
 
-export const listLatestAlbums = cache(async (limit = 24): Promise<AlbumCardRow[]> => {
+export const listLatestAlbums = cache(async (limit = 24): Promise<AlbumCardWithArtist[]> => {
   const client = await getServerClient();
   const { data } = await client
     .from('music_albums')
     .select(ALBUM_CARD_FIELDS)
     .order('created_at', { ascending: false })
-    .limit(limit);
+    .limit(limit)
+    .overrideTypes<AlbumCardWithArtist[], { merge: false }>();
   return data ?? [];
 });
 
 export interface AlbumsPage {
-  albums: MusicAlbumRow[];
+  albums: AlbumCardWithArtist[];
   total: number;
   /** Requested page clamped to [1, pageCount]. */
   page: number;
@@ -51,28 +52,14 @@ export const listAlbumsPage = cache(
     const from = (page - 1) * pageSize;
     const { data } = await client
       .from('music_albums')
-      .select('*')
+      .select(ALBUM_CARD_FIELDS)
       .order('created_at', { ascending: false })
       .order('id', { ascending: false })
-      .range(from, from + pageSize - 1);
-    return { albums: (data as MusicAlbumRow[] | null) ?? [], total, page, pageCount };
+      .range(from, from + pageSize - 1)
+      .overrideTypes<AlbumCardWithArtist[], { merge: false }>();
+    return { albums: data ?? [], total, page, pageCount };
   },
 );
-
-/** Resolve artist display names for a set of album rows in one query.
- *  Intentionally not wrapped in react.cache(): callers pass a fresh array each
- *  render, so reference-keyed memoization would never hit. */
-export async function getArtistNamesByIds(artistIds: string[]): Promise<Map<string, string>> {
-  const map = new Map<string, string>();
-  const ids = Array.from(new Set(artistIds));
-  if (ids.length === 0) return map;
-  const client = await getServerClient();
-  const { data } = await client.from('music_artists').select('id, name').in('id', ids);
-  for (const a of ((data ?? []) as Array<{ id: string; name: string }>)) {
-    map.set(a.id, a.name);
-  }
-  return map;
-}
 
 export const getAlbumBySlug = cache(async (slug: string): Promise<AlbumWithDetails | null> => {
   const client = await getServerClient();

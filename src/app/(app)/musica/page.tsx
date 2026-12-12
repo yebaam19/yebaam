@@ -4,7 +4,6 @@ import type { Metadata, Route } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { Cog6ToothIcon, MusicalNoteIcon, PlusIcon } from '@/components/icons/heroicons-shim';
 import {
-  getArtistNamesByIds,
   listAlbumsFiltered,
   listLatestAlbums,
 } from '@/features/music-archive/server/music.server';
@@ -59,11 +58,8 @@ export default async function MusicArchiveLandingPage({
   const albumsRequest = isFiltered
     ? listAlbumsFiltered({ decade, country, forTrade, genreSlug, condition: conditionValue, limit: 60 })
     : listLatestAlbums(24);
-  const [{ albums, artistsById }, viewer, genres, canManageArchive] = await Promise.all([
-    albumsRequest.then(async albums => ({
-      albums,
-      artistsById: await getArtistNamesByIds(albums.map(album => album.artist_id)),
-    })),
+  const [albums, viewer, genres, canManageArchive] = await Promise.all([
+    albumsRequest,
     getCachedAuthUser(),
     listMusicGenres(),
     canCurrentUserManageMusicArchive(),
@@ -172,7 +168,7 @@ export default async function MusicArchiveLandingPage({
                 key={a.id}
                 prefetch={false}
                 album={a}
-                artistName={artistsById.get(a.artist_id)}
+                artistName={a.artist?.name}
                 isLcp={index === 0}
               />
             ))}

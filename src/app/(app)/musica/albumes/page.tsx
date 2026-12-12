@@ -2,10 +2,7 @@ import Link from 'next/link';
 import type { Metadata, Route } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { MusicalNoteIcon } from '@/components/icons/heroicons-shim';
-import {
-  getArtistNamesByIds,
-  listAlbumsPage,
-} from '@/features/music-archive/server/music.server';
+import { listAlbumsPage } from '@/features/music-archive/server/music.server';
 import { AlbumCoverCard } from '@/features/music-archive/components/AlbumCoverCard';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -32,7 +29,6 @@ export default async function AllAlbumsPage({
   const { albums, total, page, pageCount } = await listAlbumsPage(
     Number.isNaN(requestedPage) ? 1 : requestedPage,
   );
-  const artistsById = await getArtistNamesByIds(albums.map((a) => a.artist_id));
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6 px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
@@ -74,7 +70,7 @@ export default async function AllAlbumsPage({
               <AlbumCoverCard
                 key={a.id}
                 album={a}
-                artistName={artistsById.get(a.artist_id)}
+                artistName={a.artist?.name}
                 isLcp={index === 0}
               />
             ))}

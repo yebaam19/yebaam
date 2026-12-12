@@ -14,18 +14,29 @@ it('reuses the visible club list for genre filters without repeating genre and c
     { id: 'salsa-club', genre_slug: 'salsa' },
     { id: 'jazz-club', genre_slug: 'jazz' },
   ]);
-  const pivots = { in: vi.fn().mockResolvedValue({ data: [{ album_id: 'album-1' }] }) };
-  const albums = { in: vi.fn(), order: vi.fn(), limit: vi.fn().mockResolvedValue({ data: [{ id: 'album-1' }] }) };
-  albums.in.mockReturnValue(albums);
-  albums.order.mockReturnValue(albums);
-  mocks.from.mockImplementation((table: string) => ({
-    select: () => table === 'music_album_clubs' ? pivots : albums,
-  }));
+  const albums = { in: vi.fn().mockReturnThis(), order: vi.fn().mockReturnThis(), limit: vi.fn().mockReturnThis(), overrideTypes: vi.fn() };
+  albums.overrideTypes.mockResolvedValue({ data: [{ id: 'album-1', artist: null }] });
+  const select = vi.fn().mockReturnValue(albums);
+  mocks.from.mockReturnValue({ select });
 
-  expect(await listAlbumsFiltered({ genreSlug: 'salsa' })).toEqual([{ id: 'album-1' }]);
-  expect(mocks.from.mock.calls.map(([table]) => table)).toEqual(['music_album_clubs', 'music_albums']);
-  expect(pivots.in).toHaveBeenCalledWith('club_id', ['salsa-club']);
-  expect(albums.in).toHaveBeenCalledWith('id', ['album-1']);
+  expect(await listAlbumsFiltered({ genreSlug: 'salsa' })).toEqual([{ id: 'album-1', artist: null }]);
+  expect(mocks.from.mock.calls).toEqual([['music_albums']]);
+  expect(select).toHaveBeenCalledWith(expect.stringContaining('artist:music_artists(name),music_album_clubs!inner()'));
+  expect(albums.in).toHaveBeenCalledWith('music_album_clubs.club_id', ['salsa-club']);
+  expect(albums.limit).toHaveBeenCalledWith(60);
+});
+
+it('keeps albums without club membership when filtering only by country', async () => {
+  const albums = { eq: vi.fn().mockReturnThis(), order: vi.fn().mockReturnThis(), limit: vi.fn().mockReturnThis(), overrideTypes: vi.fn() };
+  albums.overrideTypes.mockResolvedValue({ data: [] });
+  const select = vi.fn().mockReturnValue(albums);
+  mocks.from.mockReturnValue({ select });
+
+  await listAlbumsFiltered({ country: 'CO', limit: 12 });
+  expect(mocks.clubs).not.toHaveBeenCalled();
+  expect(select).toHaveBeenCalledWith(expect.not.stringContaining('!inner'));
+  expect(albums.eq).toHaveBeenCalledWith('country', 'CO');
+  expect(albums.limit).toHaveBeenCalledWith(12);
 });
 
 it('returns an empty page without database lookups when no visible club matches', async () => {

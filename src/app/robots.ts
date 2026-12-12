@@ -25,19 +25,26 @@ export default function robots(): MetadataRoute.Robots {
     '/monitoring',
   ];
 
+  // Each filter links to combinations with the other active filters.
+  const excluded = [...privatePaths, '/musica?'];
+
   return {
     rules: [
       {
         userAgent: '*',
         allow: '/',
-        disallow: privatePaths,
+        disallow: excluded,
+      },
+      {
+        userAgent: ['GPTBot', 'meta-externalagent', 'SERankingBacklinksBot'],
+        allow: '/',
+        disallow: [...excluded, '/musica$'],
       },
       {
         userAgent: 'ClaudeBot',
         allow: '/',
         // Specific groups replace *, so retain its private-route exclusions.
-        // Training crawler only: search and user-directed agents keep access.
-        disallow: [...privatePaths, '/musica$', '/musica?', '/musica/'],
+        disallow: [...excluded, '/musica$', '/musica/'],
       },
     ],
     sitemap: `${siteUrl}/sitemap.xml`,
