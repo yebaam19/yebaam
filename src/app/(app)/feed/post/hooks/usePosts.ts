@@ -6,39 +6,8 @@ import { postService } from '../services/post.service';
 import type { Post, UpdatePostDTO } from '../interfaces/post.interfaces';
 import { useFetch } from '@/lib/hooks/useFetch';
 import { useAsyncAction } from '@/lib/hooks/useAsyncAction';
-import {
-  cacheKey,
-  invalidate,
-  setCached,
-  updateCached,
-} from '@/lib/hooks/cacheStore';
-
-const TIMELINE_KEY = 'posts::timeline';
-const POSTS_PREFIX = 'posts';
-
-type CachedRecord<T> = { data: T; fetchedAt: number };
-
-/** Mirrors a list mutation into any posts-list cache entry (timeline, business wall, etc.). */
-function postListUpdater(key: string, updater: (prev: Post[] | undefined) => Post[]) {
-  updateCached<CachedRecord<Post[]>>(key, (record) => ({
-    data: updater(record?.data),
-    fetchedAt: Date.now(),
-  }));
-}
-
-function timelineUpdater(updater: (prev: Post[] | undefined) => Post[]) {
-  postListUpdater(TIMELINE_KEY, updater);
-}
-
-export function businessPostsCacheKey(businessId: string): string {
-  return cacheKey('posts', 'business', businessId);
-}
-
-/** Mirrors a list mutation into one business's wall cache. Plain function (not a hook) so
- *  it can be called from the Zustand mutations slice, which isn't a component. */
-export function businessPostsUpdater(businessId: string, updater: (prev: Post[] | undefined) => Post[]) {
-  postListUpdater(businessPostsCacheKey(businessId), updater);
-}
+import { invalidate } from '@/lib/hooks/cacheStore';
+import { prependCachedPost, removeCachedPost, replaceCachedPost } from '../stores/post-cache';
 
 export function usePost(postId: string, options?: { enabled?: boolean }) {
   const enabled = (options?.enabled ?? true) && Boolean(postId);
@@ -83,46 +52,26 @@ export function useBusinessPosts(businessId: string, options?: { enabled?: boole
 export function useUpdatePost() {
   return useAsyncAction(
     async ({ postId, data }: { postId: string; data: UpdatePostDTO }) => {
-      return postService.update(postId, data);
+      const viewer = useAuthStore.getState().user?.id;
+      const updated = await postService.update(postId, data);
+      if (viewer && viewer === useAuthStore.getState().user?.id) replaceCachedPost(updated);
+      return updated;
     },
-    {
-      onSuccess: (updatedPost, { postId }) => {
-        setCached<CachedRecord<Post>>(cacheKey('posts', postId), {
-          data: updatedPost,
-          fetchedAt: Date.now(),
-        });
-        timelineUpdater((posts) => {
-          if (!posts) return [updatedPost];
-          return posts.map((p) => (p.id === updatedPost.id ? updatedPost : p));
-        });
-      },
-    }
   );
 }
 
 export function useInvalidatePosts() {
-  return useCallback(() => {
-    invalidate(POSTS_PREFIX);
-  }, []);
+  return useCallback(() => invalidate('posts'), []);
 }
 
 export function useAddPostToCache() {
-  return useCallback((newPost: Post) => {
-    timelineUpdater((posts) => (posts ? [newPost, ...posts] : [newPost]));
-  }, []);
+  return prependCachedPost;
 }
 
 export function useRemovePostFromCache() {
-  return useCallback((postId: string) => {
-    timelineUpdater((posts) => (posts ? posts.filter((p) => p.id !== postId) : []));
-  }, []);
+  return useCallback((id: string) => removeCachedPost(id), []);
 }
 
 export function useUpdatePostInCache() {
-  return useCallback((updatedPost: Post) => {
-    timelineUpdater((posts) => {
-      if (!posts) return [updatedPost];
-      return posts.map((p) => (p.id === updatedPost.id ? updatedPost : p));
-    });
-  }, []);
+  return replaceCachedPost;
 }

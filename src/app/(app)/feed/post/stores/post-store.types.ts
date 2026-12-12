@@ -77,7 +77,7 @@ export interface MutationsSlice {
   fetchPostById: (postId: string) => Promise<void>;
   createPost: (data: CreatePostDTO) => Promise<Post | null>;
   updatePost: (postId: string, data: UpdatePostDTO) => Promise<void>;
-  deletePost: (postId: string) => Promise<void>;
+  deletePost: (postId: string, businessId?: string) => Promise<void>;
   reactToPost: (postId: string, reactionType: ReactionType) => Promise<void>;
   unreactToPost: (postId: string) => Promise<void>;
   commentOnPost: (data: CreateCommentDTO) => Promise<void>;

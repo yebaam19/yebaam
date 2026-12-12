@@ -1,20 +1,16 @@
 import type { StateCreator } from 'zustand';
+import { useAuthStore } from '@/features/auth/store/auth.store';
 import { toast } from 'sonner';
 import type {
   CreateCommentDTO,
   CreatePostDTO,
   GetPostsFilters,
-  Post,
   ReactionType,
   UpdatePostDTO,
 } from '../interfaces/post.interfaces';
 import { postService } from '../services/post.service';
-import { updateCached } from '@/lib/hooks/cacheStore';
-import { businessPostsUpdater } from '../hooks/usePosts';
+import { prependCachedPost, removeCachedPost, replaceCachedPost } from './post-cache';
 import type { MutationsSlice, PostState } from './post-store.types';
-
-const TIMELINE_CACHE_KEY = 'posts::timeline';
-type TimelineCache = { data: Post[]; fetchedAt: number };
 
 /**
  * Mutations slice: every server-backed action. Reads/writes feed state and
@@ -106,7 +102,12 @@ export const createMutationsSlice: StateCreator<PostState, [], [], MutationsSlic
   createPost: async (data: CreatePostDTO) => {
     set({ isCreating: true, error: null });
     try {
+      const viewer = useAuthStore.getState().user?.id;
       const newPost = await postService.create(data);
+      if (!viewer || viewer !== useAuthStore.getState().user?.id) {
+        set({ isCreating: false });
+        return null;
+      }
 
       // Enrich business posts with name/slug so the badge renders correctly
       // on optimistic insert. The API response omits these because public.posts
@@ -127,20 +128,7 @@ export const createMutationsSlice: StateCreator<PostState, [], [], MutationsSlic
         isCreateModalOpen: false,
       });
 
-      // Mirror into shared cache so FeedTimeline (usePosts → useFetch → cacheStore) re-renders.
-      updateCached<TimelineCache>(TIMELINE_CACHE_KEY, (record) => ({
-        data: record?.data ? [postForCache, ...record.data] : [postForCache],
-        fetchedAt: Date.now(),
-      }));
-
-      // Same mirror, scoped to the business wall — fixes PRA-002: a post created from
-      // the admin panel now appears immediately in BusinessSocialFeed (useBusinessPosts),
-      // without that component needing its own independent fetch/state.
-      if (postForCache.businessId) {
-        businessPostsUpdater(postForCache.businessId, (posts) =>
-          posts ? [postForCache, ...posts] : [postForCache]
-        );
-      }
+      if (!data.blogId && !data.pageId) prependCachedPost(postForCache);
 
       return newPost;
     } catch (error) {
@@ -154,9 +142,15 @@ export const createMutationsSlice: StateCreator<PostState, [], [], MutationsSlic
   updatePost: async (postId: string, data: UpdatePostDTO) => {
     set({ isLoading: true, error: null });
     try {
+      const viewer = useAuthStore.getState().user?.id;
       const updatedPost = await postService.update(postId, data);
+      if (!viewer || viewer !== useAuthStore.getState().user?.id) {
+        set({ isLoading: false });
+        return;
+      }
 
       get().updatePostInList(postId, updatedPost);
+      replaceCachedPost(updatedPost);
 
       if (get().currentPost?.id === postId) {
         set({ currentPost: updatedPost });
@@ -176,27 +170,18 @@ export const createMutationsSlice: StateCreator<PostState, [], [], MutationsSlic
   },
 
   // Eliminar post
-  deletePost: async (postId: string) => {
+  deletePost: async (postId, businessId) => {
     try {
-      // Capture businessId before removal — needed to mirror the deletion
-      // into that business's wall cache below.
-      const deletedBusinessId = get().posts.find((p) => p.id === postId)?.businessId;
+      const viewer = useAuthStore.getState().user?.id;
+      const deletedBusinessId = businessId ?? get().posts.find((p) => p.id === postId)?.businessId;
 
       await postService.delete(postId);
+      if (!viewer || viewer !== useAuthStore.getState().user?.id) return;
 
       get().removePostFromList(postId);
       set({ totalPosts: Math.max(0, get().totalPosts - 1) });
 
-      updateCached<TimelineCache>(TIMELINE_CACHE_KEY, (record) => ({
-        data: record?.data ? record.data.filter((p) => p.id !== postId) : [],
-        fetchedAt: Date.now(),
-      }));
-
-      if (deletedBusinessId) {
-        businessPostsUpdater(deletedBusinessId, (posts) =>
-          posts ? posts.filter((p) => p.id !== postId) : []
-        );
-      }
+      removeCachedPost(postId, deletedBusinessId);
 
       toast.success('Post eliminado');
     } catch (error) {

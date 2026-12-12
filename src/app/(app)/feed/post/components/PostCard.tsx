@@ -69,7 +69,7 @@ function PostCard({ post, className, onShowReactions, lcpCandidate = false }: Po
   const handleConfirmDelete = async () => {
     setIsDeleting(true)
     try {
-      await deletePost(post.id)
+      await deletePost(post.id, post.businessId)
     } finally {
       setIsDeleting(false)
       setShowDeleteModal(false)
