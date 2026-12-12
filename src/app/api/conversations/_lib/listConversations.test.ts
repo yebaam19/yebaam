@@ -5,6 +5,7 @@ function query<T>(result: T) {
   const builder = {
     select: vi.fn(() => builder),
     eq: vi.fn(() => builder),
+    is: vi.fn(() => builder),
     in: vi.fn(() => builder),
     order: vi.fn(() => builder),
     limit: vi.fn(() => builder),
@@ -49,6 +50,8 @@ describe('loadConversationList', () => {
     expect(from.mock.calls).toEqual([['conversations']]);
     expect(conversations.select).toHaveBeenCalledWith(expect.stringContaining('conversation_participants!inner'));
     expect(conversations.eq).toHaveBeenCalledWith('membership.user_id', 'viewer');
+    expect(conversations.eq).toHaveBeenCalledWith('removed.hidden', true);
+    expect(conversations.is).toHaveBeenCalledWith('removed', null);
     expect(conversations.limit).toHaveBeenCalledWith(100);
     expect(conversations.select).toHaveBeenCalledWith(expect.stringContaining('messages('));
     expect(conversations.limit).toHaveBeenCalledWith(1, { referencedTable: 'messages' });

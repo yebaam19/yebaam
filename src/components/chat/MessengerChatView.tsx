@@ -1,6 +1,7 @@
 'use client';
 
 import { useAuthStore } from '@/features/auth/store/auth.store';
+import { useConversationCleared } from '@/features/chat/hooks/useConversationCleared';
 import { useMessengerChat } from './hooks/useMessengerChat';
 import ChatHeader from './ChatHeader';
 import MessagesList from './MessagesList';
@@ -26,11 +27,11 @@ interface MessengerChatViewProps {
 
 export default function MessengerChatView({ 
   activeChat,
+  onClose,
   contactId = '',
   contactName = '',
   contactAvatar = '',
   isOnline = false,
-  position = 0,
 }: MessengerChatViewProps) {
   const user = useAuthStore((state) => state.user);
 
@@ -46,6 +47,8 @@ export default function MessengerChatView({
     typingTimeoutRef,
     refreshConversation, // Agregar función de refresh
   } = useMessengerChat({ contactId, activeChat });
+
+  useConversationCleared(conversationId, onClose);
 
   if (!activeChat) {
     return <EmptyChatState />;

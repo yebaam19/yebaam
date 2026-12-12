@@ -11,6 +11,7 @@ import { useTranslations } from 'next-intl';
 import { useChatStore } from '@/features/chat/store/chat.store';
 import { loadRecentHistory } from '@/features/chat/lib/recent-history';
 import { conversationCache } from '@/features/chat/lib/conversation-cache';
+import { useConversationCleared } from '@/features/chat/hooks/useConversationCleared';
 import { useOutgoingMessages } from '@/features/chat/hooks/useOutgoingMessages';
 import NewMessageDialog from '@/components/chat/NewMessageDialog';
 import { useAuthStore } from '@/features/auth/store/auth.store';
@@ -44,6 +45,12 @@ export default function ChatPageClient({ contactId }: ChatPageClientProps) {
     name: t('conversation.fallbackName'),
     avatar: '',
     isOnline: false,
+  });
+
+  useConversationCleared(conversationId, () => {
+    setMessages([]);
+    setConversationId(null);
+    router.replace('/chat');
   });
 
   const handleSelectConversation = useCallback(

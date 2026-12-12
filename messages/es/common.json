@@ -1,4 +1,12 @@
 {
+  "clearConversation": {
+    "options": "Opciones de la conversación con {name}",
+    "action": "Eliminar conversación",
+    "title": "¿Eliminar la conversación con {name}?",
+    "description": "Se eliminará todo el historial de tu bandeja. Los demás conservarán sus mensajes. Si alguien vuelve a escribir, solo verás los mensajes nuevos. Esta acción no se puede deshacer.",
+    "success": "Conversación eliminada",
+    "failed": "No se pudo eliminar la conversación. Inténtalo de nuevo."
+  },
   "notFound": {
     "title": "Página no encontrada",
     "description": "Lo sentimos, la página que estás buscando no existe o ha sido movida.",

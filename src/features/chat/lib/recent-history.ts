@@ -10,6 +10,11 @@ useAuthStore.subscribe((state, previous) => {
   if (state.user?.id !== previous.user?.id) pending.clear();
 });
 
+export function discardHistory(id: string) {
+  pending.delete(id);
+  conversationCache.setMessages(id, []);
+}
+
 export function loadRecentHistory(id: string): History {
   const existing = pending.get(id);
   if (existing) return existing;

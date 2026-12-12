@@ -74,7 +74,9 @@ export default function ChatHeader({
             peer={peerUserId ? { id: peerUserId, name: contactName, avatar: contactAvatar } : null}
           />
         )}
-        {peerUserId && <ChatOptionsMenu recipientId={peerUserId} />}
+        {(peerUserId || conversationId) && (
+          <ChatOptionsMenu key={conversationId} recipientId={peerUserId} conversationId={conversationId} name={contactName} />
+        )}
         {onClose ? (
           <button
             type="button"

@@ -30,12 +30,13 @@ vi.mock('@/utils/supabase/realtime', () => ({
   unsubscribe: vi.fn(),
 }))
 
-it('shares one message and one viewer receipt subscription between inbox surfaces', async () => {
+it('shares one subscription per table between inbox surfaces', async () => {
   const header = renderHook(useChat)
   const sidebar = renderHook(useChat)
   await act(async () => {})
   const subscriptions = vi.mocked(subscribeToTable).mock.calls.map(([options]) => options)
-  expect(subscriptions).toHaveLength(2)
+  expect(subscriptions).toHaveLength(3)
+  expect(subscriptions.find(s => s.table === 'conversation_clears')?.filter).toBe('user_id=eq.viewer')
   expect(subscriptions.find((s) => s.table === 'conversation_participants')?.filter).toBe('user_id=eq.viewer')
   const messages = subscriptions.find((s) => s.table === 'messages')!
   header.unmount()
@@ -53,7 +54,7 @@ it('shares one message and one viewer receipt subscription between inbox surface
   }
   expect(useChatStore.getState().conversations[0].unreadCount).toBe(2)
   sidebar.unmount()
-  expect(unsubscribe).toHaveBeenCalledTimes(2)
+  expect(unsubscribe).toHaveBeenCalledTimes(3)
 })
 
 it('discovers incoming memberships and restores the latest snapshot after a reconnect', async () => {
@@ -93,6 +94,39 @@ it('discovers incoming memberships and restores the latest snapshot after a reco
     mounted.unmount()
     load.mockRestore()
   } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('removes a cleared chat and its bubble, then restores the row on a new message', async () => {
+  vi.useFakeTimers()
+  const { chatService } = await import('../services/chat.service')
+  const load = vi.spyOn(chatService, 'getConversations').mockResolvedValue([conversation])
+  useChatStore.setState({
+    conversations: [conversation],
+    activeConversationId: conversation.id,
+    openBubbles: [{ contactId: 'peer', contactName: 'Peer', contactAvatar: '', isOnline: false }],
+  })
+  const mounted = renderHook(useChat)
+  try {
+    const binding = vi.mocked(subscribeToTable).mock.calls.map(([o]) => o)
+      .findLast(o => o.table === 'conversation_clears')!
+    const event = (hidden: boolean, user = 'viewer') => binding.onChange({
+      schema: 'public', table: 'conversation_clears', eventType: 'UPDATE', old: {},
+      new: { conversation_id: conversation.id, user_id: user, cleared_at: '2026-12-12T12:00:00Z', hidden },
+    })
+    act(() => event(true, 'peer'))
+    expect(mounted.result.current.conversations).toHaveLength(1)
+    act(() => event(true))
+    expect(useChatStore.getState()).toMatchObject({ conversations: [], openBubbles: [], activeConversationId: null })
+    act(() => event(false))
+    await act(async () => { await vi.advanceTimersByTimeAsync(300) })
+    expect(mounted.result.current.conversations).toEqual([conversation])
+    act(() => useChatStore.getState().applyClear(conversation.id, '2026-12-12T12:00:00Z'))
+    expect(mounted.result.current.conversations).toHaveLength(1)
+  } finally {
+    mounted.unmount()
+    load.mockRestore()
     vi.useRealTimers()
   }
 })

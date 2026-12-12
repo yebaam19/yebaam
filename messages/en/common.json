@@ -1,4 +1,12 @@
 {
+  "clearConversation": {
+    "options": "Options for the conversation with {name}",
+    "action": "Delete conversation",
+    "title": "Delete the conversation with {name}?",
+    "description": "Your chat history will be removed from your inbox. Other participants will keep their messages. If anyone writes again, you will only see new messages. This cannot be undone.",
+    "success": "Conversation deleted",
+    "failed": "Could not delete the conversation. Try again."
+  },
   "notFound": {
     "title": "Page not found",
     "description": "Sorry, the page you're looking for doesn't exist or has been moved.",

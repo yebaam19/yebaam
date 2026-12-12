@@ -32,9 +32,12 @@ export async function loadConversationList(
       .from('conversations')
       .select(`*,
         membership:conversation_participants!inner(conversation_id,user_id,last_read_at),
+        removed:conversation_clears(),
         participants:conversation_participants(conversation_id,user_id,last_read_at),
         messages(id,conversation_id,sender_id,content,media,created_at)`)
       .eq('membership.user_id', userId)
+      .eq('removed.hidden', true)
+      .is('removed', null)
       .order('updated_at', { ascending: false })
       .limit(MAX_CONVERSATIONS_PER_REQUEST)
       .eq('messages.is_deleted', false)

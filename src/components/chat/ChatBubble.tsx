@@ -141,7 +141,7 @@ export default function ChatBubble({
         contactAvatar={contactAvatar}
         isOnline={!isGroup && (isOnline || initialIsOnline)}
         contactId={isGroup ? undefined : contactId}
-        conversationId={isGroup ? undefined : conversationId ?? undefined}
+        conversationId={conversationId ?? undefined}
         isChatConnected={isChatConnected}
         isMinimized={isMinimized}
         onToggleMinimize={() => setIsMinimized(!isMinimized)}

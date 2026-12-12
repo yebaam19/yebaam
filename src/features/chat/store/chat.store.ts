@@ -3,6 +3,7 @@ import { devtools } from 'zustand/middleware';
 import { Conversation, ConversationType } from '../types';
 import { chatService } from '../services/chat.service';
 import { conversationCache } from '../lib/conversation-cache';
+import { discardHistory } from '../lib/recent-history';
 import { reconcileInboxSnapshot } from '../lib/reconcileInboxSnapshot';
 import { useAuthStore } from '@/features/auth/store/auth.store';
 
@@ -27,10 +28,13 @@ const MAX_OPEN_BUBBLES = 3;
 let loadConversationsInFlight: Promise<void> | null = null;
 let lastLoadedAt = 0;
 let lastLoadedFor: string | null = null;
-let sessionGeneration = 0;
+let inboxGeneration = 0;
+const clearedThrough = new Map<string, number>();
 const INBOX_FRESH_MS = 15_000;
 
 interface ChatState {
+  lastClear: { id: string } | null;
+  applyClear: (id: string, clearedAt: string) => void;
   conversations: Conversation[];
   activeConversationId: string | null;
   isLoadingConversations: boolean;
@@ -51,6 +55,32 @@ interface ChatState {
 export const useChatStore = create<ChatState>()(
   devtools(
     (set, get) => ({
+      lastClear: null,
+      applyClear: (id, clearedAt) => {
+        const cutoff = Date.parse(clearedAt);
+        if (!Number.isFinite(cutoff) || cutoff <= (clearedThrough.get(id) ?? 0)) return;
+        clearedThrough.set(id, cutoff);
+        discardHistory(id);
+        // An inbox snapshot started before the clear must not resurrect the row.
+        inboxGeneration++;
+        loadConversationsInFlight = null;
+        lastLoadedAt = 0;
+        set(state => {
+          const room = state.conversations.find(item => item.id === id);
+          const peer = room?.type === ConversationType.DIRECT
+            ? room.participantIds.find(user => user !== useAuthStore.getState().user?.id)
+            : undefined;
+          return {
+            lastClear: { id },
+            isLoadingConversations: false,
+            activeConversationId: state.activeConversationId === id ? null : state.activeConversationId,
+            conversations: state.conversations.filter(item => item.id !== id),
+            openBubbles: state.openBubbles.filter(bubble =>
+              bubble.conversationId !== id && bubble.contactId !== id && bubble.contactId !== peer &&
+              conversationCache.getConvId(bubble.contactId) !== id),
+          };
+        });
+      },
       conversations: [],
       activeConversationId: null,
       isLoadingConversations: false,
@@ -66,13 +96,13 @@ export const useChatStore = create<ChatState>()(
           if (loadConversationsInFlight) return loadConversationsInFlight;
         }
         if (!force && lastLoadedFor === userId && Date.now() - lastLoadedAt < INBOX_FRESH_MS) return;
-        const generation = sessionGeneration;
+        const generation = inboxGeneration;
         const request = (async () => {
           set({ isLoadingConversations: get().conversations.length === 0 });
           try {
             const before = get().conversations;
             const fetched = await chatService.getConversations();
-            if (generation !== sessionGeneration) return;
+            if (generation !== inboxGeneration) return;
             const conversations = reconcile ? reconcileInboxSnapshot(fetched, get().conversations, before) : fetched;
             for (const conv of conversations) {
               if (conv.type !== ConversationType.DIRECT) continue;
@@ -84,7 +114,7 @@ export const useChatStore = create<ChatState>()(
             lastLoadedAt = Date.now();
             set({ conversations, isLoadingConversations: false });
           } catch (error) {
-            if (generation !== sessionGeneration) return;
+            if (generation !== inboxGeneration) return;
             console.error('[CHAT STORE] Error loading conversations:', error);
             set({ isLoadingConversations: false });
           }
@@ -181,9 +211,10 @@ export const useChatStore = create<ChatState>()(
 
 useAuthStore.subscribe((state, previous) => {
   if (state.user?.id === previous.user?.id) return;
-  sessionGeneration++;
+  inboxGeneration++;
   lastLoadedAt = 0;
   lastLoadedFor = null;
   loadConversationsInFlight = null;
-  useChatStore.setState({ conversations: [], openBubbles: [], activeConversationId: null, isLoadingConversations: false });
+  clearedThrough.clear();
+  useChatStore.setState({ lastClear: null, conversations: [], openBubbles: [], activeConversationId: null, isLoadingConversations: false });
 });

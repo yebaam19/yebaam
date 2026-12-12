@@ -12,7 +12,7 @@ interface ChatBubbleHeaderProps {
   isOnline: boolean;
   /** Peer user id — powers the anonymous-conversation option. */
   contactId?: string;
-  /** Resolved conversation id — enables the 1:1 call buttons (1:1 bubbles only). */
+  /** The menu uses the thread id for both group and direct chats. */
   conversationId?: string;
   /** Kept so callers do not churn; estado de capa realtime no replica el copy de Messenger. */
   isChatConnected: boolean;
@@ -69,7 +69,7 @@ export function ChatBubbleHeader({
 
       <div className="flex shrink-0 items-center gap-0.5">
         <CallHeaderButtons
-          conversationId={conversationId}
+          conversationId={contactId ? conversationId : undefined}
           peer={contactId ? { id: contactId, name: contactName, avatar: contactAvatar } : null}
           buttonClassName="rounded-full p-1.5 text-neutral-600 transition-colors hover:bg-black/5 disabled:opacity-40 dark:text-neutral-300 dark:hover:bg-white/10"
         />
@@ -84,7 +84,9 @@ export function ChatBubbleHeader({
             <UserGroupIcon className="h-5 w-5" aria-hidden />
           </button>
         )}
-        {contactId && <ChatOptionsMenu recipientId={contactId} />}
+        {(contactId || conversationId) && (
+          <ChatOptionsMenu key={conversationId} recipientId={contactId} conversationId={conversationId} name={contactName} />
+        )}
         <button
           type="button"
           onClick={onToggleMinimize}

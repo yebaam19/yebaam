@@ -2,7 +2,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { create } from 'zustand';
 import { useAuthStore } from '@/features/auth/store/auth.store';
 import { conversationCache } from '@/features/chat/lib/conversation-cache';
-import { loadRecentHistory, preloadHistory } from '@/features/chat/lib/recent-history';
+import { discardHistory, loadRecentHistory, preloadHistory } from '@/features/chat/lib/recent-history';
 import { watchThread } from '@/features/chat/lib/watch-thread';
 import { chatService } from '@/features/chat/services/chat.service';
 import { subscribeToTable, unsubscribe } from '@/utils/supabase/realtime';
@@ -71,4 +71,15 @@ it('catches up on reconnect but ignores a late result after closing', async () =
   await loadRecentHistory('room');
   expect(apply).toHaveBeenCalledTimes(1);
   expect(unsubscribe).toHaveBeenCalledWith('channel');
+});
+
+it('cannot restore the previous history after a clear while preloading', async () => {
+  const request = Promise.withResolvers<{ messages: Message[] }>();
+  load.mockReturnValueOnce(request.promise);
+  preloadHistory('room');
+  const opened = loadRecentHistory('room');
+  discardHistory('room');
+  request.resolve({ messages: [message] });
+  await expect(opened).rejects.toThrow();
+  expect(conversationCache.getMessages('room')).toEqual([]);
 });

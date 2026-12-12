@@ -1,3 +1,4 @@
+import { subscribeToTable, unsubscribe } from '@/utils/supabase/realtime'
 import { useAuthStore } from '@/features/auth/store/auth.store'
 import { useChatStore } from '../store/chat.store'
 import type { Message } from '../types'
@@ -33,6 +34,20 @@ export function retainInboxRealtime(userId: string) {
         100 + Math.random() * 150
       )
     }
+    // Hidden threads are outside the inbox message filter until a new insert.
+    const clears = subscribeToTable<{
+      user_id: string; conversation_id: string; cleared_at: string; hidden: boolean
+    }>({
+      channel: `chat:user:${userId}:clears`,
+      table: 'conversation_clears',
+      filter: `user_id=eq.${userId}`,
+      events: ['INSERT', 'UPDATE'],
+      onChange: ({ new: row }) => {
+        if (stopped || row.user_id !== userId || useAuthStore.getState().user?.id !== userId) return
+        if (row.hidden) useChatStore.getState().applyClear(row.conversation_id, row.cleared_at)
+        refresh()
+      },
+    })
     const events = subscribeChatEvents(userId, {
       readFilter: `user_id=eq.${userId}`,
       onMembershipAdded: refresh,
@@ -60,6 +75,7 @@ export function retainInboxRealtime(userId: string) {
         stopped = true
         clearTimeout(timer)
         detach()
+        unsubscribe(clears)
         events.stop()
       },
     }
