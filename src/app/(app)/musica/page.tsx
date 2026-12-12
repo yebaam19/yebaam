@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import Link from 'next/link';
 import type { Metadata, Route } from 'next';
 import { getTranslations } from 'next-intl/server';
@@ -55,28 +56,21 @@ export default async function MusicArchiveLandingPage({
   const isFiltered =
     decade !== undefined || country !== undefined || forTrade || !!genreSlug || !!conditionValue;
 
-  const [albums, viewer, clubs, media, genres, canManageArchive] = await Promise.all([
-    isFiltered
-      ? listAlbumsFiltered({
-          decade,
-          country,
-          forTrade,
-          genreSlug,
-          condition: conditionValue,
-          limit: 60,
-        })
-      : listLatestAlbums(24),
+  const albumsRequest = isFiltered
+    ? listAlbumsFiltered({ decade, country, forTrade, genreSlug, condition: conditionValue, limit: 60 })
+    : listLatestAlbums(24);
+  const [{ albums, artistsById }, viewer, genres, canManageArchive] = await Promise.all([
+    albumsRequest.then(async albums => ({
+      albums,
+      artistsById: await getArtistNamesByIds(albums.map(album => album.artist_id)),
+    })),
     getCachedAuthUser(),
-    listMusicClubs(),
-    listLatestMusicMedia(12),
     listMusicGenres(),
     canCurrentUserManageMusicArchive(),
   ]);
   const genreName = genreSlug ? genres.find((g) => g.slug === genreSlug)?.name ?? null : null;
   const conditionLabel = conditionValue ? t(`filteredCondition.${conditionValue}`) : null;
   const isAuthed = Boolean(viewer);
-
-  const artistsById = await getArtistNamesByIds(albums.map((a) => a.artist_id));
 
   const countryLabel = country ? t(`countries.${country}`) : null;
   const headingFragments: string[] = [];
@@ -186,6 +180,29 @@ export default async function MusicArchiveLandingPage({
         )}
       </section>
 
+      <Suspense fallback={null}>
+        <MusicDiscovery />
+        <MusicFilterRail
+          decade={decade}
+          country={country}
+          forTrade={forTrade}
+          genreSlug={genreSlug}
+          conditionValue={conditionValue}
+          genres={genres}
+        />
+      </Suspense>
+    </div>
+  );
+}
+
+async function MusicDiscovery() {
+  const [media, clubs, t] = await Promise.all([
+    listLatestMusicMedia(12),
+    listMusicClubs(),
+    getTranslations('musica'),
+  ]);
+  return (
+    <>
       {media.length > 0 && <MusicMediaSmartFeed items={media} />}
 
       {clubs.length > 0 && (
@@ -199,18 +216,9 @@ export default async function MusicArchiveLandingPage({
               {t('landing.viewAllClubs')}
             </Link>
           </div>
-          <MusicClubsGrid clubs={clubs} limit={8} />
+          <MusicClubsGrid clubs={clubs.slice(0, 8)} />
         </section>
       )}
-
-      <MusicFilterRail
-        decade={decade}
-        country={country}
-        forTrade={forTrade}
-        genreSlug={genreSlug}
-        conditionValue={conditionValue}
-        genres={genres}
-      />
-    </div>
+    </>
   );
 }

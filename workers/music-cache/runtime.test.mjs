@@ -81,3 +81,23 @@ test('stores bounded search JSON only with a server signature; reads are private
   response = await worker.dispatchFetch(await signed(`/search/v1/${'b'.repeat(64)}`, 'GET', 60));
   assert.equal(response.status, 404);
 });
+
+test('a two-byte probe leaves the next full playback cold', async () => {
+  await bucket.put('probe.mp3', '0123456789', { httpMetadata: { contentType: 'audio/mpeg' } });
+  const url = await signed('/audio/v1/probe.mp3');
+  const probe = await worker.dispatchFetch(url, { headers: { Range: 'bytes=0-1' } });
+  assert.equal(probe.status, 206);
+  assert.equal(await probe.text(), '01');
+  const cache = await worker.getCaches();
+  const key = url.split('?')[0];
+  assert.equal(await cache.default.match(key), undefined);
+  const playback = await worker.dispatchFetch(url, { headers: { Range: 'bytes=0-' } });
+  assert.equal(playback.headers.get('X-Music-Cache'), 'MISS');
+  assert.equal(await playback.text(), '0123456789');
+  for (let i = 0; i < 30 && !await cache.default.match(key); i++) {
+    await new Promise(resolve => setTimeout(resolve, 20));
+  }
+  const seek = await worker.dispatchFetch(url, { headers: { Range: 'bytes=4-6' } });
+  assert.equal(seek.headers.get('X-Music-Cache'), 'HIT');
+  assert.equal(await seek.text(), '456');
+});

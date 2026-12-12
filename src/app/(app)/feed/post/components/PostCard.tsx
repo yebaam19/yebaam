@@ -106,6 +106,7 @@ function PostCard({ post, className, onShowReactions, lcpCandidate = false }: Po
 
   return (
     <article
+      data-keep-mounted={showComments || showDeleteModal || reactionsModalOpen || undefined}
       className={cn(
         'rounded-xl bg-white shadow-sm dark:bg-neutral-900',
         isOptimistic && 'pointer-events-none opacity-70',

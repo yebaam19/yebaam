@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useOptimistic, useTransition, useState, useRef, useEffect } from 'react';
 import { useReactionStore } from '../../store/reaction.store';
 import { REACTION_CONFIGS, ReactionType } from '../../interfaces/reaction.interfaces';
 import { ReactionPicker } from '../ReactionPicker/ReactionPicker';
@@ -26,6 +26,9 @@ export function ReactionButton({ postId, className = '' }: ReactionButtonProps) 
   const reactToPost = useReactionStore((s) => s.reactToPost);
   const unreactToPost = useReactionStore((s) => s.unreactToPost);
   const updateReaction = useReactionStore((s) => s.updateReaction);
+
+  const [pending, startTransition] = useTransition();
+  const [selected, select] = useOptimistic(myReaction?.type ?? null);
 
   // Limpieza al desmontar
   useEffect(() => {
@@ -82,26 +85,27 @@ export function ReactionButton({ postId, className = '' }: ReactionButtonProps) 
     }, 250);
   };
 
-  const handleClick = async () => {
-    // Si el long-press disparó el picker, no procesar el click sintético posterior
+  const changeReaction = (type: ReactionType | null) => {
+    setShowPicker(false);
+    if (pending || type === selected) return;
+    startTransition(async () => {
+      select(type);
+      try {
+        if (!type) await unreactToPost(postId);
+        else if (myReaction) await updateReaction(postId, type);
+        else await reactToPost(postId, type);
+      } catch {
+        // The store reports the failure. Ending the transition restores the confirmed value.
+      }
+    });
+  };
+
+  const handleClick = () => {
     if (longPressFiredRef.current) {
       longPressFiredRef.current = false;
       return;
     }
-    if (myReaction) {
-      await unreactToPost(postId);
-    } else {
-      await reactToPost(postId, ReactionType.LIKE);
-    }
-  };
-
-  const handleReactionSelect = async (type: ReactionType) => {
-    setShowPicker(false);
-    if (myReaction) {
-      await updateReaction(postId, type);
-    } else {
-      await reactToPost(postId, type);
-    }
+    changeReaction(selected ? null : ReactionType.LIKE);
   };
 
   // Long-press en móvil: tras 350 ms muestra el picker y cancela el click
@@ -121,7 +125,7 @@ export function ReactionButton({ postId, className = '' }: ReactionButtonProps) 
     }
   };
 
-  const config = myReaction ? REACTION_CONFIGS[myReaction.type] : null;
+  const config = selected ? REACTION_CONFIGS[selected] : null;
   const buttonLabel = config?.label || 'Me gusta';
   const emoji = config?.emoji;
   const colorStyle = config?.color ? { color: config.color } : undefined;
@@ -135,6 +139,8 @@ export function ReactionButton({ postId, className = '' }: ReactionButtonProps) 
     >
       <button
         type="button"
+        disabled={pending}
+        aria-pressed={!!selected}
         onClick={handleClick}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
@@ -144,7 +150,7 @@ export function ReactionButton({ postId, className = '' }: ReactionButtonProps) 
           flex items-center gap-1.5 px-4 py-2 rounded-lg
           font-medium text-sm transition-all select-none
           hover:bg-gray-100 dark:hover:bg-gray-800
-          ${myReaction ? '' : 'text-gray-600 dark:text-gray-400'}
+          ${selected ? '' : 'text-gray-600 dark:text-gray-400'}
           ${className}
         `}
         aria-label={buttonLabel}
@@ -180,8 +186,8 @@ export function ReactionButton({ postId, className = '' }: ReactionButtonProps) 
           onMouseLeave={scheduleHide}
         >
           <ReactionPicker
-            onSelect={handleReactionSelect}
-            currentReaction={myReaction?.type}
+            onSelect={changeReaction}
+            currentReaction={selected ?? undefined}
           />
         </div>
       )}

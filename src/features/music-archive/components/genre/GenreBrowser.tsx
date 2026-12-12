@@ -110,7 +110,7 @@ export function GenreBrowser({ genres, activeSlug, currentParams }: GenreBrowser
             const forceOpen = activeFamily === family.id;
             return (
               <FamilyAccordion
-                key={family.id}
+                key={family.id + String(forceOpen)}
                 label={t(`genreFamilies.${family.id}`)}
                 count={list.length}
                 defaultOpen={family.defaultOpen || forceOpen}
@@ -143,9 +143,11 @@ function FamilyAccordion({
   activeSlug,
   currentParams,
 }: FamilyAccordionProps) {
+  const [open, setOpen] = useState(defaultOpen);
   return (
     <details
-      open={defaultOpen}
+      open={open}
+      onToggle={event => setOpen(event.currentTarget.open)}
       className="group rounded-lg border border-zinc-200/70 bg-white/40 dark:border-zinc-800/70 dark:bg-zinc-900/30"
     >
       <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50 dark:text-zinc-200 dark:hover:bg-zinc-800/40">
@@ -156,7 +158,7 @@ function FamilyAccordion({
         </span>
       </summary>
       <div className="flex flex-wrap gap-2 px-3 pb-3 pt-1">
-        {items.map((g) => {
+        {open && items.map((g) => {
           const active = activeSlug === g.slug;
           return (
             <Link

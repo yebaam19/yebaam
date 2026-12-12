@@ -1,4 +1,5 @@
 import type { StateCreator } from 'zustand';
+import { useAuthStore } from '@/features/auth/store/auth.store';
 import { toast } from 'sonner';
 import type {
   GetReactionsFilters,
@@ -7,22 +8,15 @@ import type {
 } from '../interfaces/reaction.interfaces';
 import { reactionService } from '../services/reaction.service';
 import { decrementCountsMap, incrementCountsMap } from './reaction.counts';
-import { bumpPostReactionsCountInCache } from './reaction.postCache';
+import { postReactionActions } from './postReactionActions';
 import type { PostsReactionSlice, ReactionState } from './reaction-store.types';
 
-/**
- * Posts slice of the reaction store: the cached post reaction lists/counts,
- * the server-backed post actions, the WebSocket/local mutators, and the shared
- * `clearError`/`reset` utilities. `set`/`get` are typed over the full
- * {@link ReactionState}, so `reset` can clear the comment maps too.
- */
 export const createPostsReactionSlice: StateCreator<
   ReactionState,
   [],
   [],
   PostsReactionSlice
 > = (set, get) => ({
-  // Estado inicial
   reactions: [],
   reactionsByPost: {},
   countsByPost: {},
@@ -30,92 +24,7 @@ export const createPostsReactionSlice: StateCreator<
   isLoading: false,
   error: null,
 
-  // ============================================
-  // Acciones - API calls
-  // ============================================
-
-  /**
-   * Reaccionar a un post
-   */
-  reactToPost: async (postId: string, type: ReactionType) => {
-    try {
-      const reaction = await reactionService.react({ postId, type });
-
-      set(state => ({
-        myReactionsByPost: {
-          ...state.myReactionsByPost,
-          [postId]: reaction,
-        },
-      }));
-
-      get().incrementCount(postId, type);
-      bumpPostReactionsCountInCache(postId, type, null);
-    } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : 'Error al reaccionar';
-      set({ error: errorMessage });
-      toast.error(errorMessage);
-      throw error;
-    }
-  },
-
-  /**
-   * Quitar reacción de un post
-   */
-  unreactToPost: async (postId: string) => {
-    try {
-      const currentReaction = get().myReactionsByPost[postId];
-      if (!currentReaction) return;
-
-      await reactionService.unreact(postId);
-
-      get().decrementCount(postId, currentReaction.type);
-      bumpPostReactionsCountInCache(postId, null, currentReaction.type);
-
-      set(state => ({
-        myReactionsByPost: {
-          ...state.myReactionsByPost,
-          [postId]: null,
-        },
-      }));
-    } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : 'Error al quitar reacción';
-      set({ error: errorMessage });
-      toast.error(errorMessage);
-      throw error;
-    }
-  },
-
-  /**
-   * Cambiar tipo de reacción
-   */
-  updateReaction: async (postId: string, type: ReactionType) => {
-    try {
-      const currentReaction = get().myReactionsByPost[postId];
-      if (!currentReaction) {
-        await get().reactToPost(postId, type);
-        return;
-      }
-
-      get().decrementCount(postId, currentReaction.type);
-
-      const reaction = await reactionService.updateReaction(postId, { type });
-
-      get().incrementCount(postId, type);
-      bumpPostReactionsCountInCache(postId, type, currentReaction.type);
-
-      set(state => ({
-        myReactionsByPost: {
-          ...state.myReactionsByPost,
-          [postId]: reaction,
-        },
-      }));
-    } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : 'Error al actualizar reacción';
-      set({ error: errorMessage });
-      toast.error(errorMessage);
-      throw error;
-    }
-  },
+  ...postReactionActions(set, get),
 
   /**
    * Obtener todas las reacciones de un post
@@ -178,11 +87,13 @@ export const createPostsReactionSlice: StateCreator<
     if (missing.length === 0) return;
 
     try {
+      const viewer = useAuthStore.getState().user?.id;
       const reactions = await reactionService.getMyReactionsForPosts(missing);
+      if (useAuthStore.getState().user?.id !== viewer) return;
       set(state => ({
         myReactionsByPost: {
-          ...state.myReactionsByPost,
           ...reactions,
+          ...state.myReactionsByPost,
         },
       }));
     } catch {
@@ -233,9 +144,7 @@ export const createPostsReactionSlice: StateCreator<
     }
   },
 
-  // ============================================
   // Acciones - WebSocket
-  // ============================================
 
   /**
    * [WebSocket] Agregar nueva reacción
@@ -316,9 +225,7 @@ export const createPostsReactionSlice: StateCreator<
     }));
   },
 
-  // ============================================
   // Utilidades
-  // ============================================
 
   clearError: () => {
     set({ error: null });

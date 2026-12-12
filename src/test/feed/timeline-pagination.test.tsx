@@ -122,3 +122,11 @@ it('reuses server reactions on both pages and retries only an unverified page', 
   await check();
   expect(reactionService.getMyReactionsForPosts).toHaveBeenCalledExactlyOnceWith(['21']);
 });
+
+it('drops reactions belonging to the previous viewer before seeding a new account', () => {
+  useReactionStore.getState().seedMyReactions('viewer', [{ postId: 'shared', type: 'LOVE' }]);
+  act(() => useAuthStore.setState({ user: null }));
+  expect(useReactionStore.getState().myReactionsByPost).toEqual({});
+  useReactionStore.getState().seedMyReactions('other', [{ postId: 'shared', type: null }]);
+  expect(useReactionStore.getState().myReactionsByPost.shared).toBeNull();
+});

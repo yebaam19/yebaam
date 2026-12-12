@@ -50,7 +50,8 @@ export async function serveAudio(request: Request, env: MusicCacheEnv, ctx: Exec
     headers.set('Content-Length', String(range.length));
   }
   const response = new Response(object.body, { status: range ? 206 : 200, headers });
-  if (meta.size <= MAX_CACHE_BYTES) {
+  // Metadata probes and seeks should not start a second, full-track R2 read.
+  if (meta.size <= MAX_CACHE_BYTES && (!range || range.length === meta.size)) {
     // Separate streams keep a slow listener from buffering the cache's tee in RAM.
     ctx.waitUntil((async () => {
       const full = await env.MUSIC.get(objectKey, { onlyIf: { etagMatches: meta.etag } });

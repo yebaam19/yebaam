@@ -46,11 +46,13 @@ describe('direct R2 playback lifecycle', () => {
     usePlayerStore.getState().setQueue([item('a')]);
     const view = render(<Player />); await flush();
     const audio = view.getByTestId('audio') as HTMLAudioElement;
+    Object.defineProperty(audio, 'readyState', { value: 1 });
     fireEvent.loadedMetadata(audio); await flush();
     act(() => usePlayerStore.getState().togglePlay()); await flush();
     expect(usePlayerStore.getState().isPlaying).toBe(false);
     act(() => usePlayerStore.getState().seek(42)); await flush();
     expect(audio.currentTime).toBe(42);
+    expect(musicAudioUrls.get).toHaveBeenCalledOnce();
     act(() => usePlayerStore.getState().togglePlay()); await flush();
     expect(audio.getAttribute('src')).toBe(signed('a').url);
     expect(audio.play).toHaveBeenCalled();

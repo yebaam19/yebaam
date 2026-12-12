@@ -30,29 +30,30 @@ interface CommentListProps {
  */
 export function CommentList({ postId, showInput = true, maxHeight, className = '' }: CommentListProps) {
   const t = useTranslations('feed')
-  const { commentsByPost, loadingStates, fetchCommentsByPost } = useCommentStore()
+  const thread = useCommentStore(state => state.commentsByPost[postId])
+  const isLoading = useCommentStore(state => state.loadingStates[postId]?.isLoading ?? false)
+  const fetchCommentsByPost = useCommentStore(state => state.fetchCommentsByPost)
 
   useCommentSocket(postId)
 
   // Skip the round-trip when a previous mount already cached the thread —
   // toggling the comments section open/closed must not re-query.
   useEffect(() => {
-    if (commentsByPost[postId]) return
+    if (thread) return
     void fetchCommentsByPost({
       postId,
       sortBy: 'newest',
       limit: 50,
     })
-  }, [postId, fetchCommentsByPost, commentsByPost])
+  }, [postId, fetchCommentsByPost, thread])
 
   // Solo raíces: el store ya no mete respuestas aquí, pero un `parentId`
   // colado (p. ej. de una versión vieja en caché) no debe renderizarse como
   // comentario de primer nivel.
   const comments = useMemo(
-    () => (commentsByPost[postId] || []).filter((c) => !c.parentId),
-    [commentsByPost, postId],
+    () => (thread || []).filter((c) => !c.parentId),
+    [thread],
   )
-  const isLoading = loadingStates[postId]?.isLoading || false
 
   // Una sola petición de reacciones para todo el hilo. Antes cada `CommentItem`
   // pedía las suyas por separado, así que un hilo de 50 comentarios disparaba

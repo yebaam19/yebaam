@@ -1,12 +1,10 @@
-import { getCached, updateCached } from '@/lib/hooks/cacheStore';
+import { useAuthStore } from '@/features/auth/store/auth.store';
+import { cacheKey, getCached, updateCached } from '@/lib/hooks/cacheStore';
 import type { Post, ReactionsCount } from '@/app/(app)/feed/post/interfaces/post.interfaces';
 import type { ReactionType } from '../interfaces/reaction.interfaces';
 import { toDbType } from '../services/reaction.mappers';
 
 type CachedRecord<T> = { data: T; fetchedAt: number };
-
-/** Post-list caches rendered by FeedTimeline (see `usePosts` / `useSuggestedPosts`). */
-const POST_LIST_KEYS = ['posts::timeline', 'posts::suggestions'] as const;
 
 function bumpReactionsCount(
   counts: ReactionsCount,
@@ -43,9 +41,10 @@ export function bumpPostReactionsCountInCache(
       ? { ...post, reactionsCount: bumpReactionsCount(post.reactionsCount, add, remove) }
       : post;
 
-  for (const key of POST_LIST_KEYS) {
+  const suggestions = cacheKey('posts', 'suggestions', useAuthStore.getState().user?.id);
+  for (const key of ['posts::timeline', suggestions]) {
     const record = getCached<CachedRecord<Post[]>>(key);
-    if (!record?.data) continue;
+    if (!record?.data.some(post => post.id === postId)) continue;
     updateCached<CachedRecord<Post[]>>(key, () => ({ ...record, data: record.data.map(patch) }));
   }
 

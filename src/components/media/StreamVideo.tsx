@@ -1,10 +1,12 @@
 'use client';
 
+import { useFeedPlayback } from './useFeedPlayback';
 import { useState } from 'react';
 import { streamThumb } from '@/lib/media/urls';
 
 interface StreamVideoProps {
   uid: string;
+  feedPlayback?: boolean;
   /** autoplay=1 requires muted=1 on most browsers (see CF Stream docs). */
   autoplay?: boolean;
   muted?: boolean;
@@ -38,6 +40,7 @@ interface StreamVideoProps {
  */
 export function StreamVideo({
   uid,
+  feedPlayback = false,
   autoplay = false,
   muted = false,
   loop = false,
@@ -48,6 +51,7 @@ export function StreamVideo({
   className,
   title = 'Video',
 }: StreamVideoProps) {
+  const startPlayback = useFeedPlayback();
   const [activated, setActivated] = useState(autoplay);
 
   if (!activated) {
@@ -60,7 +64,10 @@ export function StreamVideo({
       <div className={className} style={{ aspectRatio, width: '100%' }}>
         <button
           type="button"
-          onClick={() => setActivated(true)}
+          onClick={event => {
+            setActivated(true);
+            if (feedPlayback) startPlayback(event.currentTarget.parentElement!, () => setActivated(false));
+          }}
           aria-label={`Reproducir ${title}`}
           className="group relative flex h-full w-full items-center justify-center overflow-hidden bg-black"
         >

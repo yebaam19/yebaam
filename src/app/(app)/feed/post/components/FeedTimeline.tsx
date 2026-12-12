@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect } from 'react';
-import { usePostSocketEvents } from '../hooks/usePostSocketEvents';
-import { useReactionSocket, useReactionStore } from '@/app/(app)/feed/reacions';
+import { useTimelineScroll } from '../hooks/useTimelineScroll';
+import { TimelineCard } from './TimelineCard';
+import { useReactionStore } from '../../reacions/store/reaction.store';
 import { useAuth } from '@/features/auth';
 import PostCard from './PostCard';
 import { useSuggestedPosts } from '../hooks/usePosts';
@@ -19,6 +20,7 @@ interface FeedTimelineProps {
 export default function FeedTimeline({ initialPage }: FeedTimelineProps = {}) {
   const t = useTranslations('feed.timeline');
   const query = useTimelinePosts(initialPage);
+  useTimelineScroll(initialPage);
   const posts = query.data;
   const isLoading = posts.length === 0 && query.isLoading;
   const error = query.error;
@@ -27,10 +29,6 @@ export default function FeedTimeline({ initialPage }: FeedTimelineProps = {}) {
   const showSuggestions = !isLoading && !error && !query.hasMore && posts.length === 0;
   const suggestionsQuery = useSuggestedPosts({ enabled: showSuggestions });
   const suggestedPosts: Post[] = suggestionsQuery.data ?? [];
-
-  // Activar WebSocket para actualizaciones en tiempo real
-  usePostSocketEvents();
-  useReactionSocket();
 
   const { user } = useAuth();
   const fetchMyReactionsForPosts = useReactionStore((s) => s.fetchMyReactionsForPosts);
@@ -58,7 +56,7 @@ export default function FeedTimeline({ initialPage }: FeedTimelineProps = {}) {
       {posts.length > 0 || query.hasMore ? (
         <>
           {posts.map((post, postIndex) => (
-            <PostCard key={post.id} post={post} lcpCandidate={postIndex === 0} />
+            <TimelineCard key={post.id} post={post} lcpCandidate={postIndex === 0} />
           ))}
         </>
       ) : (
@@ -89,6 +87,9 @@ export default function FeedTimeline({ initialPage }: FeedTimelineProps = {}) {
           </div>
 
           {/* Sugerencias: posts de personas que quizás conozcas */}
+          {suggestionsQuery.error && (
+            <FeedLoadFeedback message={t('loadError')} onRetry={suggestionsQuery.refetch} pending={suggestionsQuery.isFetching} />
+          )}
           {suggestedPosts.length > 0 && (
             <div className="space-y-4">
               <div className="flex items-center gap-2 px-1 pt-2">

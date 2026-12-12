@@ -10,8 +10,7 @@ const { query } = vi.hoisted(() => ({ query: {
 vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
 vi.mock('@/app/(app)/feed/post/hooks/useTimelinePosts', () => ({ useTimelinePosts: () => query }));
 vi.mock('@/app/(app)/feed/post/hooks/usePosts', () => ({ useSuggestedPosts: () => ({ data: [] }) }));
-vi.mock('@/app/(app)/feed/post/hooks/usePostSocketEvents', () => ({ usePostSocketEvents: () => {} }));
-vi.mock('@/app/(app)/feed/reacions', () => ({ useReactionSocket: () => {}, useReactionStore: () => vi.fn() }));
+vi.mock('@/app/(app)/feed/reacions/store/reaction.store', () => ({ useReactionStore: () => vi.fn() }));
 vi.mock('@/features/auth', () => ({ useAuth: () => ({ user: null }) }));
 vi.mock('@/app/(app)/feed/post/components/PostCard', () => ({ default: ({ post }: { post: { id: string } }) => <article>{post.id}</article> }));
 

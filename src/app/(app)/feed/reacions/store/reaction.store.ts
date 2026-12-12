@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { useAuthStore } from '@/features/auth/store/auth.store';
 import { createPostsReactionSlice } from './posts.slice';
 import { createCommentsReactionSlice } from './comments.slice';
 import type { ReactionState } from './reaction-store.types';
@@ -19,3 +20,9 @@ export const useReactionStore = create<ReactionState>()((...a) => ({
   ...createPostsReactionSlice(...a),
   ...createCommentsReactionSlice(...a),
 }));
+
+if (typeof window !== 'undefined') {
+  useAuthStore.subscribe((state, previous) => {
+    if (state.user?.id !== previous.user?.id) useReactionStore.getState().reset();
+  });
+}

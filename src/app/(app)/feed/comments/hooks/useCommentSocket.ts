@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { useAuthStore } from '@/features/auth/store/auth.store';
 import { supabase } from '@/utils/supabase/client';
 import { subscribeToTable, unsubscribe } from '@/utils/supabase/realtime';
 import { withImageVariant } from '@/lib/media/urls';
@@ -32,13 +33,7 @@ type DbProfileRow = {
   avatar_url: string | null;
 };
 
-// Tiny per-tab cache so we don't refetch the same author's profile for
-// every comment they make in a session.
-const profileCache = new Map<string, CommentAuthor>();
-
 async function getAuthor(userId: string): Promise<CommentAuthor> {
-  const cached = profileCache.get(userId);
-  if (cached) return cached;
   const { data } = await supabase
     .from('profiles')
     .select('id, username, first_name, last_name, avatar_url')
@@ -52,16 +47,15 @@ async function getAuthor(userId: string): Promise<CommentAuthor> {
     lastName: row?.last_name ?? '',
     avatar: row?.avatar_url ? withImageVariant(row.avatar_url, 'avatar') : null,
   };
-  profileCache.set(userId, author);
   return author;
 }
 
-async function rowToComment(row: DbCommentRow): Promise<Comment> {
+function rowToComment(row: DbCommentRow, author: CommentAuthor): Comment {
   return {
     id: row.id,
     postId: row.post_id,
     content: row.content,
-    author: await getAuthor(row.author_id),
+    author,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     parentId: row.parent_comment_id,
@@ -79,48 +73,48 @@ async function rowToComment(row: DbCommentRow): Promise<Comment> {
  * every subscriber watching the same filter gets the change for free.
  */
 export function useCommentSocket(postId: string | null | undefined) {
-  const { addComment, updateCommentInList, removeComment } = useCommentStore();
-  const { incrementCommentsCount, decrementCommentsCount } = usePostStore();
+  const viewer = useAuthStore(state => state.user?.id);
 
   useEffect(() => {
-    if (!postId) return;
+    if (!postId || !viewer) return;
 
+    let active = true;
+    const authors = new Map<string, Promise<CommentAuthor>>();
     const channel = subscribeToTable<DbCommentRow>({
       channel: channelForPostComments(postId),
       table: 'comments',
       filter: `post_id=eq.${postId}`,
       onChange: (payload) => {
-        if (payload.eventType === 'INSERT') {
-          const row = payload.new as DbCommentRow;
-          if (!row?.id) return;
-          void rowToComment(row).then((comment) => {
-            addComment(comment);
-            incrementCommentsCount(row.post_id);
-          });
-          return;
-        }
-        if (payload.eventType === 'UPDATE') {
-          const row = payload.new as DbCommentRow;
-          if (!row?.id) return;
-          void rowToComment(row).then((comment) => updateCommentInList(comment));
-          return;
-        }
+        if (!active) return;
         if (payload.eventType === 'DELETE') {
-          const row = payload.old as DbCommentRow;
-          if (!row?.id) return;
-          removeComment(row.id, row.post_id, row.parent_comment_id ?? undefined);
-          decrementCommentsCount(row.post_id);
+          const row = payload.old;
+          if (!row?.id || row.post_id !== postId) return;
+          useCommentStore.getState().removeComment(row.id, postId, row.parent_comment_id ?? undefined);
+          usePostStore.getState().decrementCommentsCount(postId);
+          return;
         }
+        const row = payload.new as DbCommentRow;
+        if (!row?.id || row.post_id !== postId) return;
+        const author = authors.get(row.author_id) ?? getAuthor(row.author_id);
+        if (authors.size >= 100) authors.delete(authors.keys().next().value!);
+        authors.set(row.author_id, author);
+        void author.then(profile => {
+          if (!active || useAuthStore.getState().user?.id !== viewer) return;
+          const comment = rowToComment(row, profile);
+          const store = useCommentStore.getState();
+          if (payload.eventType === 'INSERT') {
+            store.addComment(comment);
+            usePostStore.getState().incrementCommentsCount(postId);
+          } else {
+            store.updateCommentInList(comment);
+          }
+        }, () => authors.delete(row.author_id));
       },
     });
 
-    return () => unsubscribe(channel);
-  }, [
-    postId,
-    addComment,
-    updateCommentInList,
-    removeComment,
-    incrementCommentsCount,
-    decrementCommentsCount,
-  ]);
+    return () => {
+      active = false;
+      unsubscribe(channel);
+    };
+  }, [postId, viewer]);
 }

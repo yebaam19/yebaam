@@ -23,6 +23,7 @@ export function MusicClubsGrid({ clubs, limit }: Props) {
       {visible.map((c) => (
         <Link
           key={c.id}
+          prefetch={false}
           href={`/musica/clubes/${c.slug}` as Route}
           className="group flex flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white transition hover:border-amber-400 hover:shadow-sm dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-amber-700"
         >

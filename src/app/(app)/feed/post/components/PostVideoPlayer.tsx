@@ -1,5 +1,6 @@
 'use client';
 
+import { useFeedPlayback } from '@/components/media/useFeedPlayback';
 import { StreamVideo } from '@/components/media/StreamVideo';
 import type { MediaFile } from '../interfaces/post.interfaces';
 
@@ -10,13 +11,14 @@ interface PostVideoPlayerProps {
 }
 
 export default function PostVideoPlayer({ video, isLiveStream = false, preload = 'metadata' }: PostVideoPlayerProps) {
+  const startPlayback = useFeedPlayback();
   const isHLS = video.mimeType === 'application/x-mpegURL' || video.url.includes('.m3u8');
 
   // Cloudflare Stream path — iframe player handles HLS, captions, analytics.
   if (video.streamUid) {
     return (
       <div className="relative bg-black">
-        <StreamVideo uid={video.streamUid} aspectRatio="16 / 9" />
+        <StreamVideo feedPlayback uid={video.streamUid} aspectRatio="16 / 9" />
         {isLiveStream && (
           <div className="absolute top-4 left-4 bg-red-600 text-white text-xs font-bold px-3 py-1 rounded-full flex items-center gap-1 pointer-events-none">
             <span className="h-2 w-2 bg-white rounded-full animate-pulse" />
@@ -29,39 +31,24 @@ export default function PostVideoPlayer({ video, isLiveStream = false, preload =
 
   return (
     <div className="relative bg-black aspect-video max-h-[600px]">
-      {isHLS ? (
-        // HLS Video (Live Stream)
-        <div className="flex items-center justify-center h-full">
-          <video
-            controls
-            className="w-full h-full max-h-[600px] object-contain"
-            preload={preload}
-            playsInline
-          >
-            <source src={video.url} type="application/x-mpegURL" />
-            Tu navegador no soporta videos HLS.
-          </video>
-          {isLiveStream && (
-            <div className="absolute top-4 left-4 bg-red-600 text-white text-xs font-bold px-3 py-1 rounded-full flex items-center gap-1">
-              <span className="h-2 w-2 bg-white rounded-full animate-pulse" />
-              GRABACIÓN
-            </div>
-          )}
+      <video
+        controls
+        className="w-full h-full max-h-[600px] object-contain"
+        preload={preload}
+        poster={video.thumbnailUrl || undefined}
+        playsInline
+        onPlay={({ currentTarget }) => startPlayback(currentTarget, () => currentTarget.pause())}
+        src={isHLS ? undefined : video.url}
+      >
+        {isHLS && <source src={video.url} type="application/x-mpegURL" />}
+        Tu navegador no soporta el formato de video.
+      </video>
+      {isHLS && isLiveStream && (
+        <div className="absolute top-4 left-4 bg-red-600 text-white text-xs font-bold px-3 py-1 rounded-full flex items-center gap-1">
+          <span className="h-2 w-2 bg-white rounded-full animate-pulse" />
+          GRABACIÓN
         </div>
-      ) : (
-        // Video Normal (MP4, MOV, etc.)
-        <video
-          controls
-          className="w-full h-full max-h-[600px] object-contain"
-          preload={preload}
-          poster={video.thumbnailUrl || undefined}
-          playsInline
-          src={video.url}
-        >
-          Tu navegador no soporta el formato de video.
-        </video>
       )}
-      
       {video.duration && (
         <div className="absolute bottom-2 right-2 bg-black/80 text-white text-xs px-2 py-1 rounded">
           {formatDuration(video.duration)}

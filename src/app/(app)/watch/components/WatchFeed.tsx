@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import type { Route } from 'next';
 import Image from 'next/image';
+import { withImageVariant } from '@/lib/media/urls';
 import { StreamVideo } from '@/components/media/StreamVideo';
 import type { WatchVideo } from '@/features/watch/server/watch.server';
 
@@ -57,6 +58,7 @@ export function WatchFeed({ videos }: WatchFeedProps) {
             className="bg-white dark:bg-gray-800 rounded-lg shadow-sm overflow-hidden flex flex-col"
           >
             <StreamVideo
+              feedPlayback
               uid={v.cfVideoUid}
               aspectRatio={ratio}
               controls
@@ -66,7 +68,7 @@ export function WatchFeed({ videos }: WatchFeedProps) {
             <div className="p-3 flex gap-3">
               {v.author.avatar ? (
                 <Image
-                  src={v.author.avatar}
+                  src={withImageVariant(v.author.avatar, 'avatar')}
                   alt={authorDisplayName(v.author)}
                   width={36}
                   height={36}

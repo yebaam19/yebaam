@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { getServerClient, getServerAccessToken } from '@/utils/supabase/server';
+import { rankSuggestions } from '@/lib/api/rank-suggestions';
 import { hydratePosts } from '@/lib/api/hydrate-posts';
 import {
   loadProfilesForPosts,
@@ -56,6 +57,7 @@ export async function GET(request: NextRequest) {
     .from('posts')
     .select('*')
     .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
     .range(offset, offset + limit - 1);
 
   if (scope === 'blog') {
@@ -87,32 +89,28 @@ export async function GET(request: NextRequest) {
     } else if (scope === 'user' && userIdFilter) {
       query = query.eq('author_id', userIdFilter);
     } else if (scope === 'suggestions' && userId) {
-      const { data: friendships } = await client
-        .from('friendships')
-        .select('requester_id, recipient_id')
-        .eq('status', 'accepted')
-        .or(`requester_id.eq.${userId},recipient_id.eq.${userId}`);
-
-      const friendIds = new Set<string>([userId]);
-      for (const f of (friendships ?? []) as Array<{ requester_id: string; recipient_id: string }>) {
-        friendIds.add(f.requester_id === userId ? f.recipient_id : f.requester_id);
+      const [friends, memberships] = await Promise.all([
+        client.from('friendships')
+          .select('requester_id, recipient_id')
+          .eq('status', 'accepted')
+          .or(`requester_id.eq.${userId},recipient_id.eq.${userId}`),
+        client.from('club_members').select('club_id').eq('user_id', userId),
+      ]);
+      if (friends.error || memberships.error) {
+        return NextResponse.json({ error: 'Unable to load suggestions' }, { status: 503 });
       }
-
-      // Suggestions: public posts from users outside the user's social graph
-      // (friends + clubmates). Clubmates are excluded so they appear in
-      // "personas que quizás conozcas" only when not already connected.
-      const connectedIds = new Set<string>(friendIds);
-      const { data: myMemberships } = await client
-        .from('club_members')
-        .select('club_id')
-        .eq('user_id', userId);
-      const myClubIds = ((myMemberships ?? []) as Array<{ club_id: string }>).map((m) => m.club_id);
+      const connectedIds = new Set<string>([userId]);
+      for (const f of friends.data) {
+        connectedIds.add(f.requester_id === userId ? f.recipient_id : f.requester_id);
+      }
+      const myClubIds = memberships.data.map(m => m.club_id);
       if (myClubIds.length > 0) {
-        const { data: clubmates } = await client
+        const { data: clubmates, error: clubError } = await client
           .from('club_members')
           .select('user_id')
           .in('club_id', myClubIds);
-        for (const row of (clubmates ?? []) as Array<{ user_id: string }>) {
+        if (clubError) return NextResponse.json({ error: 'Unable to load suggestions' }, { status: 503 });
+        for (const row of clubmates) {
           connectedIds.add(row.user_id);
         }
       }
@@ -150,6 +148,11 @@ export async function GET(request: NextRequest) {
 
   const { data: posts } = await hydratePosts(client, userId, rows);
 
+  if (scope === 'suggestions') {
+    return NextResponse.json({ success: true, data: rankSuggestions(posts) }, {
+      headers: { 'Cache-Control': 'private, no-store' },
+    });
+  }
   return NextResponse.json({ success: true, data: posts });
 }
 

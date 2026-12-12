@@ -33,7 +33,9 @@ export async function AlbumExtraImages({ backCoverCfImageId, labelCfImageId }: P
             className="overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-800"
           >
             <img
-              src={imageUrl(img.id, 'public')}
+              src={imageUrl(img.id, 'thumbnail')}
+              srcSet={`${imageUrl(img.id, 'thumbnail')} 300w, ${imageUrl(img.id, 'public')} 768w`}
+              sizes="auto, (max-width: 639px) 50vw, 33vw"
               alt={img.alt}
               className="aspect-square w-full object-cover"
               loading="lazy"

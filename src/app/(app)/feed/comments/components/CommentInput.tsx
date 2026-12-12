@@ -27,14 +27,16 @@ export function CommentInput({
 }: CommentInputProps) {
   const t = useTranslations('feed');
   const { user } = useAuth();
-  const { createComment } = useCommentStore();
+  const createComment = useCommentStore(state => state.createComment);
 
   const [content, setContent] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [pending, setPending] = useState('');
+  const isSubmitting = Boolean(pending);
   const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
 
     if (!content.trim()) {
       setError(t('comments.errors.empty'));
@@ -46,25 +48,19 @@ export function CommentInput({
       return;
     }
 
-    setIsSubmitting(true);
+    const draft = content;
+    setContent('');
+    setPending(draft);
     setError(null);
 
     try {
-      await createComment({
-        postId,
-        content: content.trim(),
-      });
-
-      // Limpiar input
-      setContent('');
-
-      // Callback opcional
+      await createComment({ postId, content: draft.trim() });
       onCommentCreated?.();
     } catch (err) {
-      console.error(' [CommentInput] Error al crear comentario:', err);
+      setContent(draft);
       setError(err instanceof Error ? err.message : t('comments.errors.createDefault'));
     } finally {
-      setIsSubmitting(false);
+      setPending('');
     }
   };
 
@@ -73,29 +69,38 @@ export function CommentInput({
   }
 
   return (
-    <form 
-      onSubmit={handleSubmit}
-      className={`flex items-start gap-2 ${className}`}
-    >
-      <CommentAuthorAvatar 
-        src={user.avatar}
-        username={user.username}
-        alt={`${user.firstName} ${user.lastName}`}
-      />
+    <>
+      <form
+        onSubmit={handleSubmit}
+        className={`flex items-start gap-2 ${className}`}
+      >
+        <CommentAuthorAvatar
+          src={user.avatar}
+          username={user.username}
+          alt={`${user.firstName} ${user.lastName}`}
+        />
 
-      <CommentTextarea
-        value={content}
-        onChange={(e) => setContent(e.target.value)}
-        placeholder={placeholder ?? t('comments.inputPlaceholder')}
-        error={error || undefined}
-        disabled={isSubmitting}
-        maxLength={500}
-      />
+        <CommentTextarea
+          value={content}
+          onChange={(e) => setContent(e.target.value)}
+          placeholder={placeholder ?? t('comments.inputPlaceholder')}
+          error={error || undefined}
+          disabled={isSubmitting}
+          maxLength={500}
+        />
 
-      <SubmitButton 
-        isLoading={isSubmitting}
-        hasContent={content.trim().length > 0}
-      />
-    </form>
+        <SubmitButton
+          aria-label="Enviar comentario"
+          isLoading={isSubmitting}
+          hasContent={content.trim().length > 0}
+        />
+      </form>
+      {pending && (
+        <div role="status" className="mt-2 rounded-lg bg-neutral-100 p-3 text-sm break-words dark:bg-neutral-800">
+          <p className="whitespace-pre-wrap">{pending}</p>
+          <span className="text-xs text-neutral-500">Enviando…</span>
+        </div>
+      )}
+    </>
   );
 }

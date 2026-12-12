@@ -1,5 +1,6 @@
 'use client';
 
+import { useAuthStore } from '@/features/auth/store/auth.store';
 import { useCallback } from 'react';
 import { postService } from '../services/post.service';
 import type { Post, UpdatePostDTO } from '../interfaces/post.interfaces';
@@ -57,10 +58,11 @@ export function usePosts(options?: { enabled?: boolean }) {
 }
 
 export function useSuggestedPosts(options?: { enabled?: boolean }) {
+  const viewerId = useAuthStore(state => state.user?.id);
   return useFetch<Post[]>(
-    ['posts', 'suggestions'],
+    ['posts', 'suggestions', viewerId],
     () => postService.getSuggestedPosts({ limit: 10 }),
-    { enabled: options?.enabled ?? true, staleTime: 60_000 }
+    { enabled: Boolean(viewerId) && (options?.enabled ?? true), staleTime: 60_000 }
   );
 }
 

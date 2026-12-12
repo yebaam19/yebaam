@@ -22,6 +22,14 @@ export function useMusicAudioPlayback(audioRef: RefObject<HTMLAudioElement | nul
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio || !current || !ready) return;
+    const state = usePlayerStore.getState();
+    if (!state.isPlaying) {
+      audio.pause();
+      if (audio.readyState > 0 && Math.abs(audio.currentTime - state.currentTime) > 0.5) {
+        audio.currentTime = state.currentTime;
+      }
+      return;
+    }
     const generation = ++run.current;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let recovering = false;
@@ -100,7 +108,6 @@ export function useMusicAudioPlayback(audioRef: RefObject<HTMLAudioElement | nul
     window.addEventListener('focus', recheck);
     window.addEventListener('online', recheck);
     document.addEventListener('visibilitychange', recheck);
-    if (!usePlayerStore.getState().isPlaying) audio.pause();
     // A failed element can reject play() without emitting another error event.
     // Retry both the signature and the media load, even if the URL is identical.
     void load(failedTrack.current === current.trackId);
