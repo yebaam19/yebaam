@@ -46,3 +46,41 @@ it.each(['', 'preview', 'production'])('embeds one shared label for all SDKs wit
   expect(sentry.init).toHaveBeenCalledTimes(3);
   for (const [options] of sentry.init.mock.calls) expect(options.environment).toBe(label);
 });
+
+it('drops only the known extension rejection and preserves application errors', async () => {
+  vi.stubEnv('NEXT_PUBLIC_SENTRY_DSN', '');
+  await import('@/instrumentation-client');
+  const { beforeSend } = sentry.init.mock.calls[0][0];
+  const filename = 'app:///executors/200.js';
+  const frames = [1442, 761].map(colno => ({ filename, lineno: 1, colno }));
+  const error = {
+    type: 'TypeError',
+    value: "Cannot read properties of undefined (reading 'M_ID')",
+    mechanism: { type: 'auto.browser.global_handlers.onunhandledrejection' },
+    stacktrace: { frames },
+  };
+  const event = { exception: { values: [error] } };
+  expect(beforeSend(event)).toBeNull();
+  const extensionFrames = frames.map(frame => ({
+    ...frame,
+    filename: 'chrome-extension://eppiocemhmnlbhjplcgkofciiegomcon/executors/200.js',
+  }));
+  expect(beforeSend({ exception: { values: [{ ...error, stacktrace: { frames: extensionFrames } }] } })).toBeNull();
+
+  const appFrame = { ...frames[0], filename: 'app:///_next/static/chunks/feed.js' };
+  for (const other of [
+    {},
+    { exception: { values: [error, error] } },
+    ...[
+      { value: 'Another error' },
+      { type: 'Error' },
+      { mechanism: undefined },
+      { stacktrace: undefined },
+      { stacktrace: { frames: [appFrame, frames[1]] } },
+      { stacktrace: { frames: [...frames, appFrame] } },
+      { stacktrace: { frames: [frames[0], { ...frames[1], colno: 762 }] } },
+    ].map(change => ({ exception: { values: [{ ...error, ...change }] } })),
+  ]) {
+    expect(beforeSend(other)).toBe(other);
+  }
+});

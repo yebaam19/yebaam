@@ -19,6 +19,28 @@ Sentry.init({
   // Errors still always get a replay via replaysOnErrorSampleRate below.
   replaysSessionSampleRate: 0.01,
   replaysOnErrorSampleRate: 1.0,
+  // YEBAAM-3G: Next.js can normalize the extension origin to app:///.
+  beforeSend(event) {
+    const errors = event.exception?.values;
+    if (errors?.length !== 1) return event;
+    const [error] = errors;
+    const frames = error.stacktrace?.frames;
+    if (
+      error.type !== 'TypeError' ||
+      error.value !== "Cannot read properties of undefined (reading 'M_ID')" ||
+      error.mechanism?.type !== 'auto.browser.global_handlers.onunhandledrejection' ||
+      frames?.length !== 2
+    ) return event;
+
+    const [caller, origin] = frames;
+    const extension = origin.filename === 'app:///executors/200.js' ||
+      origin.filename === 'chrome-extension://eppiocemhmnlbhjplcgkofciiegomcon/executors/200.js';
+    if (extension && caller.filename === origin.filename &&
+        caller.lineno === 1 && caller.colno === 1442 && origin.lineno === 1 && origin.colno === 761) {
+      return null;
+    }
+    return event;
+  },
   sendDefaultPii: false,
   enableLogs: true,
 });
