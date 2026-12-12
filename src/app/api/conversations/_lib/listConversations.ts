@@ -10,7 +10,11 @@ type Client = Awaited<ReturnType<typeof getServerClient>>;
 /** Newest N conversations answered per request — the inbox is not infinite. */
 const MAX_CONVERSATIONS_PER_REQUEST = 100;
 
-type ConversationWithMessages = ConversationRow & { messages: MessageRow[] | null };
+type InboxRow = ConversationRow & {
+  messages: MessageRow[];
+  participants: ParticipantRow[];
+  membership: ParticipantRow[];
+};
 
 export type ConversationListItem = ReturnType<typeof serializeConversationRow>;
 
@@ -22,31 +26,15 @@ export async function loadConversationList(
   client: Client,
   userId: string,
 ): Promise<LoadConversationListResult> {
-  const { data: myParts, error: partsErr } = await withRetry(() =>
-    client
-      .from('conversation_participants')
-      .select('conversation_id,last_read_at')
-      .eq('user_id', userId),
-  );
-
-  if (partsErr) {
-    return { ok: false, error: partsErr.message };
-  }
-
-  const conversationIds = (myParts ?? []).map((p: Partial<ParticipantRow>) => p.conversation_id).filter(Boolean) as string[];
-  if (conversationIds.length === 0) {
-    return { ok: true, data: [] };
-  }
-
-  // Bounded page, newest first. Everything downstream keys off THIS list rather
-  // than the raw participant rows: an account can accumulate unlimited
-  // conversations (POST /api/conversations has no rate limit and no friendship
-  // check), and each one used to cost its own database round-trip below.
+  // Filter by the viewer without filtering the participant list shown in the inbox.
   const { data: convs, error: convErr } = await withRetry(() =>
     client
       .from('conversations')
-      .select('*,messages(id,conversation_id,sender_id,content,media,created_at)')
-      .in('id', conversationIds)
+      .select(`*,
+        membership:conversation_participants!inner(conversation_id,user_id,last_read_at),
+        participants:conversation_participants(conversation_id,user_id,last_read_at),
+        messages(id,conversation_id,sender_id,content,media,created_at)`)
+      .eq('membership.user_id', userId)
       .order('updated_at', { ascending: false })
       .limit(MAX_CONVERSATIONS_PER_REQUEST)
       .eq('messages.is_deleted', false)
@@ -58,18 +46,13 @@ export async function loadConversationList(
     return { ok: false, error: convErr.message };
   }
 
-  const conversationRows = (convs ?? []) as ConversationWithMessages[];
-  const pagedIds = conversationRows.map((c) => c.id);
-  if (pagedIds.length === 0) {
-    return { ok: true, data: [] };
+  const conversationRows = (convs ?? []) as InboxRow[];
+  const partsByConv = new Map<string, ParticipantRow[]>();
+  const mine = new Map<string, ParticipantRow>();
+  for (const c of conversationRows) {
+    partsByConv.set(c.id, c.participants);
+    mine.set(c.id, c.membership[0]);
   }
-
-  const { data: allParts } = await withRetry(() =>
-    client
-      .from('conversation_participants')
-      .select('conversation_id,user_id,last_read_at')
-      .in('conversation_id', pagedIds),
-  );
 
   // PostgREST applies the embedded limit to each parent conversation. This
   // keeps the one-message bound without N separate requests to the database.
@@ -79,19 +62,10 @@ export async function loadConversationList(
     // the participant-authenticated request, so ciphertext never reaches the UI.
     .map((m) => ({ ...m, content: decryptChatContent(m.content, m.conversation_id) }));
 
-  const partsByConv = new Map<string, ParticipantRow[]>();
-  for (const p of (allParts ?? []) as ParticipantRow[]) {
-    if (!partsByConv.has(p.conversation_id)) partsByConv.set(p.conversation_id, []);
-    partsByConv.get(p.conversation_id)!.push(p);
-  }
-
   const lastMsgByConv = new Map<string, MessageRow>();
   for (const m of recentMsgs) {
     lastMsgByConv.set(m.conversation_id, m);
   }
-
-  const mine = new Map<string, ParticipantRow>();
-  for (const p of (myParts ?? []) as ParticipantRow[]) mine.set(p.conversation_id, p);
 
   // For DIRECT chats, `conversations.name`/`avatar` are NULL — populate them
   // from the peer's profile so consumers (header dropdown, etc.) can render

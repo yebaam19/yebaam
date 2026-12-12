@@ -1,11 +1,12 @@
 'use client';
 
 import { Dialog, DialogPanel, DialogTitle, Transition, TransitionChild } from '@headlessui/react';
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { useTranslations } from 'next-intl';
 import { EyeSlashIcon } from '@/components/icons/heroicons-shim';
 import { anonymousChatService } from '../services/anonymous-chat.service';
+import type { IncomingAnonInvite } from '../types';
 import { useAnonChatStore } from '../store/anon-chat.store';
 
 const NICK_MAX = 24;
@@ -16,50 +17,43 @@ const NICK_MAX = 24;
  * identity is never shown. Mount once, next to the bubble tray.
  */
 export default function AnonymousChatInvitePrompt() {
-  const t = useTranslations('chat.anonymous.prompt');
   const invite = useAnonChatStore((s) => s.incomingInvite);
-  const setIncomingInvite = useAnonChatStore((s) => s.setIncomingInvite);
+  return invite ? <InvitePrompt key={invite.inviteId} invite={invite} /> : null;
+}
+
+function InvitePrompt({ invite }: { invite: IncomingAnonInvite }) {
+  const t = useTranslations('chat.anonymous.prompt');
   const openSession = useAnonChatStore((s) => s.openSession);
 
   const [phase, setPhase] = useState<'ask' | 'nick'>('ask');
   const [nick, setNick] = useState('');
   const [busy, setBusy] = useState(false);
 
-  // Fresh state per invite.
-  useEffect(() => {
-    setPhase('ask');
-    setNick('');
-    setBusy(false);
-  }, [invite?.inviteId]);
+  const close = useCallback(() => {
+    const store = useAnonChatStore.getState();
+    if (store.incomingInvite?.inviteId === invite.inviteId) store.setIncomingInvite(null);
+  }, [invite.inviteId]);
 
-  // Auto-dismiss once the invite's short TTL elapses.
   useEffect(() => {
-    if (!invite) return;
     const ms = new Date(invite.expiresAt).getTime() - Date.now();
-    if (ms <= 0) {
-      setIncomingInvite(null);
-      return;
-    }
-    const timer = setTimeout(() => setIncomingInvite(null), ms);
+    const timer = setTimeout(close, Math.max(0, ms));
     return () => clearTimeout(timer);
-  }, [invite, setIncomingInvite]);
-
-  const close = () => setIncomingInvite(null);
+  }, [invite.expiresAt, close]);
 
   const handleReject = async () => {
-    if (!invite || busy) return;
+    if (busy) return;
     setBusy(true);
     try {
       await anonymousChatService.respondInvite(invite.inviteId, false);
     } catch {
       /* rejection is best-effort; the row expires regardless */
     } finally {
-      setIncomingInvite(null);
+      close();
     }
   };
 
   const handleAccept = async () => {
-    if (!invite || busy) return;
+    if (busy) return;
     const trimmed = nick.trim();
     if (!trimmed) return;
     if (trimmed.length > NICK_MAX) return;
@@ -68,7 +62,7 @@ export default function AnonymousChatInvitePrompt() {
       const accepted = await anonymousChatService.respondInvite(invite.inviteId, true, trimmed);
       if (!accepted) {
         toast.error(t('expired'));
-        setIncomingInvite(null);
+        close();
         return;
       }
       openSession({
@@ -78,10 +72,10 @@ export default function AnonymousChatInvitePrompt() {
         peerNick: accepted.requesterNick,
         role: 'recipient',
       });
-      setIncomingInvite(null);
+      close();
     } catch {
       toast.error(t('expired'));
-      setIncomingInvite(null);
+      close();
     } finally {
       setBusy(false);
     }

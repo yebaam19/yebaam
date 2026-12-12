@@ -8,6 +8,7 @@ import {
 import { FriendRequestBlockedError } from '@/features/friendships/services/friendships.service';
 import { useFriendshipsStore } from '@/features/friendships/store/friendships.store';
 import { toast } from 'sonner';
+import { useLocalQuery } from '@/lib/hooks/useFetch';
 import { useFriendRequestEvents } from './useFriendRequestEvents';
 
 export function useFriendRequests() {
@@ -25,31 +26,19 @@ export function useFriendRequests() {
   const isLoadingSuggestions = storeLoading && suggestions.length === 0;
   const suggestionsError: Error | null = null;
 
-  const [isLoadingRequests, setIsLoadingRequests] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [isAccepting, setIsAccepting] = useState(false);
   const [isRejecting, setIsRejecting] = useState(false);
   const [isCanceling, setIsCanceling] = useState(false);
   
-  const [requestsError, setRequestsError] = useState<Error | null>(null);
-
-
-  // Cargar solicitudes de amistad
-  const fetchRequests = useCallback(async () => {
-    try {
-      setIsLoadingRequests(true);
-      setRequestsError(null);
-      const data = await friendRequestService.getFriendRequests();
-      setReceivedRequests(data.received);
-      setSentRequests(data.sent);
-      setTotalRequests(data.total);
-    } catch (error) {
-      setRequestsError(error as Error);
-      console.error('Error al cargar solicitudes:', error);
-    } finally {
-      setIsLoadingRequests(false);
-    }
-  }, []); 
+  const { refetch: fetchRequests, isLoading: isLoadingRequests, error: requestsError } =
+    useLocalQuery('friend-requests', () => friendRequestService.getFriendRequests(), {
+      onSuccess(data) {
+        setReceivedRequests(data.received);
+        setSentRequests(data.sent);
+        setTotalRequests(data.total);
+      },
+    });
 
   // Cargar sugerencias de amigos (delegado al store; el guard in-flight dedupe)
   const fetchSuggestions = useCallback(async () => {
@@ -70,12 +59,7 @@ export function useFriendRequests() {
         suggestionsCount: Math.max(0, state.suggestionsCount - 1),
       }));
       
-      // Recargar datos manualmente para evitar dependencias circulares
-      await friendRequestService.getFriendRequests().then(data => {
-        setReceivedRequests(data.received);
-        setSentRequests(data.sent);
-        setTotalRequests(data.total);
-      });
+      await fetchRequests();
       
       // RETORNAR la respuesta con requestId
       return response;
@@ -106,23 +90,16 @@ export function useFriendRequests() {
     } finally {
       setIsSending(false);
     }
-  }, []); // Sin dependencias
+  }, [fetchRequests]);
 
   // Aceptar solicitud
   const acceptRequest = useCallback(async (requestId: string) => {
     try {
       setIsAccepting(true);
-   
-      
+
       await friendRequestService.acceptFriendRequest(requestId);
    
-      await friendRequestService.getFriendRequests().then(data => {
-       
-        setReceivedRequests(data.received);
-        setSentRequests(data.sent);
-        setTotalRequests(data.total);
-
-      });
+      await fetchRequests();
     } catch (error) {
      
       const message = getErrorMessage(error, 'Error al aceptar solicitud');
@@ -132,7 +109,7 @@ export function useFriendRequests() {
       setIsAccepting(false);
       
     }
-  }, []); // Sin dependencias
+  }, [fetchRequests]);
 
   // Rechazar solicitud
   const rejectRequest = useCallback(async (requestId: string) => {
@@ -141,12 +118,7 @@ export function useFriendRequests() {
       await friendRequestService.rejectFriendRequest(requestId);
       toast.success('Solicitud rechazada');
       
-      // Recargar solicitudes manualmente
-      await friendRequestService.getFriendRequests().then(data => {
-        setReceivedRequests(data.received);
-        setSentRequests(data.sent);
-        setTotalRequests(data.total);
-      });
+      await fetchRequests();
     } catch (error) {
       const message = getErrorMessage(error, 'Error al rechazar solicitud');
       toast.error(message);
@@ -154,7 +126,7 @@ export function useFriendRequests() {
     } finally {
       setIsRejecting(false);
     }
-  }, []); // Sin dependencias
+  }, [fetchRequests]);
 
   // Cancelar solicitud enviada
   const cancelRequest = useCallback(async (requestId: string) => {
@@ -163,12 +135,7 @@ export function useFriendRequests() {
       await friendRequestService.cancelFriendRequest(requestId);
       toast.success('Solicitud cancelada');
       
-      // Recargar datos manualmente
-      await friendRequestService.getFriendRequests().then(data => {
-        setReceivedRequests(data.received);
-        setSentRequests(data.sent);
-        setTotalRequests(data.total);
-      });
+      await fetchRequests();
       
       // The cancelled person may become a suggestion again
       await storeFetchSuggestions();
@@ -179,7 +146,7 @@ export function useFriendRequests() {
     } finally {
       setIsCanceling(false);
     }
-  }, [storeFetchSuggestions]);
+  }, [storeFetchSuggestions, fetchRequests]);
 
   useFriendRequestEvents({ setReceivedRequests, setSentRequests, setTotalRequests });
 
@@ -187,11 +154,10 @@ export function useFriendRequests() {
   // (useFriendships() in the app-shell rail normally loads them first; a
   // concurrent call collapses into the store's in-flight promise).
   useEffect(() => {
-    fetchRequests();
     if (useFriendshipsStore.getState().suggestions.length === 0) {
       fetchSuggestions();
     }
-  }, [fetchRequests, fetchSuggestions]);
+  }, [fetchSuggestions]);
 
   return {
     // Solicitudes recibidas

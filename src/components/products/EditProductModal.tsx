@@ -1,4 +1,4 @@
-import { Fragment, useState, useEffect } from 'react';
+import { Fragment, useState } from 'react';
 import { Dialog, Transition } from '@headlessui/react';
 import { XMarkIcon } from '@/components/icons/heroicons-shim';
 import { useForm } from 'react-hook-form';
@@ -15,74 +15,43 @@ interface EditProductModalProps {
   onClose: () => void;
 }
 
-export function EditProductModal({
+export function EditProductModal(props: EditProductModalProps) {
+  return props.isOpen ? <ProductEditor key={props.product.id} {...props} /> : null;
+}
+
+function ProductEditor({
   pageId,
   product,
   isOpen,
   onClose,
 }: EditProductModalProps) {
   const [submitting, setSubmitting] = useState(false);
-  const [images, setImages] = useState<Array<{ url: string; s3Key?: string; alt?: string; isPrimary?: boolean }>>([]);
-  const [selectedPromotionId, setSelectedPromotionId] = useState<string | undefined>();
-  
-  const {
-    register,
-    handleSubmit,
-    formState: { errors },
-    reset,
-    setValue,
-  } = useForm<CreateProductDto>();
-
+  const [images, setImages] = useState<Array<{ url: string; s3Key?: string; alt?: string; isPrimary?: boolean }>>(
+    () => (product.images ?? []).map(({ url, s3Key, alt, order }) => ({ url, s3Key, alt, isPrimary: order === 0 }))
+  );
+  const [selectedPromotionId, setSelectedPromotionId] = useState(product.promotion?.promotionId);
+  const { register, handleSubmit, formState: { errors } } = useForm<CreateProductDto>({
+    defaultValues: {
+      name: product.name,
+      description: product.description,
+      price: product.price.amount,
+      compareAtPrice: product.price.compareAtAmount,
+      currency: product.price.currency,
+      categoryMain: product.category?.main,
+      categorySub: product.category?.sub,
+      sku: product.sku,
+      weight: product.weight,
+      isActive: product.isActive,
+      stock: product.stock && {
+        quantity: product.stock.quantity,
+        trackInventory: product.stock.trackInventory,
+        allowBackorder: product.stock.allowBackorder,
+      },
+      dimensions: product.dimensions,
+      tags: product.tags,
+    },
+  });
   const { mutateAsync: updateProduct } = useUpdateProduct(pageId, product.id);
-
-  // Load product data when modal opens
-  useEffect(() => {
-    if (isOpen && product) {
-      // Set form values
-      setValue('name', product.name);
-      if (product.description) setValue('description', product.description);
-      setValue('price', product.price.amount);
-      setValue('compareAtPrice', product.price.compareAtAmount);
-      setValue('currency', product.price.currency);
-      if (product.category?.main) setValue('categoryMain', product.category.main);
-      if (product.category?.sub) setValue('categorySub', product.category.sub);
-      if (product.sku) setValue('sku', product.sku);
-      if (product.weight) setValue('weight', product.weight);
-      setValue('isActive', product.isActive);
-      
-      // Set stock values
-      if (product.stock) {
-        setValue('stock', {
-          quantity: product.stock.quantity,
-          trackInventory: product.stock.trackInventory,
-          allowBackorder: product.stock.allowBackorder,
-        });
-      }
-
-      // Set dimensions if they exist
-      if (product.dimensions) {
-        setValue('dimensions', product.dimensions);
-      }
-
-      // Set tags
-      setValue('tags', product.tags);
-
-      // Set images
-      if (product.images) {
-        setImages(product.images.map(img => ({
-          url: img.url,
-          s3Key: img.s3Key,
-          alt: img.alt,
-          isPrimary: img.order === 0,
-        })));
-      }
-
-      // Set promotion if exists
-      if (product.promotion) {
-        setSelectedPromotionId(product.promotion.promotionId);
-      }
-    }
-  }, [isOpen, product, setValue]);
 
   const onSubmit = async (data: CreateProductDto) => {
     try {
@@ -128,7 +97,7 @@ export function EditProductModal({
       };
 
       await updateProduct(cleanedData);
-      handleClose();
+      onClose();
     } catch (error) {
       console.error('Error updating product:', error);
     } finally {
@@ -136,16 +105,9 @@ export function EditProductModal({
     }
   };
 
-  const handleClose = () => {
-    reset();
-    setImages([]);
-    setSelectedPromotionId(undefined);
-    onClose();
-  };
-
   return (
     <Transition appear show={isOpen} as={Fragment}>
-      <Dialog as="div" className="relative z-50" onClose={handleClose} static>
+      <Dialog as="div" className="relative z-50" onClose={onClose} static>
         <Transition.Child
           as={Fragment}
           enter="ease-out duration-300"
@@ -177,7 +139,7 @@ export function EditProductModal({
                   </Dialog.Title>
                   <button
                     type="button"
-                    onClick={handleClose}
+                    onClick={onClose}
                     className="text-gray-400 hover:text-gray-500 transition-colors"
                   >
                     <XMarkIcon className="w-6 h-6" />
@@ -210,7 +172,7 @@ export function EditProductModal({
                   <div className="flex justify-end gap-3 px-6 py-4 border-t border-gray-200 bg-gray-50 sticky bottom-0">
                     <button
                       type="button"
-                      onClick={handleClose}
+                      onClick={onClose}
                       className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
                     >
                       Cancelar

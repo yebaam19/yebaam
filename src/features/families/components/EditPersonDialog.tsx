@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useTransition } from 'react';
+import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { uploadService } from '@/lib/service/upload.service';
@@ -16,42 +16,29 @@ interface Props {
 }
 
 export function EditPersonDialog({ person, onClose }: Props) {
+  if (!person) return null;
+  return <PersonForm key={person.id} person={person} onClose={onClose} />;
+}
+
+function PersonForm({ person, onClose }: { person: FamilyPersonRow; onClose: () => void }) {
   const t = useTranslations('familias');
   const tc = useTranslations('common');
   const router = useRouter();
-  const [fullName, setFullName] = useState('');
-  const [gender, setGender] = useState<FamilyGender>('unknown');
-  const [birthDate, setBirthDate] = useState('');
-  const [birthPlace, setBirthPlace] = useState('');
-  const [deathDate, setDeathDate] = useState('');
-  const [deathPlace, setDeathPlace] = useState('');
-  const [bio, setBio] = useState('');
+  const [fullName, setFullName] = useState(person.full_name);
+  const [gender, setGender] = useState<FamilyGender>(person.gender);
+  const [birthDate, setBirthDate] = useState(person.birth_date ?? '');
+  const [birthPlace, setBirthPlace] = useState(person.birth_place ?? '');
+  const [deathDate, setDeathDate] = useState(person.death_date ?? '');
+  const [deathPlace, setDeathPlace] = useState(person.death_place ?? '');
+  const [bio, setBio] = useState(person.bio ?? '');
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [removeAvatar, setRemoveAvatar] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  // Pre-fill form when a new person is selected.
-  useEffect(() => {
-    if (!person) return;
-    setFullName(person.full_name);
-    setGender(person.gender);
-    setBirthDate(person.birth_date ?? '');
-    setBirthPlace(person.birth_place ?? '');
-    setDeathDate(person.death_date ?? '');
-    setDeathPlace(person.death_place ?? '');
-    setBio(person.bio ?? '');
-    setAvatarFile(null);
-    setRemoveAvatar(false);
-    setError(null);
-  }, [person]);
-
-  if (!person) return null;
-
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!person) return;
     setError(null);
     if (!fullName.trim()) {
       setError(t('dialogs.person.errors.fullNameRequired'));
@@ -76,8 +63,7 @@ export function EditPersonDialog({ person, onClose }: Props) {
     }
 
     startTransition(async () => {
-      if (!person) return;
-      const res = await updatePerson({
+        const res = await updatePerson({
         id: person.id,
         fullName: fullName !== person.full_name ? fullName : undefined,
         gender: gender !== person.gender ? gender : undefined,

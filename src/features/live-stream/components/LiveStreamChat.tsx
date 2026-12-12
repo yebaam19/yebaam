@@ -15,12 +15,16 @@ interface LiveStreamChatProps {
   className?: string;
 }
 
-export function LiveStreamChat({ streamId, className = '' }: LiveStreamChatProps) {
+export function LiveStreamChat(props: LiveStreamChatProps) {
+  return <StreamMessages key={props.streamId} {...props} />;
+}
+
+function StreamMessages({ streamId, className = '' }: LiveStreamChatProps) {
   const t = useTranslations('liveStream');
   const { user } = useAuth();
   const [comments, setComments] = useState<LiveStreamComment[]>([]);
   const [newComment, setNewComment] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const [isSending, setIsSending] = useState(false);
   const chatEndRef = useRef<HTMLDivElement>(null);
 
@@ -34,30 +38,30 @@ export function LiveStreamChat({ streamId, className = '' }: LiveStreamChatProps
     },
     {
       onCommentCreated: (comment) => {
-        setComments((prev) => [...prev, comment]);
+        setComments(prev => prev.some(row => row.id === comment.id) ? prev : [...prev, comment]);
         // Auto-scroll al nuevo comentario
         setTimeout(() => chatEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 100);
       },
     }
   );
 
-  // Cargar comentarios iniciales
   useEffect(() => {
-    loadComments();
+    let active = true;
+    void liveStreamCommentService.getComments(streamId, { limit: 50 }).then(data => {
+      if (!active) return;
+      const ids = new Set(data.map(row => row.id));
+      setComments(current => [...data, ...current.filter(row => !ids.has(row.id))]);
+    }).catch(error => {
+      if (active) console.error('Error loading comments:', error);
+    }).finally(() => {
+      if (active) setIsLoading(false);
+    });
+    return () => { active = false; };
   }, [streamId]);
 
-  const loadComments = async () => {
-    setIsLoading(true);
-    try {
-      const data = await liveStreamCommentService.getComments(streamId, { limit: 50 });
-      setComments(data);
-      setTimeout(() => chatEndRef.current?.scrollIntoView(), 100);
-    } catch (error) {
-      console.error('Error loading comments:', error);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  useEffect(() => {
+    if (!isLoading) chatEndRef.current?.scrollIntoView();
+  }, [isLoading]);
 
   const handleSendComment = async (e: React.FormEvent) => {
     e.preventDefault();

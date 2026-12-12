@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import ChatCasePanel from '@/features/chat-publico/components/ChatCasePanel'
 
 const mocks = vi.hoisted(() => ({ list: vi.fn(), defend: vi.fn(), resolve: vi.fn(), refresh: vi.fn() }))
@@ -62,6 +62,19 @@ describe('community chat case panel', () => {
     render(<ChatCasePanel communityId={communityId} scope="staff" onClose={vi.fn()} />)
     await screen.findByText('Persona de prueba · Suspensión propuesta: 24 h')
     expect(screen.queryByRole('button', { name: 'Resolver' })).not.toBeInTheDocument()
+  })
+
+  it('allows resolution when the deadline passes in an open panel', async () => {
+    vi.useFakeTimers()
+    try {
+      vi.setSystemTime(Date.parse(item.defense_deadline) - 1000)
+      await act(async () => { render(<ChatCasePanel communityId={communityId} scope="staff" onClose={vi.fn()} />) })
+      expect(screen.queryByRole('button', { name: 'Resolver' })).not.toBeInTheDocument()
+      await act(async () => { await vi.advanceTimersByTimeAsync(1100) })
+      expect(screen.getByRole('button', { name: 'Resolver' })).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('records a reasoned independent decision and refreshes the chat', async () => {

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useFriendshipsStore } from '../../store/friendships.store';
 import type { FriendButtonProps, FriendshipState } from './types';
 
@@ -49,15 +49,9 @@ export function useFriendshipUI(userId: string, callbacks: Callbacks): Friendshi
   const [showUnfriendConfirm, setShowUnfriendConfirm] = useState(false);
   const [isHovering, setIsHovering] = useState(false);
 
-  // Callers typically pass a fresh `callbacks` object literal every render
-  // (the props are stable, but the wrapping object isn't). Holding the latest
-  // value in a ref keeps the handler `useCallback` deps free of that object
-  // identity — otherwise every parent render would invalidate every handler.
-  // This is the `advanced-use-latest` pattern from vercel-react-best-practices.
-  const callbacksRef = useRef(callbacks);
-  callbacksRef.current = callbacks;
+  const { onRequestSent, onRequestCancelled, onRequestAccepted, onRequestRejected, onUnfriended } = callbacks;
 
-  const getFriendshipStatus = useFriendshipsStore((state) => state.getFriendshipStatus);
+  const currentState = useFriendshipsStore(state => state.getFriendshipStatus(userId));
   const friends = useFriendshipsStore((state) => state.friends);
   const sentRequests = useFriendshipsStore((state) => state.sentRequests);
   const pendingRequests = useFriendshipsStore((state) => state.pendingRequests);
@@ -70,11 +64,6 @@ export function useFriendshipUI(userId: string, callbacks: Callbacks): Friendshi
     rejectFriendRequest,
     removeFriend,
   } = useFriendshipsStore();
-
-  const currentState = useMemo<FriendshipState>(
-    () => getFriendshipStatus(userId),
-    [getFriendshipStatus, userId, friends, sentRequests, pendingRequests],
-  );
 
   const friendshipId = useMemo(() => {
     if (currentState === 'friends') {
@@ -110,46 +99,46 @@ export function useFriendshipUI(userId: string, callbacks: Callbacks): Friendshi
     () =>
       runWithLoading(
         () => sendFriendRequest({ addresseeId: userId }),
-        () => callbacksRef.current.onRequestSent?.(userId),
+        () => onRequestSent?.(userId),
       ),
-    [runWithLoading, sendFriendRequest, userId],
+    [runWithLoading, onRequestSent, sendFriendRequest, userId],
   );
 
   const cancelRequest = useCallback(async () => {
     if (!friendshipId) return;
     await runWithLoading(
       () => cancelFriendRequest(friendshipId),
-      () => callbacksRef.current.onRequestCancelled?.(friendshipId),
+      () => onRequestCancelled?.(friendshipId),
     );
-  }, [runWithLoading, cancelFriendRequest, friendshipId]);
+  }, [runWithLoading, onRequestCancelled, cancelFriendRequest, friendshipId]);
 
   const acceptRequest = useCallback(async () => {
     if (!friendshipId) return;
     await runWithLoading(
       () => acceptFriendRequest(friendshipId),
-      () => callbacksRef.current.onRequestAccepted?.(friendshipId),
+      () => onRequestAccepted?.(friendshipId),
     );
-  }, [runWithLoading, acceptFriendRequest, friendshipId]);
+  }, [runWithLoading, onRequestAccepted, acceptFriendRequest, friendshipId]);
 
   const rejectRequest = useCallback(async () => {
     if (!friendshipId) return;
     await runWithLoading(
       () => rejectFriendRequest(friendshipId),
-      () => callbacksRef.current.onRequestRejected?.(friendshipId),
+      () => onRequestRejected?.(friendshipId),
     );
-  }, [runWithLoading, rejectFriendRequest, friendshipId]);
+  }, [runWithLoading, onRequestRejected, rejectFriendRequest, friendshipId]);
 
   const unfriend = useCallback(async () => {
     if (!friendshipId) return;
     await runWithLoading(
       () => removeFriend(friendshipId),
       () => {
-        callbacksRef.current.onUnfriended?.(friendshipId);
+        onUnfriended?.(friendshipId);
         setShowOptions(false);
         setShowUnfriendConfirm(false);
       },
     );
-  }, [runWithLoading, removeFriend, friendshipId]);
+  }, [runWithLoading, onUnfriended, removeFriend, friendshipId]);
 
   return {
     isInitialized,

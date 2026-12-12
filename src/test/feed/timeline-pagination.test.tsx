@@ -130,3 +130,15 @@ it('drops reactions belonging to the previous viewer before seeding a new accoun
   useReactionStore.getState().seedMyReactions('other', [{ postId: 'shared', type: null }]);
   expect(useReactionStore.getState().myReactionsByPost.shared).toBeNull();
 });
+
+it('clears pending pagination on sign-out even if the transport never settles', () => {
+  const initialPage = seed();
+  fetchPage.mockReturnValueOnce(new Promise(() => {}));
+  const { result } = renderHook(() => useTimelinePosts(initialPage));
+  act(() => { void result.current.loadMore(); });
+  expect(result.current.isLoadingMore).toBe(true);
+  act(() => useAuthStore.setState({ user: null }));
+  expect(fetchPage.mock.calls[0][1]?.aborted).toBe(true);
+  expect(result.current.isFetching).toBe(false);
+  expect(result.current.data).toEqual([]);
+});

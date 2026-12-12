@@ -1,7 +1,7 @@
 'use client'
 
 import Image from 'next/image'
-import { useEffect, useState, useTransition } from 'react'
+import { useSyncExternalStore, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { uploadService } from '@/lib/service/upload.service'
 import { cfImageUrl } from '@/lib/cloudflare'
@@ -15,7 +15,17 @@ function localInput(iso?: string) {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
 }
 
-export function CityEventForm({ cityId, event, onClose }: { cityId: string; event?: CityEvent; onClose?: () => void }) {
+interface Props { cityId: string; event?: CityEvent; onClose?: () => void }
+
+const subscribeZone = () => () => {}
+const deviceZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
+
+export function CityEventForm(props: Props) {
+  const zone = useSyncExternalStore(subscribeZone, deviceZone, () => '')
+  return <EventEditor key={`${props.cityId}:${props.event?.id}:${zone}`} {...props} zone={zone} />
+}
+
+function EventEditor({ cityId, event, onClose, zone }: Props & { zone: string }) {
   const router = useRouter()
   const [pending, startTransition] = useTransition()
   const [uploading, setUploading] = useState(false)
@@ -23,10 +33,11 @@ export function CityEventForm({ cityId, event, onClose }: { cityId: string; even
   const [draftId, setDraftId] = useState(event?.id ?? '')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [dates, setDates] = useState({ start: '', end: '', zone: '' })
-  useEffect(() => {
-    setDates({ start: localInput(event?.starts_at), end: localInput(event?.ends_at), zone: Intl.DateTimeFormat().resolvedOptions().timeZone })
-  }, [event?.starts_at, event?.ends_at])
+  const [dates, setDates] = useState(() => ({
+    start: zone ? localInput(event?.starts_at) : '',
+    end: zone ? localInput(event?.ends_at) : '',
+    zone,
+  }))
   const busy = pending || uploading || !dates.zone
   const field = 'mt-1 w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-700 dark:bg-neutral-900'
   const preview = cfImageUrl(image)

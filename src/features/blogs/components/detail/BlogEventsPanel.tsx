@@ -1,6 +1,7 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
+import { useLocalQuery } from '@/lib/hooks/useFetch'
 
 interface BlogEvent {
   id: string
@@ -16,30 +17,18 @@ const inputClass =
 
 /** "Eventos" panel — public list + owner-only create form (PDF "Eventos"). */
 export function BlogEventsPanel({ blogId, isOwner }: { blogId: string; isOwner: boolean }) {
-  const [events, setEvents] = useState<BlogEvent[] | null>(null)
-  const [loading, setLoading] = useState(true)
+  const { data: events, isLoading: loading, refetch: load } = useLocalQuery(blogId, async signal => {
+    const response = await fetch(`/api/blogs/${blogId}/events`, { credentials: 'same-origin', signal })
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    const body: { events?: BlogEvent[] } = await response.json()
+    return body.events ?? []
+  })
   const [title, setTitle] = useState('')
   const [startsAt, setStartsAt] = useState('')
   const [location, setLocation] = useState('')
   const [description, setDescription] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
-
-  const load = useCallback(() => {
-    setLoading(true)
-    fetch(`/api/blogs/${blogId}/events`, { credentials: 'same-origin' })
-      .then((r) => r.json())
-      .then((j: { events?: BlogEvent[] }) => {
-        setEvents(j.events ?? [])
-        setLoading(false)
-      })
-      .catch(() => {
-        setEvents([])
-        setLoading(false)
-      })
-  }, [blogId])
-
-  useEffect(() => load(), [load])
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -66,7 +55,7 @@ export function BlogEventsPanel({ blogId, isOwner }: { blogId: string; isOwner: 
       setStartsAt('')
       setLocation('')
       setDescription('')
-      load()
+      await load?.()
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Error')
     } finally {

@@ -6,8 +6,9 @@
  * Provides article fetching and pagination functionality
  */
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArticleBasic, ArticleFilters, ArticleListResponse } from '../interfaces'
+import { useLocalQuery } from '@/lib/hooks/useFetch'
 import { articleService } from '../services'
 
 interface UseArticlesOptions {
@@ -33,85 +34,67 @@ interface UseArticlesReturn {
 export function useArticles(options: UseArticlesOptions = {}): UseArticlesReturn {
   const { initialFilters = {}, limit = 12, autoFetch = true } = options
 
-  const [articles, setArticles] = useState<ArticleBasic[]>([])
-  const [isLoading, setIsLoading] = useState(false)
-  const [isLoadingMore, setIsLoadingMore] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [hasMore, setHasMore] = useState(true)
-  const [totalCount, setTotalCount] = useState(0)
-  const [page, setPage] = useState(1)
   const [filters, setFilters] = useState<ArticleFilters>(initialFilters)
+  const [extra, setExtra] = useState<{
+    base: ArticleListResponse
+    articles: ArticleBasic[]
+    page: number
+    hasMore: boolean
+  }>()
+  const pending = useRef<AbortController | null>(null)
+  const [loadingMore, setLoadingMore] = useState<ArticleListResponse>()
+  const [failed, setFailed] = useState<ArticleListResponse>()
+  const { data, error, isLoading, refetch } = useLocalQuery(
+    JSON.stringify([filters, limit]),
+    () => articleService.getArticles({ page: 1, limit, ...filters }),
+    { enabled: autoFetch },
+  )
 
-  const fetchArticles = useCallback(async () => {
-    setIsLoading(true)
-    setError(null)
+  useEffect(() => () => {
+    pending.current?.abort()
+    pending.current = null
+  }, [data, isLoading])
 
-    try {
-      const result: ArticleListResponse = await articleService.getArticles({
-        page: 1,
-        limit,
-        ...filters,
-      })
-
-      setArticles(result.articles)
-      setTotalCount(result.totalCount)
-      setHasMore(result.hasMore)
-      setPage(1)
-    } catch (err) {
-      setError('Error al cargar los artículos')
-      console.error('Error fetching articles:', err)
-    } finally {
-      setIsLoading(false)
-    }
-  }, [filters, limit])
-
+  const current = extra?.base === data ? extra : undefined
+  const hasMore = current?.hasMore ?? data?.hasMore ?? true
   const loadMore = useCallback(async () => {
-    if (isLoadingMore || !hasMore) return
-
-    setIsLoadingMore(true)
-    setError(null)
-
+    if (!data || isLoading || pending.current || !hasMore) return
+    const controller = new AbortController()
+    pending.current = controller
+    setLoadingMore(data)
+    setFailed(undefined)
     try {
-      const nextPage = page + 1
-      const result: ArticleListResponse = await articleService.getArticles({
-        page: nextPage,
-        limit,
-        ...filters,
+      const page = (current?.page ?? 1) + 1
+      const result = await articleService.getArticles({ page, limit, ...filters })
+      if (controller.signal.aborted) return
+      setExtra({
+        base: data,
+        articles: [...(current?.articles ?? data.articles), ...result.articles],
+        hasMore: result.hasMore,
+        page,
       })
-
-      setArticles((prev) => [...prev, ...result.articles])
-      setHasMore(result.hasMore)
-      setPage(nextPage)
-    } catch (err) {
-      setError('Error al cargar más artículos')
-      console.error('Error loading more articles:', err)
+    } catch {
+      if (!controller.signal.aborted) setFailed(data)
     } finally {
-      setIsLoadingMore(false)
+      if (pending.current === controller) {
+        pending.current = null
+        setLoadingMore(undefined)
+      }
     }
-  }, [filters, limit, page, hasMore, isLoadingMore])
-
-  const refresh = useCallback(async () => {
-    await fetchArticles()
-  }, [fetchArticles])
-
-  // Auto-fetch on mount and when filters change
-  useEffect(() => {
-    if (autoFetch) {
-      fetchArticles()
-    }
-  }, [autoFetch, filters])
+  }, [data, isLoading, hasMore, current, filters, limit])
 
   return {
-    articles,
+    articles: current?.articles ?? data?.articles ?? [],
     isLoading,
-    isLoadingMore,
-    error,
+    isLoadingMore: !!data && loadingMore === data && !isLoading && !error,
+    error: error ? 'Error al cargar los artículos'
+      : data && failed === data ? 'Error al cargar más artículos' : null,
     hasMore,
-    totalCount,
+    totalCount: data?.totalCount ?? 0,
     filters,
     setFilters,
-    fetchArticles,
+    fetchArticles: refetch,
     loadMore,
-    refresh,
+    refresh: refetch,
   }
 }

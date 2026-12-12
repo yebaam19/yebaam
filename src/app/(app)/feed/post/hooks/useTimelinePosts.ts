@@ -1,12 +1,20 @@
 'use client';
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { createStore, useStore } from 'zustand';
 import { useReactionStore } from '../../reacions/store/reaction.store';
 import { useAuthStore } from '@/features/auth/store/auth.store';
 import { getCached, getVersion, setCached, subscribe } from '@/lib/hooks/cacheStore';
 import type { Post } from '../interfaces/post.interfaces';
 import type { TimelineCursor, TimelinePage } from '../interfaces/timeline.interfaces';
 import { fetchTimelinePage } from '../services/timeline.service';
+
+type RequestStatus = {
+  pending: 'refresh' | 'more' | null;
+  error: Error | null;
+  moreError: Error | null;
+};
+const idle: RequestStatus = { pending: null, error: null, moreError: null };
 
 const KEY = 'posts::timeline';
 const META_KEY = 'posts::timeline-pagination';
@@ -33,12 +41,15 @@ export function useTimelinePosts(initialPage?: TimelineSeed) {
   const metadata = useSyncExternalStore(listen, () => getCached<Metadata>(META_KEY), () => undefined);
   const record = useSyncExternalStore(listen, () => getCached<Record>(KEY), () => undefined);
   const version = useSyncExternalStore(listen, () => getVersion(KEY), () => 0);
-  const [error, setError] = useState<Error | null>(null);
-  const [moreError, setMoreError] = useState<Error | null>(null);
-  const [pending, setPending] = useState<'refresh' | 'more' | null>(null);
+  const [status] = useState(() => createStore<RequestStatus>(() => idle));
+  const { pending, error, moreError } = useStore(status);
   const request = useRef<AbortController | null>(null);
   const ownedRecord = viewerId && metadata?.viewerId === viewerId ? record : undefined;
-  const seed = !viewerId || initialPage?.viewerId === viewerId ? initialPage : undefined;
+  // Allow the server seed during hydration, but never restore it on logout.
+  const [hasSeenViewer, setHasSeenViewer] = useState(Boolean(viewerId));
+  if (viewerId && !hasSeenViewer) setHasSeenViewer(true);
+  const showSeed = viewerId ? initialPage?.viewerId === viewerId : !hasSeenViewer;
+  const seed = showSeed ? initialPage : undefined;
   const posts = ownedRecord?.data ?? seed?.posts ?? [];
   const nextCursor = ownedRecord ? metadata?.nextCursor : seed?.nextCursor;
 
@@ -46,14 +57,12 @@ export function useTimelinePosts(initialPage?: TimelineSeed) {
     if (!viewerId || !initialPage || initialPage.viewerId !== viewerId || seededPages.has(initialPage)) return;
     request.current?.abort();
     request.current = null;
-    setPending(null);
-    setError(null);
-    setMoreError(null);
+    status.setState(idle);
     seedReactions(viewerId, initialPage);
     setCached<Metadata>(META_KEY, { viewerId, nextCursor: initialPage.nextCursor });
     setCached<Record>(KEY, { data: initialPage.posts, fetchedAt: Date.now() });
     seededPages.add(initialPage);
-  }, [initialPage, viewerId]);
+  }, [initialPage, viewerId, status]);
 
   const run = useCallback(async (append: boolean) => {
     if (!viewerId) return;
@@ -63,8 +72,7 @@ export function useTimelinePosts(initialPage?: TimelineSeed) {
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
-    setPending(append ? 'more' : 'refresh');
-    if (append) setMoreError(null);
+    status.setState(append ? { pending: 'more', moreError: null } : { pending: 'refresh', error: null });
     try {
       const page = await fetchTimelinePage(cursor, controller.signal);
       if (controller.signal.aborted || useAuthStore.getState().user?.id !== viewerId) return;
@@ -74,24 +82,21 @@ export function useTimelinePosts(initialPage?: TimelineSeed) {
       const data = append ? [...current, ...page.posts.filter((post) => !ids.has(post.id))] : page.posts;
       setCached<Metadata>(META_KEY, { viewerId, nextCursor: page.nextCursor });
       setCached<Record>(KEY, { data, fetchedAt: Date.now() });
-      setError(null);
-      setMoreError(null);
+      status.setState({ error: null, moreError: null });
     } catch (cause) {
       if (controller.signal.aborted || useAuthStore.getState().user?.id !== viewerId) return;
       const failure = cause instanceof Error ? cause : new Error('Unable to load timeline');
-      if (append) setMoreError(failure);
-      else setError(failure);
+      status.setState(append ? { moreError: failure } : { error: failure });
     } finally {
       if (request.current === controller) {
         request.current = null;
-        setPending(null);
+        status.setState({ pending: null });
       }
     }
-  }, [viewerId]);
+  }, [viewerId, status]);
 
   useEffect(() => {
-    setError(null);
-    setMoreError(null);
+    status.setState(idle);
     const cached = getCached<Record>(KEY);
     const meta = getCached<Metadata>(META_KEY);
     if (viewerId && (!cached || meta?.viewerId !== viewerId || Date.now() - cached.fetchedAt >= 30_000)) {
@@ -101,7 +106,7 @@ export function useTimelinePosts(initialPage?: TimelineSeed) {
       request.current?.abort();
       request.current = null;
     };
-  }, [viewerId, version, run]);
+  }, [viewerId, version, run, status]);
 
   return {
     data: posts,

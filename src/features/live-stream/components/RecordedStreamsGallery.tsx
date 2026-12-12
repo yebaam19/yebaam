@@ -1,7 +1,8 @@
 'use client';
 
 import type { RecordedStream } from '../services/live-stream-list.types';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
+import { useLocalQuery } from '@/lib/hooks/useFetch';
 import { useTranslations } from 'next-intl';
 import { liveStreamService } from '../services/live-stream.service';
 import { PlayIcon, ClockIcon, EyeIcon } from '@/components/icons/heroicons-shim';
@@ -13,33 +14,15 @@ interface RecordedStreamsGalleryProps {
 export default function RecordedStreamsGallery({ onPlayStream }: RecordedStreamsGalleryProps) {
   const t = useTranslations('liveStream');
   const [streams, setStreams] = useState<RecordedStream[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [hasMore, setHasMore] = useState(false);
-  const [cursor, setCursor] = useState<string | undefined>(undefined);
-
-  useEffect(() => {
-    fetchRecordedStreams();
-  }, []);
-
-  const fetchRecordedStreams = async () => {
-    try {
-      setIsLoading(true);
-      const response = await liveStreamService.getRecordedStreams(12, cursor);
-      
-      console.log(' Recorded Streams Response:', response);
-      
-      if (response.streams && response.streams.length > 0) {
-        console.log(' First stream:', response.streams[0]);
-        setStreams(prev => cursor ? [...prev, ...response.streams] : response.streams);
-        setHasMore(response.pagination?.hasMore || false);
-        setCursor(response.pagination?.nextCursor);
-      }
-    } catch (error) {
-      console.error('Error al obtener transmisiones grabadas:', error);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const [cursor, setCursor] = useState<string>();
+  const { data, isLoading, error, refetch } = useLocalQuery(cursor ?? 'recorded-streams',
+    () => liveStreamService.getRecordedStreams(12, cursor), {
+      onSuccess(response) {
+        setStreams(previous => cursor ? [...previous, ...response.streams] : response.streams);
+      },
+    });
+  const next = data?.pagination?.nextCursor;
+  const hasMore = !!next && next !== cursor && data?.pagination?.hasMore;
 
   const formatDuration = (seconds: number) => {
     const hours = Math.floor(seconds / 3600);
@@ -97,7 +80,7 @@ export default function RecordedStreamsGallery({ onPlayStream }: RecordedStreams
     );
   }
 
-  if (!isLoading && streams.length === 0) {
+  if (!isLoading && !error && streams.length === 0) {
     return (
       <div className="bg-white dark:bg-neutral-900 rounded-xl shadow-sm p-6">
         <div className="flex items-center justify-between mb-6">
@@ -207,10 +190,10 @@ export default function RecordedStreamsGallery({ onPlayStream }: RecordedStreams
       </div>
 
       {/* Load More Button */}
-      {hasMore && (
+      {(hasMore || error) && (
         <div className="mt-6 text-center">
           <button
-            onClick={fetchRecordedStreams}
+            onClick={() => error ? refetch() : setCursor(next)}
             disabled={isLoading}
             className="px-6 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 disabled:opacity-50 transition-colors"
           >

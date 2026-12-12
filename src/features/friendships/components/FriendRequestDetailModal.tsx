@@ -15,7 +15,8 @@
 'use client';
 
 import { getErrorMessage } from '@/features/friendships/store/friendships.helpers';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useLocalQuery } from '@/lib/hooks/useFetch';
 import { XMarkIcon } from '@/components/icons/heroicons-shim';
 import { formatDistanceToNow } from 'date-fns';
 import { useDateFnsLocale } from '@/lib/utils/date-fns-locale';
@@ -41,32 +42,18 @@ export default function FriendRequestDetailModal({
   onClose,
   onActionComplete,
 }: FriendRequestDetailModalProps) {
-  const [data, setData] = useState<RequesterProfileData | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<FriendRequestAction | null>(null);
   const t = useTranslations('friendships.detailModal');
   const dateLocale = useDateFnsLocale();
 
-  // Cargar datos del perfil
-  useEffect(() => {
-    if (isOpen && friendshipId) {
-      loadProfileData();
-    }
-  }, [isOpen, friendshipId]);
-
-  const loadProfileData = async () => {
-    setIsLoading(true);
-    try {
-      const response = await friendshipsService.getRequesterProfile(friendshipId);
-      setData(response);
-    } catch (error) {
-      console.error('Error loading friend request profile:', error);
+  const { data, isLoading } = useLocalQuery<RequesterProfileData>(
+    isOpen && friendshipId ? friendshipId : null,
+    () => friendshipsService.getRequesterProfile(friendshipId),
+    { onError: error => {
       toast.error(getErrorMessage(error, t('errorLoad')));
       onClose();
-    } finally {
-      setIsLoading(false);
-    }
-  };
+    } },
+  );
 
   const handleAccept = async () => {
     if (!data) return;

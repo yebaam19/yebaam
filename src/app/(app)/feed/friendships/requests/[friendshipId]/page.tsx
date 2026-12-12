@@ -8,39 +8,20 @@
 
 import { getErrorMessage } from '@/features/friendships/store/friendships.helpers';
 import { useParams, useRouter } from 'next/navigation';
-import { useEffect, useState, Suspense } from 'react';
+import { useState, Suspense } from 'react';
+import { useLocalQuery } from '@/lib/hooks/useFetch';
 import { 
   ArrowPathIcon, 
-  CheckIcon, 
-  XCircleIcon, 
-  ClockIcon,
   ChatBubbleLeftRightIcon,
 } from '@/components/icons/heroicons-shim';
 import { formatDistanceToNow } from 'date-fns';
 import { useDateFnsLocale } from '@/lib/utils/date-fns-locale';
 import { friendshipsService, FriendRequestActionsButtons } from '@/features/friendships';
+import type { RequesterProfileData } from '@/features/friendships/components/detailModal/types';
 import { profileService } from '@/features/profile/services/profile.service';
-import type { UserProfile } from '@/features/profile/interfaces/profile.interfaces';
 import { UserProfileComponent, PostsSidebar, UserPosts } from '@/features/profile/components';
 import { useAuth } from '@/features/auth/context/auth-context';
 import { toast } from 'sonner';
-
-interface RequesterProfileData {
-  friendshipId: string;
-  requesterId: string;
-  addresseeId: string;
-  message?: string;
-  sentAt: string;
-  status: string;
-  profile: {
-    id: string;
-    username: string;
-    firstName: string;
-    lastName: string;
-    avatar?: string;
-  };
-  profileType: 'requester' | 'addressee';
-}
 
 export default function FriendRequestDetailPage() {
   const params = useParams();
@@ -48,35 +29,17 @@ export default function FriendRequestDetailPage() {
   const { user: currentUser } = useAuth();
   const friendshipId = params.friendshipId as string;
 
-  const [data, setData] = useState<RequesterProfileData | null>(null);
-  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { data: details, isLoading, error: loadError } = useLocalQuery(friendshipId, async signal => {
+    const data: RequesterProfileData = await friendshipsService.getRequesterProfile(friendshipId);
+    if (signal.aborted) return null;
+    const userProfile = await profileService.getProfileByUsername(data.profile.username);
+    return { data, userProfile };
+  });
+  const data = details?.data;
+  const userProfile = details?.userProfile;
+  const error = loadError && getErrorMessage(loadError, 'Error al cargar la solicitud');
   const [actionLoading, setActionLoading] = useState<'accept' | 'reject' | 'cancel' | null>(null);
   const dateLocale = useDateFnsLocale();
-
-  useEffect(() => {
-    loadData();
-  }, [friendshipId]);
-
-  const loadData = async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      // Cargar datos de la solicitud
-      const requestData = await friendshipsService.getRequesterProfile(friendshipId);
-      setData(requestData);
-
-      // Cargar perfil completo del usuario
-      const profile = await profileService.getProfileByUsername(requestData.profile.username);
-      setUserProfile(profile);
-    } catch (err) {
-      console.error('Error loading friend request:', err);
-      setError(getErrorMessage(err, 'Error al cargar la solicitud'));
-    } finally {
-      setIsLoading(false);
-    }
-  };
 
   const handleAccept = async () => {
     if (!data) return;
@@ -122,13 +85,6 @@ export default function FriendRequestDetailPage() {
       setActionLoading(null);
     }
   };
-
-  const timeAgo = data?.sentAt
-    ? formatDistanceToNow(new Date(data.sentAt), {
-        addSuffix: true,
-        locale: dateLocale,
-      })
-    : '';
 
   // Determinar si el usuario actual es el destinatario (puede aceptar/rechazar)
   // o el remitente (puede cancelar)

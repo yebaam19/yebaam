@@ -32,31 +32,20 @@ export function CommentItem({ comment, isReply = false, onDeleted, className = '
   const { updateComment, deleteComment } = useCommentStore()
 
   // Estado local del comentario para actualizaciones en tiempo real
-  const [localComment, setLocalComment] = useState<Comment>(comment)
+  const [edit, setEdit] = useState<{ base: Comment; value: Comment } | null>(null)
+  const localComment = edit?.base === comment ? edit.value : comment
   const [isEditing, setIsEditing] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
   const [showReplyInput, setShowReplyInput] = useState(false)
   const [showReplies, setShowReplies] = useState(false)
   const [replies, setReplies] = useState<Comment[]>([])
   const [isLoadingReplies, setIsLoadingReplies] = useState(false)
-  const [localRepliesCount, setLocalRepliesCount] = useState(comment.repliesCount || 0)
+  const localRepliesCount = comment.repliesCount ?? 0
 
   const isAuthor = user?.id === localComment.author.id
   // Solo los comentarios raíz (no replies) pueden recibir respuestas
   const canReply = !isReply && !!user
   const hasReplies = localRepliesCount > 0
-
-  // Sincronizar con prop cuando cambia (para comentarios del store)
-  useEffect(() => {
-    setLocalComment(comment)
-  }, [comment])
-
-  // El store es la fuente del contador de respuestas: `createComment` y el
-  // INSERT de realtime suben `repliesCount` en el padre (con dedupe), así que
-  // aquí solo se refleja — no se suma localmente.
-  useEffect(() => {
-    setLocalRepliesCount(comment.repliesCount || 0)
-  }, [comment.repliesCount])
 
   // Respuestas que el store colgó del padre (`comment.replies`): las nuevas se
   // mezclan solo si la lista ya está cargada (si no, `loadReplies` las trae de
@@ -101,7 +90,7 @@ export function CommentItem({ comment, isReply = false, onDeleted, className = '
 
       // Si es este comentario, actualizar estado local
       if (updatedComment.id === localComment.id) {
-        setLocalComment(updatedComment)
+        setEdit({ base: comment, value: updatedComment })
       }
 
       // Si es una de las replies, actualizar en la lista de replies
@@ -113,28 +102,24 @@ export function CommentItem({ comment, isReply = false, onDeleted, className = '
     return () => {
       postsSocket.off('comment_updated', handleCommentUpdated)
     }
-  }, [postsSocket, localComment.id])
+  }, [postsSocket, localComment.id, comment])
 
-  // Cargar respuestas cuando se expanden
-  useEffect(() => {
-    if (showReplies && hasReplies && replies.length === 0) {
-      loadReplies()
-    }
-  }, [showReplies, hasReplies])
-
+  const latestLoad = useRef(0)
   const loadReplies = useCallback(async () => {
+    const generation = ++latestLoad.current
     setIsLoadingReplies(true)
     try {
       const loadedReplies = await commentService.getReplies(comment.postId, comment.id)
-      setReplies(loadedReplies)
+      if (generation === latestLoad.current) setReplies(loadedReplies)
     } catch (error) {
       console.error('Error al cargar respuestas:', error)
     } finally {
-      setIsLoadingReplies(false)
+      if (generation === latestLoad.current) setIsLoadingReplies(false)
     }
   }, [comment.postId, comment.id])
 
   const handleToggleReplies = () => {
+    if (!showReplies && hasReplies && !replies.length && !isLoadingReplies) void loadReplies()
     setShowReplies(!showReplies)
   }
 
@@ -157,7 +142,7 @@ export function CommentItem({ comment, isReply = false, onDeleted, className = '
         content: newContent,
       })
       // Actualizar estado local inmediatamente
-      setLocalComment(updatedComment)
+      setEdit({ base: comment, value: updatedComment })
       setIsEditing(false)
     } catch (error) {
       console.error('Error al editar:', error)

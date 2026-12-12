@@ -1,16 +1,9 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useGalleryRows } from './useGalleryRows'
+import type { PublicMessageWithSender } from '../types'
 import Avatar from '@/ui/Avatar'
 import { cn } from '@/lib/utils'
-import { createClient } from '@/utils/supabase/client'
-import { subscribeToTable, unsubscribe } from '@/utils/supabase/realtime'
-import { resolveMessageSenderAvatars } from '../lib/avatar'
-import type {
-  PublicMessageRow,
-  PublicMessageSender,
-  PublicMessageWithSender,
-} from '../types'
 
 export type MediaMode = 'photos' | 'videos' | 'trending'
 
@@ -19,8 +12,6 @@ interface Props {
   mode: MediaMode
   onClose: () => void
 }
-
-const TTL_HOURS = 24
 
 const MODE_CONFIG: Record<
   MediaMode,
@@ -43,16 +34,6 @@ const MODE_CONFIG: Record<
   },
 }
 
-const SELECT_COLS =
-  'id, content, sender_id, sender_kind, sender_nickname, sender_avatar_url, created_at, is_deleted, topic_id, media_url, media_type, parent_message_id, reply_count, reaction_count, is_trending, trending_at, sender:sender_id(username, display_name, avatar_url, avatar_cloudflare_id)'
-
-function matchesMode(mode: MediaMode, row: PublicMessageRow): boolean {
-  if (row.is_deleted) return false
-  if (mode === 'photos') return row.media_type === 'image' || row.media_type === 'gif'
-  if (mode === 'videos') return row.media_type === 'video'
-  return !!row.is_trending
-}
-
 function senderLabel(m: PublicMessageWithSender): string {
   if (m.sender_nickname) return m.sender_nickname
   if (m.sender?.display_name) return m.sender.display_name
@@ -73,88 +54,12 @@ function timeAgo(iso: string) {
   return `hace ${hrs} h`
 }
 
-export default function MediaGallery({ roomId, mode, onClose }: Props) {
-  const [rows, setRows] = useState<PublicMessageWithSender[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const modeRef = useRef(mode)
+export default function MediaGallery(props: Props) {
+  return <GalleryContent key={`${props.roomId}:${props.mode}`} {...props} />
+}
 
-  useEffect(() => {
-    modeRef.current = mode
-  }, [mode])
-
-  const cutoff = useMemo(
-    () => new Date(Date.now() - TTL_HOURS * 3600 * 1000).toISOString(),
-    [],
-  )
-
-  const fetchRows = useCallback(async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      const client = createClient()
-      let q = client
-        .from('public_chat_messages')
-        .select(SELECT_COLS)
-        .eq('topic_id', roomId)
-        .eq('is_deleted', false)
-        .gte('created_at', cutoff)
-        .order('created_at', { ascending: false })
-        .limit(120)
-
-      if (mode === 'photos') q = q.in('media_type', ['image', 'gif'])
-      else if (mode === 'videos') q = q.eq('media_type', 'video')
-      else q = q.eq('is_trending', true)
-
-      const { data, error: err } = await q
-      if (err) throw err
-      setRows(resolveMessageSenderAvatars((data as unknown as PublicMessageWithSender[] | null) ?? []))
-    } catch (e) {
-      setError((e as Error).message || 'No se pudo cargar.')
-    } finally {
-      setLoading(false)
-    }
-  }, [roomId, mode, cutoff])
-
-  useEffect(() => {
-    void fetchRows()
-  }, [fetchRows])
-
-  useEffect(() => {
-    const channel = subscribeToTable<PublicMessageRow>({
-      channel: `chat-publico:media:${roomId}:${mode}`,
-      table: 'public_chat_messages',
-      filter: `topic_id=eq.${roomId}`,
-      events: ['INSERT', 'UPDATE', 'DELETE'],
-      onChange: (payload) => {
-        if (payload.eventType === 'DELETE') {
-          const old = payload.old as PublicMessageRow
-          if (!old?.id) return
-          setRows((prev) => prev.filter((r) => r.id !== old.id))
-          return
-        }
-        const row = payload.new as PublicMessageRow
-        if (!row?.id) return
-        if (!matchesMode(modeRef.current, row)) {
-          setRows((prev) => prev.filter((r) => r.id !== row.id))
-          return
-        }
-        setRows((prev) => {
-          const idx = prev.findIndex((r) => r.id === row.id)
-          const enriched: PublicMessageWithSender = {
-            ...row,
-            sender: prev[idx]?.sender ?? null,
-          }
-          if (idx === -1) return [enriched, ...prev]
-          const next = prev.slice()
-          next[idx] = { ...next[idx], ...row }
-          return next
-        })
-      },
-    })
-    return () => unsubscribe(channel)
-  }, [roomId, mode])
-
+function GalleryContent({ roomId, mode, onClose }: Props) {
+  const { rows, loading, error } = useGalleryRows(roomId, mode)
   const config = MODE_CONFIG[mode]
   const useGrid = mode !== 'trending'
 

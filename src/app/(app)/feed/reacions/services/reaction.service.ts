@@ -17,7 +17,7 @@ import {
   toClientType,
   toDbType,
 } from './reaction.mappers';
-import { hydrateUsers, isDuplicateUserPostReactionError } from './reaction.queries';
+import { reactionFields, saveReaction } from './reaction.queries';
 import {
   getCountsForComments as getCountsForCommentsImpl,
   getMyReactionsForComments as getMyReactionsForCommentsImpl,
@@ -26,58 +26,8 @@ import {
 } from './reaction.comments';
 
 export class ReactionService {
-  async react(data: CreateReactionDTO): Promise<Reaction> {
-    const userId = await getCurrentUserId();
-    if (!userId) throw new Error('Not authenticated');
-
-    const dbType = toDbType(data.type);
-    const rowPayload = { type: dbType, user_id: userId, post_id: data.postId };
-
-    // Update first: one round-trip when a row already exists (avoids stale SELECT missing a row).
-    const { data: updatedRows, error: updateError } = await supabase
-      .from('reactions')
-      .update({ type: dbType })
-      .eq('user_id', userId)
-      .eq('post_id', data.postId)
-      .select('*');
-
-    if (updateError) throw new Error(updateError.message || 'Error al reaccionar');
-
-    const fromUpdate = updatedRows?.[0];
-    if (fromUpdate) {
-      const row = fromUpdate as DbReaction;
-      const users = await hydrateUsers([row]);
-      return rowToReaction(row, users);
-    }
-
-    const { data: inserted, error: insertError } = await supabase
-      .from('reactions')
-      .insert([rowPayload])
-      .select('*')
-      .single();
-
-    if (!insertError && inserted) {
-      const row = inserted as DbReaction;
-      const users = await hydrateUsers([row]);
-      return rowToReaction(row, users);
-    }
-
-    // Lost race: another request inserted between UPDATE and INSERT.
-    if (insertError && isDuplicateUserPostReactionError(insertError)) {
-      const { data: afterRace, error: retryError } = await supabase
-        .from('reactions')
-        .update({ type: dbType })
-        .eq('user_id', userId)
-        .eq('post_id', data.postId)
-        .select('*')
-        .single();
-      if (retryError || !afterRace) throw new Error(retryError?.message || 'Error al reaccionar');
-      const row = afterRace as DbReaction;
-      const users = await hydrateUsers([row]);
-      return rowToReaction(row, users);
-    }
-
-    throw new Error(insertError?.message || 'Error al reaccionar');
+  react(data: CreateReactionDTO): Promise<Reaction> {
+    return saveReaction({ postId: data.postId }, data.type);
   }
 
   async updateReaction(postId: string, data: UpdateReactionDTO): Promise<Reaction> {
@@ -89,12 +39,11 @@ export class ReactionService {
       .update({ type: toDbType(data.type) })
       .eq('user_id', userId)
       .eq('post_id', postId)
-      .select('*')
+      .select(reactionFields)
       .single();
     if (error || !updated) throw new Error(error?.message || 'Error al actualizar reacción');
     const row = updated as DbReaction;
-    const users = await hydrateUsers([row]);
-    return rowToReaction(row, users);
+    return rowToReaction(row);
   }
 
   async unreact(postId: string): Promise<void> {
@@ -116,22 +65,19 @@ export class ReactionService {
 
     let query = supabase
       .from('reactions')
-      .select('*', { count: 'exact' })
+      .select(reactionFields, { count: 'exact' })
       .eq('post_id', postId)
       .order('created_at', { ascending: false })
       .range(from, to);
 
     if (filters?.type) query = query.eq('type', toDbType(filters.type));
 
-    const { data, error, count } = await query;
+    const [{ data, error, count }, counts, currentUserReaction] = await Promise.all([
+      query, this.getCounts(postId), this.getMyReaction(postId),
+    ]);
     if (error) throw new Error(error.message || 'Error al obtener reacciones');
 
-    const rows = (data ?? []) as DbReaction[];
-    const users = await hydrateUsers(rows);
-    const reactions = rows.map((r) => rowToReaction(r, users));
-
-    const counts = await this.getCounts(postId);
-    const currentUserReaction = await this.getMyReaction(postId);
+    const reactions = ((data ?? []) as DbReaction[]).map(rowToReaction);
 
     return {
       reactions,
@@ -153,7 +99,7 @@ export class ReactionService {
       .maybeSingle();
     if (error || !data) return null;
     const row = data as DbReaction;
-    return rowToReaction(row, new Map());
+    return rowToReaction(row);
   }
 
   async getMyReactionsForPosts(postIds: string[]): Promise<Record<string, Reaction | null>> {
@@ -174,7 +120,7 @@ export class ReactionService {
 
     for (const row of data as DbReaction[]) {
       const postId = row.post_id;
-      if (postId) result[postId] = rowToReaction(row, new Map());
+      if (postId) result[postId] = rowToReaction(row);
     }
     return result;
   }

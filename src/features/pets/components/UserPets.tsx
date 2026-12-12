@@ -17,25 +17,20 @@ interface UserPetsProps {
   isOwnProfile: boolean;
 }
 
-export default function UserPets({ userId, ownerUsername, isOwnProfile }: UserPetsProps) {
+export default function UserPets(props: UserPetsProps) {
+  const slug = useSearchParams()?.get('pet');
+  return <PetList key={props.userId} {...props} slug={slug} />;
+}
+
+function PetList({ userId, ownerUsername, isOwnProfile, slug }: UserPetsProps & { slug?: string | null }) {
   const t = useTranslations('profile.pets');
-  const searchParams = useSearchParams();
   const [pets, setPets] = useState<PetRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedPetId, setSelectedPetId] = useState<string | null>(null);
+  const [selection, setSelection] = useState<{ slug?: string | null; id: string | null } | null>(null);
+  const selectedPetId = selection && selection.slug === slug ? selection.id : pets.find(p => p.slug === slug)?.id ?? null;
+  const setSelectedPetId = (id: string | null) => setSelection({ slug, id });
   const [editingPet, setEditingPet] = useState<PetRow | null>(null);
   const [creating, setCreating] = useState(false);
-
-  // Auto-open the detail modal when navigated to with `?pet=<slug>` (shared link).
-  useEffect(() => {
-    const slug = searchParams?.get('pet');
-    if (!slug || pets.length === 0) return;
-    const match = pets.find((p) => p.slug === slug);
-    if (match && match.id !== selectedPetId) {
-      setSelectedPetId(match.id);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams, pets]);
 
   const refresh = useCallback(async () => {
     const res = await getPetsForProfileAction(userId);
@@ -44,12 +39,13 @@ export default function UserPets({ userId, ownerUsername, isOwnProfile }: UserPe
 
   useEffect(() => {
     let cancelled = false;
-    void (async () => {
-      if (!cancelled) setLoading(true);
-      const res = await getPetsForProfileAction(userId);
+    void getPetsForProfileAction(userId).then(res => {
       if (!cancelled && res.ok) setPets(res.data);
+    }).catch(() => {
+      if (!cancelled) setPets([]);
+    }).finally(() => {
       if (!cancelled) setLoading(false);
-    })();
+    });
     return () => {
       cancelled = true;
     };

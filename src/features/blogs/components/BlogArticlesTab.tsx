@@ -1,7 +1,8 @@
 'use client'
 
 import { NewspaperIcon, PlusIcon } from '@/components/icons/heroicons-shim'
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
+import { useLocalQuery } from '@/lib/hooks/useFetch'
 
 interface Article {
   id: string
@@ -19,8 +20,12 @@ const inputClass =
 
 /** "Artículos" tab — written articles for the blog + owner composer (PDF #11). */
 export function BlogArticlesTab({ blogId, isOwner }: { blogId: string; isOwner: boolean }) {
-  const [articles, setArticles] = useState<Article[] | null>(null)
-  const [loading, setLoading] = useState(true)
+  const { data: articles, isLoading: loading, refetch: load } = useLocalQuery(blogId, async signal => {
+    const response = await fetch(`/api/blogs/${blogId}/articles`, { credentials: 'same-origin', signal })
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    const body: { articles?: Article[] } = await response.json()
+    return body.articles ?? []
+  })
   const [composerOpen, setComposerOpen] = useState(false)
   const [title, setTitle] = useState('')
   const [summary, setSummary] = useState('')
@@ -28,22 +33,6 @@ export function BlogArticlesTab({ blogId, isOwner }: { blogId: string; isOwner: 
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [expanded, setExpanded] = useState<string | null>(null)
-
-  const load = useCallback(() => {
-    setLoading(true)
-    fetch(`/api/blogs/${blogId}/articles`, { credentials: 'same-origin' })
-      .then((r) => r.json())
-      .then((j: { articles?: Article[] }) => {
-        setArticles(j.articles ?? [])
-        setLoading(false)
-      })
-      .catch(() => {
-        setArticles([])
-        setLoading(false)
-      })
-  }, [blogId])
-
-  useEffect(() => load(), [load])
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -65,7 +54,7 @@ export function BlogArticlesTab({ blogId, isOwner }: { blogId: string; isOwner: 
       setSummary('')
       setContent('')
       setComposerOpen(false)
-      load()
+      await load?.()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error')
     } finally {

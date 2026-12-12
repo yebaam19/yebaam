@@ -5,7 +5,7 @@ import { chatService } from './chat.service'
 
 const mocks = vi.hoisted(() => ({
   from: vi.fn(), user: vi.fn(), membership: vi.fn(), select: vi.fn(),
-  range: vi.fn(), limit: vi.fn(),
+  range: vi.fn(), limit: vi.fn(), eq: vi.fn(),
 }))
 vi.mock('@/utils/supabase/server', () => ({
   getServerAccessToken: async () => 'token',
@@ -18,15 +18,16 @@ vi.mock('@/lib/server/chat-crypto', () => ({
 beforeEach(() => {
   vi.resetAllMocks()
   mocks.user.mockResolvedValue({ data: { user: { id: 'viewer' } } })
-  mocks.membership.mockResolvedValue({ data: { conversation_id: 'room' } })
   const chain = {
-    select: mocks.select, order: () => chain, eq: () => chain,
+    select: mocks.select, order: () => chain, eq: mocks.eq,
     range: mocks.range, limit: mocks.limit, maybeSingle: mocks.membership,
   }
   mocks.from.mockReturnValue(chain)
   mocks.select.mockReturnValue(chain)
   const data = [{ id: 'msg', conversation_id: 'room', content: 'ciphertext', is_deleted: true }]
-  mocks.limit.mockResolvedValue({ data })
+  mocks.eq.mockReturnValue(chain)
+  mocks.limit.mockReturnValue(chain)
+  mocks.membership.mockResolvedValue({ data: { messages: data } })
   mocks.range.mockResolvedValue({ data, count: 10_000 })
   vi.stubGlobal('fetch', (path: string) =>
     GET(new NextRequest(new URL(path, 'http://localhost')), { params: Promise.resolve({ id: 'room' }) }),
@@ -36,8 +37,11 @@ afterEach(() => vi.unstubAllGlobals())
 
 it('opens a thread by reading at most 50 messages without requesting its total', async () => {
   const result = await chatService.getRecentConversationMessages('room')
-  expect(mocks.select.mock.lastCall?.[1]).toEqual({})
-  expect(mocks.limit).toHaveBeenCalledWith(50)
+  expect(mocks.from).toHaveBeenCalledExactlyOnceWith('conversations')
+  expect(mocks.select).toHaveBeenCalledWith(expect.stringContaining('conversation_participants!inner'))
+  expect(mocks.eq).toHaveBeenCalledWith('membership.user_id', 'viewer')
+  expect(mocks.eq).toHaveBeenCalledWith('id', 'room')
+  expect(mocks.limit).toHaveBeenCalledWith(50, { referencedTable: 'messages' })
   expect(mocks.range).not.toHaveBeenCalled()
   expect(result.messages).toEqual([expect.objectContaining({ content: 'clear text', isDeleted: true })])
 })
@@ -52,6 +56,11 @@ it('keeps exact totals and offsets for the paginated contract', async () => {
 it('requires membership before loading any recent message', async () => {
   mocks.membership.mockResolvedValue({ data: null })
   await expect(chatService.getRecentConversationMessages('room')).rejects.toThrow('Not a participant')
-  expect(mocks.limit).not.toHaveBeenCalled()
+  expect(mocks.eq).toHaveBeenCalledWith('membership.user_id', 'viewer')
   expect(mocks.from).toHaveBeenCalledTimes(1)
+})
+
+it('keeps an empty room distinct from a missing membership', async () => {
+  mocks.membership.mockResolvedValue({ data: { messages: [] } })
+  await expect(chatService.getRecentConversationMessages('room')).resolves.toEqual({ messages: [] })
 })

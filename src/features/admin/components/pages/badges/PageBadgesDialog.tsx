@@ -1,6 +1,7 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
+import { useLocalQuery } from '@/lib/hooks/useFetch'
 import { grantPageBadge, revokePageBadge } from '@/features/admin/actions/badges.actions'
 import { PageBadgeGrantsList, type PageBadgeGrant } from './PageBadgeGrantsList'
 import { PageBadgeGrantForm } from './PageBadgeGrantForm'
@@ -38,27 +39,15 @@ interface Props {
  * (`/api/pages/[idOrSlug]/badges`) so this view can't drift from it.
  */
 export function PageBadgesDialog({ pageId, pageName, catalog, onClose }: Props) {
-  const [grants, setGrants] = useState<PageBadgeGrant[]>([])
-  const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const loadGrants = useCallback(async () => {
-    try {
-      const res = await fetch(`/api/pages/${pageId}/badges`)
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      const body = (await res.json()) as { badges?: PageBadgeGrant[] }
-      setGrants(body.badges ?? [])
-    } catch {
-      setError('No se pudieron cargar las insignias de la página.')
-    } finally {
-      setLoading(false)
-    }
-  }, [pageId])
-
-  useEffect(() => {
-    void loadGrants()
-  }, [loadGrants])
+  const { data: grants = [], isLoading: loading, refetch: loadGrants } = useLocalQuery(pageId, async signal => {
+    const res = await fetch(`/api/pages/${pageId}/badges`, { signal })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    const body: { badges?: PageBadgeGrant[] } = await res.json()
+    return body.badges ?? []
+  }, { onError: () => setError('No se pudieron cargar las insignias de la página.') })
 
   const activeBadgeIds = new Set(
     grants.flatMap((g) => (g.badge ? [g.badge.id] : []))
@@ -73,7 +62,7 @@ export function PageBadgesDialog({ pageId, pageName, catalog, onClose }: Props) 
         setError(ERROR_COPY[res.error] ?? res.error)
         return false
       }
-      await loadGrants()
+      await loadGrants?.()
       return true
     } finally {
       setBusy(false)
@@ -89,7 +78,7 @@ export function PageBadgesDialog({ pageId, pageName, catalog, onClose }: Props) 
         setError(ERROR_COPY[res.error] ?? res.error)
         return
       }
-      await loadGrants()
+      await loadGrants?.()
     } finally {
       setBusy(false)
     }

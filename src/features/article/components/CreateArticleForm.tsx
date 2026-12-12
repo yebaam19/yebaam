@@ -1,12 +1,5 @@
 'use client'
 
-/**
- * CreateArticleForm Component
- *
- * Form for creating new articles with cover image, title, content editor,
- * and context selection. Matching legacy UI/UX with header toolbar.
- */
-
 import Avatar from '@/ui/Avatar'
 import { Button } from '@/ui/Button'
 import dynamic from 'next/dynamic'
@@ -51,7 +44,6 @@ export function CreateArticleForm({ user }: CreateArticleFormProps) {
   const [coverImageUrl, setCoverImageUrl] = useState('')
   const [coverImageFile, setCoverImageFile] = useState<File | null>(null)
   const [isPublishing, setIsPublishing] = useState(false)
-  const [isLoadingContexts, setIsLoadingContexts] = useState(true)
   const [showSuccessDialog, setShowSuccessDialog] = useState(false)
   const [createdArticle, setCreatedArticle] = useState<{ id: string; title: string } | null>(null)
   const [selectedContext, setSelectedContext] = useState<{
@@ -63,11 +55,6 @@ export function CreateArticleForm({ user }: CreateArticleFormProps) {
     id: null,
     name: t('individualArticle'),
   })
-
-  // Contexts are loaded inside ArticleContextSelector; nothing to fetch here.
-  useEffect(() => {
-    setIsLoadingContexts(false)
-  }, [user.id])
 
   const handleCoverUpload = useCallback((file: File) => {
     setCoverImageFile(file)
@@ -174,7 +161,6 @@ export function CreateArticleForm({ user }: CreateArticleFormProps) {
                   selectedContext={selectedContext}
                   onSelect={setSelectedContext}
                   authorId={user.id}
-                  isLoading={isLoadingContexts}
                   variant="compact"
                 />
               </div>
@@ -211,7 +197,6 @@ export function CreateArticleForm({ user }: CreateArticleFormProps) {
                     selectedContext={selectedContext}
                     onSelect={setSelectedContext}
                     authorId={user.id}
-                    isLoading={isLoadingContexts}
                     variant="compact"
                   />
                 </div>

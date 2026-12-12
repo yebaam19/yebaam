@@ -14,6 +14,7 @@ export type DbReaction = {
   post_id: string | null;
   comment_id: string | null;
   created_at: string;
+  profile?: DbProfile | null;
 };
 
 export type DbProfile = {
@@ -31,8 +32,8 @@ export function toDbType(t: ReactionType): DbReactionType {
   return t.toLowerCase() as DbReactionType;
 }
 
-export function rowToReaction(row: DbReaction, users: Map<string, DbProfile>): Reaction {
-  const profile = users.get(row.user_id);
+export function rowToReaction(row: DbReaction): Reaction {
+  const profile = row.profile;
   return {
     id: row.id,
     postId: row.post_id ?? '',

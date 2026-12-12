@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useSyncExternalStore } from 'react';
+import { useCommittedRef } from './useCommittedRef';
 import { cacheKey, getCached, getVersion, setCached, subscribe } from './cacheStore';
 
 interface UseFetchOptions<T> {
@@ -32,6 +33,97 @@ type CachedRecord<T> = {
   data: T;
   fetchedAt: number;
 };
+
+type FetchStatus<T> = { pending: boolean; error: Error | null; data?: T };
+type Handlers<T> = Pick<UseFetchOptions<T>, 'onSuccess' | 'onError'> & {
+  fetcher: (signal: AbortSignal) => Promise<T>;
+};
+
+function createRequest<T>(key: string | null, handlers: { current: Handlers<T> }) {
+  let active: AbortController | null = null;
+  let status: FetchStatus<T> = { pending: false, error: null };
+  const listeners = new Set<() => void>();
+  function publish(pending: boolean, error: Error | null = null, data = status.data) {
+    status = { pending, error, data };
+    for (const listener of listeners) listener();
+  }
+
+  async function run() {
+    if (!listeners.size) return;
+    active?.abort();
+    const controller = new AbortController();
+    active = controller;
+    const { signal } = controller;
+    const { fetcher, onSuccess, onError } = handlers.current;
+    publish(true);
+    try {
+      const result = await fetcher(signal);
+      if (signal.aborted) return;
+      if (key !== null) setCached<CachedRecord<T>>(key, { data: result, fetchedAt: Date.now() });
+      onSuccess?.(result);
+      if (!signal.aborted) publish(false, null, key === null ? result : undefined);
+    } catch (cause) {
+      if (signal.aborted) return;
+      const error = cause instanceof Error ? cause : new Error(String(cause));
+      publish(false, error);
+      onError?.(error);
+    } finally {
+      if (active === controller) active = null;
+    }
+  }
+
+  return {
+    run,
+    replace(data: T) {
+      if (!listeners.size) return;
+      active?.abort();
+      active = null;
+      publish(false, null, data);
+    },
+    snapshot: () => status,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => { listeners.delete(listener); };
+    },
+    cancel() {
+      active?.abort();
+      active = null;
+      if (status.pending || status.error) publish(false);
+    },
+  };
+}
+
+/** Private reads live only for the current resource and component instance. */
+export function useLocalQuery<T>(
+  id: string | null,
+  fetcher: Handlers<T>['fetcher'],
+  options: Pick<UseFetchOptions<T>, 'onSuccess' | 'onError' | 'enabled'> = {},
+) {
+  const { enabled = true, ...handlers } = options;
+  const latest = useCommittedRef({ fetcher, ...handlers });
+  const request = useMemo(() => id === null ? null : createRequest(null, latest), [id, latest]);
+  const status = useSyncExternalStore(
+    request?.subscribe ?? subscribeDisabled,
+    request?.snapshot ?? emptySnapshot,
+    emptySnapshot,
+  );
+  useEffect(() => {
+    if (!request) return;
+    if (enabled) void request.run();
+    return request.cancel;
+  }, [request, enabled]);
+  return {
+    data: status?.data,
+    error: status?.error ?? null,
+    isLoading: !!request && (status?.pending || (enabled && status?.data === undefined && !status?.error)),
+    refetch: request?.run ?? disabledRefetch,
+    replace: request?.replace,
+  };
+}
+
+const disabledRefetch = async () => {};
+const subscribeDisabled = () => () => {};
+const emptySnapshot = () => undefined;
 
 /**
  * Native React data-fetching hook backed by a tiny module-level cache.
@@ -68,75 +160,21 @@ export function useFetch<T>(
     () => 0
   );
 
-  const [error, setError] = useState<Error | null>(null);
-  const [isFetching, setIsFetching] = useState<boolean>(false);
-  const [isLoading, setIsLoading] = useState<boolean>(enabled && !cached);
-
-  const fetcherRef = useRef(fetcher);
-  fetcherRef.current = fetcher;
-
-  const callbacksRef = useRef({ onSuccess, onError });
-  callbacksRef.current = { onSuccess, onError };
-
-  const run = useCallback(
-    async (signal: AbortSignal) => {
-      setIsFetching(true);
-      try {
-        const result = await fetcherRef.current(signal);
-        if (signal.aborted) return;
-        setCached<CachedRecord<T>>(flatKey, { data: result, fetchedAt: Date.now() });
-        setError(null);
-        callbacksRef.current.onSuccess?.(result);
-      } catch (err) {
-        if (signal.aborted) return;
-        const wrapped = err instanceof Error ? err : new Error(String(err));
-        setError(wrapped);
-        callbacksRef.current.onError?.(wrapped);
-      } finally {
-        if (!signal.aborted) {
-          setIsLoading(false);
-          setIsFetching(false);
-        }
-      }
-    },
-    [flatKey]
+  const latest = useCommittedRef({ fetcher, onSuccess, onError });
+  const request = useMemo(() => createRequest(flatKey, latest), [flatKey, latest]);
+  const { pending: isFetching, error } = useSyncExternalStore(
+    request.subscribe, request.snapshot, request.snapshot
   );
 
   useEffect(() => {
-    if (!enabled) {
-      setIsLoading(false);
-      return;
-    }
-
-    // Read the live cache rather than `cached`. `cached` comes from
-    // useSyncExternalStore, whose server snapshot is `undefined`, so during the
-    // hydration pass it is always empty — even when a parent seeded the entry
-    // from server-rendered data moments earlier (FeedTimeline does exactly
-    // that). Closing over it made `fresh` false and fired a duplicate fetch of
-    // data already on screen, on every RSC-seeded page in the app.
+    // Hydration can seed the live cache after the server snapshot was read.
     const live = getCached<CachedRecord<T>>(flatKey);
+    const fresh = live && staleTime > 0 && Date.now() - live.fetchedAt < staleTime;
+    if (enabled && !fresh) void request.run();
+    return request.cancel;
+  }, [enabled, flatKey, request, staleTime, version]);
 
-    // Skip the fetch if the cached value is still within `staleTime`.
-    const fresh = live && staleTime > 0 ? Date.now() - live.fetchedAt < staleTime : false;
-    if (fresh) {
-      setIsLoading(false);
-      return;
-    }
-
-    setIsLoading(!live);
-    const controller = new AbortController();
-    void run(controller.signal);
-    return () => controller.abort();
-    // `version` fuerza el refetch tras invalidate(); `cached` queda fuera a
-    // propósito — entra en cada setCached y provocaría un bucle de fetch.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [flatKey, enabled, version]);
-
-  const refetch = useCallback(async () => {
-    const controller = new AbortController();
-    await run(controller.signal);
-  }, [run]);
-
+  const isLoading = !cached && !error && (enabled || isFetching);
   const data = cached?.data ?? initialData;
   return {
     data,
@@ -146,6 +184,6 @@ export function useFetch<T>(
     isFetching,
     isSuccess: data !== null && error === null && !isLoading,
     isError: error !== null,
-    refetch,
+    refetch: request.run,
   };
 }

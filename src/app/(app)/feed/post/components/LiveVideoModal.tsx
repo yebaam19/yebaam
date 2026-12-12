@@ -11,6 +11,7 @@ import { toast } from 'sonner';
 import { useTranslations } from 'next-intl';
 import { useAuth } from '@/features/auth';
 import { useLiveStream } from '@/features/live-stream/hooks/useLiveStream';
+import { useCameraPreview } from './LiveVideoModal/useCameraPreview';
 import LiveVideoHeader from './LiveVideoModal/LiveVideoHeader';
 import LiveVideoPreview from './LiveVideoModal/LiveVideoPreview';
 import LiveVideoPreparePanel from './LiveVideoModal/LiveVideoPreparePanel';
@@ -34,54 +35,15 @@ export default function LiveVideoModal({ isOpen, onClose }: LiveVideoModalProps)
   const [viewerCount, setViewerCount] = useState(0);
   const [duration, setDuration] = useState(0);
   const [isRecording, setIsRecording] = useState(false);
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const streamRef = useRef<MediaStream | null>(null);
+  const { videoRef, stopCamera } = useCameraPreview(isOpen && !!user);
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
-
-  // Solicitar acceso a la cámara
   useEffect(() => {
-    if (isOpen && liveStatus === 'preparing') {
-      requestCameraAccess();
-    }
-
     return () => {
-      stopCamera();
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current);
-      }
+      if (intervalRef.current) clearInterval(intervalRef.current);
     };
   }, [isOpen]);
 
-  const requestCameraAccess = async () => {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'user', width: 1280, height: 720 },
-        audio: true,
-      });
-
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        streamRef.current = stream;
-      }
-    } catch (error) {
-      console.error('Error accessing camera:', error);
-      toast.error(t('liveVideo.cameraError'));
-    }
-  };
-
-  const stopCamera = () => {
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach(track => track.stop());
-      streamRef.current = null;
-    }
-    if (videoRef.current) {
-      videoRef.current.srcObject = null;
-    }
-  };
-
   const handleStartLive = async () => {
-    console.log(' [handleStartLive] Iniciando proceso de live stream', { title, description, privacy });
-
     if (!title.trim()) {
       toast.error(t('liveVideo.titleRequired'));
       return;
@@ -92,13 +54,13 @@ export default function LiveVideoModal({ isOpen, onClose }: LiveVideoModalProps)
     let count = 3;
     setCountdown(count);
 
-    const countdownInterval = setInterval(() => {
+    intervalRef.current = setInterval(() => {
       count--;
       console.log(' [Countdown]', count);
       setCountdown(count);
 
       if (count === 0) {
-        clearInterval(countdownInterval);
+        if (intervalRef.current) clearInterval(intervalRef.current);
         console.log('[Countdown] Finalizado, llamando a startLiveStreamBackend');
         startLiveStreamBackend();
       }
@@ -117,12 +79,6 @@ export default function LiveVideoModal({ isOpen, onClose }: LiveVideoModalProps)
       });
 
       if (stream) {
-        console.log('[startLiveStreamBackend] Stream creado exitosamente:', {
-          id: stream.id,
-          playbackUrl: stream.playbackUrl,
-          status: stream.status,
-        });
-
         setLiveStatus('live');
         setIsRecording(true);
         setDuration(0);

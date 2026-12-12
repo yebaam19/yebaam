@@ -17,6 +17,16 @@ export default function ChatCasePanel({ communityId, scope, onClose }: {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const router = useRouter()
   const [items, setItems] = useState<ChatCaseItem[]>([])
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    const deadlines = items.flatMap(item =>
+      item.status !== 'resolved' && item.defense_deadline ? [Date.parse(item.defense_deadline)] : [])
+    const next = Math.min(...deadlines.filter(time => time > now))
+    if (!Number.isFinite(next)) return
+    const delay = Math.min(2_147_483_647, Math.max(0, next - Date.now() + 1))
+    const timer = setTimeout(() => setNow(Date.now()), delay)
+    return () => clearTimeout(timer)
+  }, [items, now])
   const [cursor, setCursor] = useState<Cursor | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
@@ -117,9 +127,9 @@ export default function ChatCasePanel({ communityId, scope, onClose }: {
       {!loading && !items.length && <p className="rounded-xl bg-primary-50 px-3 py-4 text-sm text-primary-800 dark:bg-primary-900/30 dark:text-primary-200">No hay expedientes.</p>}
       {items.map((item) => {
         const defenseOpen = item.status !== 'resolved' && !item.defense_statement
-          && (!item.defense_deadline || Date.parse(item.defense_deadline) >= Date.now())
+          && (!item.defense_deadline || Date.parse(item.defense_deadline) > now)
         const ready = item.status === 'open' && !!item.defense_deadline
-          && Date.parse(item.defense_deadline) <= Date.now()
+          && Date.parse(item.defense_deadline) <= now
         return <article key={item.id} className="rounded-xl border border-primary-100 p-3 dark:border-primary-900/60">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <p className="min-w-0 text-sm font-semibold text-primary-900 dark:text-primary-100">
@@ -155,7 +165,8 @@ export default function ChatCasePanel({ communityId, scope, onClose }: {
                 minLength={10} maxLength={2000} rows={4} required
                 className="mt-1 block w-full resize-y rounded-lg border border-primary-200 bg-white px-3 py-2 text-sm dark:border-primary-800 dark:bg-neutral-900" />
             </label>
-            <button type="submit" disabled={pending || statement.trim().length < 10}
+            {!defenseOpen && <p role="status">El plazo para presentar descargos ha terminado.</p>}
+            <button type="submit" disabled={!defenseOpen || pending || statement.trim().length < 10}
               className={`${primaryActionColors} rounded-lg px-3 py-2 text-xs font-semibold`}>Enviar descargos</button>
           </form>}
           {selected === item.id && scope === 'staff' && <form onSubmit={(event) => resolve(event, item.id)} className="mt-3 space-y-2">

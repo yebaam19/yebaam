@@ -29,13 +29,7 @@ export function useMessengerSidebar() {
   const isUserOnlineStore = usePresenceStore(state => state.isUserOnline);
   const resetUnreadCount = useChatStore(state => state.resetUnreadCount);
 
-  // Flip `hasLoadedOnce` once the first fetch completes so subsequent
-  // refetches use stale-while-revalidate (no full-screen loader flash).
-  // useChat() already triggers loadConversations() on mount; calling it again
-  // here would race two requests and double-toggle isLoadingConversations.
-  useEffect(() => {
-    if (!isLoadingConversations) setHasLoadedOnce(true);
-  }, [isLoadingConversations]);
+  if (!hasLoadedOnce && !isLoadingConversations) setHasLoadedOnce(true);
 
   // Message/read-receipt updates change conversations, but not the profile lookup.
   const participantKey = JSON.stringify([...new Set(conversations.flatMap((conversation) =>

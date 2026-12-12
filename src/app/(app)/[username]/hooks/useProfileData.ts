@@ -24,7 +24,7 @@ export function useProfileData(username: string, isOwnProfile: boolean): UseProf
     isLoading: isLoadingMyProfile,
     error: myProfileError,
     updateProfile 
-  } = useMyProfile();
+  } = useMyProfile(isOwnProfile);
   
   const { 
     profile: otherProfile, 

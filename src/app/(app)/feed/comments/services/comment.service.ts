@@ -20,6 +20,7 @@ type DbComment = {
   post_id: string;
   parent_comment_id: string | null;
   author_id: string;
+  author: DbProfile | null;
   content: string;
   mentions: string[];
   likes_count: number;
@@ -51,24 +52,14 @@ function profileToAuthor(profile: DbProfile | undefined, fallbackId: string): Co
   };
 }
 
-async function hydrateAuthors(rows: DbComment[]): Promise<Map<string, DbProfile>> {
-  const authorIds = Array.from(new Set(rows.map((r) => r.author_id)));
-  if (authorIds.length === 0) return new Map();
-  const { data } = await supabase
-    .from('profiles')
-    .select('id, username, first_name, last_name, avatar_url')
-    .in('id', authorIds);
-  const map = new Map<string, DbProfile>();
-  for (const p of (data ?? []) as DbProfile[]) map.set(p.id, p);
-  return map;
-}
+const commentFields = '*,author:comment_author_profile(id,username,first_name,last_name,avatar_url)';
 
-function rowToComment(row: DbComment, authors: Map<string, DbProfile>): Comment {
+function rowToComment(row: DbComment): Comment {
   return {
     id: row.id,
     postId: row.post_id,
     content: row.content,
-    author: profileToAuthor(authors.get(row.author_id), row.author_id),
+    author: profileToAuthor(row.author ?? undefined, row.author_id),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     parentId: row.parent_comment_id,
@@ -94,13 +85,12 @@ export class CommentService {
           parent_comment_id: data.parentId ?? null,
         },
       ])
-      .select('*')
+      .select(commentFields)
       .single();
     if (error || !inserted) throw new Error(error?.message || 'Error al crear comentario');
 
     const row = inserted as DbComment;
-    const authors = await hydrateAuthors([row]);
-    return rowToComment(row, authors);
+    return rowToComment(row);
   }
 
   async update(data: UpdateCommentDTO): Promise<Comment> {
@@ -112,13 +102,12 @@ export class CommentService {
         edited_at: new Date().toISOString(),
       })
       .eq('id', data.commentId)
-      .select('*')
+      .select(commentFields)
       .single();
     if (error || !updated) throw new Error(error?.message || 'Error al actualizar comentario');
 
     const row = updated as DbComment;
-    const authors = await hydrateAuthors([row]);
-    return rowToComment(row, authors);
+    return rowToComment(row);
   }
 
   async delete(data: DeleteCommentDTO): Promise<void> {
@@ -137,7 +126,7 @@ export class CommentService {
 
     let query = supabase
       .from('comments')
-      .select('*', { count: 'exact' })
+      .select(commentFields, { count: 'exact' })
       .eq('post_id', filters.postId)
       .range(from, to);
 
@@ -169,8 +158,7 @@ export class CommentService {
     if (error) throw new Error(error.message || 'Error al obtener comentarios');
 
     const rows = (data ?? []) as DbComment[];
-    const authors = await hydrateAuthors(rows);
-    const comments = rows.map((r) => rowToComment(r, authors));
+    const comments = rows.map(rowToComment);
 
     return {
       comments,
@@ -184,27 +172,25 @@ export class CommentService {
   async getById(commentId: string, _postId: string): Promise<Comment> {
     const { data, error } = await supabase
       .from('comments')
-      .select('*')
+      .select(commentFields)
       .eq('id', commentId)
       .single();
     if (error || !data) throw new Error(error?.message || 'Error al obtener comentario');
 
     const row = data as DbComment;
-    const authors = await hydrateAuthors([row]);
-    return rowToComment(row, authors);
+    return rowToComment(row);
   }
 
   async getReplies(_postId: string, commentId: string): Promise<Comment[]> {
     const { data, error } = await supabase
       .from('comments')
-      .select('*')
+      .select(commentFields)
       .eq('parent_comment_id', commentId)
       .order('created_at', { ascending: true });
     if (error) throw new Error(error.message || 'Error al obtener respuestas del comentario');
 
     const rows = (data ?? []) as DbComment[];
-    const authors = await hydrateAuthors(rows);
-    return rows.map((r) => rowToComment(r, authors));
+    return rows.map(rowToComment);
   }
 }
 

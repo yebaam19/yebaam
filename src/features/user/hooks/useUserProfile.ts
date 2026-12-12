@@ -1,64 +1,46 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
+import { useLocalQuery } from '@/lib/hooks/useFetch';
+import { useAuthStore } from '@/features/auth/store/auth.store';
 import { userProfileService, type UserProfile } from '../services/user-profile.service';
 import { toast } from 'sonner';
 
 /**
  * Hook para manejar el perfil del usuario autenticado
  */
-export function useMyProfile() {
-  const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  // Cargar perfil al montar
-  useEffect(() => {
-    loadProfile();
-  }, []);
-
-  const loadProfile = async () => {
-    try {
-      setIsLoading(true);
-      setError(null);
-      const data = await userProfileService.getMyProfile();
-      setProfile(data);
-    } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Error al cargar perfil';
-      setError(errorMessage);
-      console.error('[useMyProfile] Error:', err);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+export function useMyProfile(enabled = true) {
+  const viewer = useAuthStore(state => state.user?.id);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const query = useLocalQuery(enabled && viewer ? viewer : null, () => userProfileService.getMyProfile(), {
+    onSuccess: () => setSaveError(null),
+  });
 
   const updateProfile = async (data: Partial<UserProfile>) => {
     try {
-      setIsLoading(true);
+      setIsSaving(true);
+      setSaveError(null);
       const updatedProfile = await userProfileService.updateMyProfile(data);
-      setProfile(updatedProfile);
+      if (updatedProfile.userId === viewer) query.replace?.(updatedProfile);
       toast.success('Perfil actualizado exitosamente');
       return updatedProfile;
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Error al actualizar perfil';
-      setError(errorMessage);
+      setSaveError(errorMessage);
       toast.error(errorMessage);
       throw err;
     } finally {
-      setIsLoading(false);
+      setIsSaving(false);
     }
   };
 
-  const refetch = () => {
-    loadProfile();
-  };
-
   return {
-    profile,
-    isLoading,
-    error,
+    profile: query.data ?? null,
+    isLoading: isSaving || query.isLoading,
+    error: saveError ?? query.error?.message ?? null,
     updateProfile,
-    refetch,
+    refetch: query.refetch,
   };
 }
 
@@ -66,34 +48,10 @@ export function useMyProfile() {
  * Hook para obtener el perfil de cualquier usuario por username
  */
 export function useUserProfile(username: string) {
-  const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!username) return;
-
-    const loadProfile = async () => {
-      try {
-        setIsLoading(true);
-        setError(null);
-        const data = await userProfileService.getUserProfileByUsername(username);
-        setProfile(data);
-      } catch (err) {
-        const errorMessage = err instanceof Error ? err.message : 'Error al cargar perfil';
-        setError(errorMessage);
-        console.error('[useUserProfile] Error:', err);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    loadProfile();
-  }, [username]);
-
+  const query = useLocalQuery(username || null, () => userProfileService.getUserProfileByUsername(username));
   return {
-    profile,
-    isLoading,
-    error,
+    profile: query.data ?? null,
+    isLoading: query.isLoading,
+    error: query.error?.message ?? null,
   };
 }

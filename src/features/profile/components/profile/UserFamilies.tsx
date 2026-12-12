@@ -13,14 +13,17 @@ interface UserFamiliesProps {
   isOwnProfile: boolean;
 }
 
-export default function UserFamilies({ userId, isOwnProfile }: UserFamiliesProps) {
+export default function UserFamilies(props: UserFamiliesProps) {
+  return <FamiliesList key={props.userId} {...props} />
+}
+
+function FamiliesList({ userId, isOwnProfile }: UserFamiliesProps) {
   const t = useTranslations('profile.families');
   const [families, setFamilies] = useState<FamilyWithViewer[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
     (async () => {
       try {
         const res = await getFamiliesForProfileAction(userId);

@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
+import { useCommittedRef } from './useCommittedRef';
 
 interface UseAsyncActionOptions<TResult, TArgs> {
   onSuccess?: (data: TResult, args: TArgs) => void | Promise<void>;
@@ -42,28 +43,26 @@ export function useAsyncAction<TResult, TArgs = void>(
   const [error, setError] = useState<Error | null>(null);
   const [isPending, setIsPending] = useState(false);
 
-  const actionRef = useRef(action);
-  actionRef.current = action;
-  const callbacksRef = useRef(options);
-  callbacksRef.current = options;
+  const latest = useCommittedRef({ action, options });
 
   const run = useCallback(async (args: TArgs): Promise<TResult> => {
+    const { action, options } = latest.current;
     setIsPending(true);
     setError(null);
     try {
-      const result = await actionRef.current(args);
+      const result = await action(args);
       setData(result);
-      await callbacksRef.current.onSuccess?.(result, args);
+      await options.onSuccess?.(result, args);
       return result;
     } catch (err) {
       const wrapped = err instanceof Error ? err : new Error(String(err));
       setError(wrapped);
-      await callbacksRef.current.onError?.(wrapped, args);
+      await options.onError?.(wrapped, args);
       throw wrapped;
     } finally {
       setIsPending(false);
     }
-  }, []);
+  }, [latest]);
 
   const reset = useCallback(() => {
     setData(null);

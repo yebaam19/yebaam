@@ -12,7 +12,7 @@ import ButtonPrimary from '@/ui/ButtonPrimary'
 import ButtonSecondary from '@/ui/ButtonSecondary'
 import { Dialog, DialogPanel, Transition, TransitionChild } from '@headlessui/react'
 import { XMarkIcon } from '@/components/icons/heroicons-shim'
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { toast } from 'sonner'
 import type { UserProfile } from '../../interfaces/profile.interfaces'
@@ -45,15 +45,15 @@ function hydrate(user: UserProfile): FavoritesState {
   }
 }
 
-export default function InterestsDialog({ user, open, onOpenChange }: InterestsDialogProps) {
+export default function InterestsDialog(props: InterestsDialogProps) {
+  return props.open ? <InterestForm key={props.user.userId} {...props} /> : null
+}
+
+function InterestForm({ user, open, onOpenChange }: InterestsDialogProps) {
   const t = useTranslations('profile.dialogs.interests')
   const { updateProfile } = useProfileStore()
   const [state, setState] = useState<FavoritesState>(() => hydrate(user))
   const [isLoading, setIsLoading] = useState(false)
-
-  useEffect(() => {
-    if (open) setState(hydrate(user))
-  }, [open, user])
 
   const set = <K extends keyof FavoritesState>(key: K, next: FavoritesState[K]) => {
     setState((prev) => ({ ...prev, [key]: next }))

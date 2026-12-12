@@ -36,38 +36,28 @@ export function useClubesPage() {
   const tabParam = (searchParams.get('tab') as TabType) || 'mis-clubes'
   const pageParam = Math.max(1, Number(searchParams.get('page')) || 1)
 
-  const [activeTab, setActiveTab] = useState<TabType>(tabParam)
+  const activeTab = tabParam
   const [loadingClubId, setLoadingClubId] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   // Server-side search results (across all pages). null = not searching.
-  const [searchResults, setSearchResults] = useState<Club[] | null>(null)
-  const [isSearching, setIsSearching] = useState(false)
-
-  useEffect(() => {
-    setActiveTab(tabParam)
-  }, [tabParam])
+  const [search, setSearch] = useState<{ query: string; clubs: Club[] } | null>(null)
+  const searchResults = search?.query === searchQuery.trim() ? search.clubs : null
+  const isSearching = !!searchQuery.trim() && !searchResults
 
   // Debounced server-side search. The activeData filter only sees the loaded
   // page, so an empty query falls back to tab data and a non-empty query hits
   // /api/clubs/search to match clubs across every page.
   useEffect(() => {
     const q = searchQuery.trim()
-    if (!q) {
-      setSearchResults(null)
-      setIsSearching(false)
-      return
-    }
+    if (!q) return
 
     let cancelled = false
-    setIsSearching(true)
     const handle = setTimeout(async () => {
       try {
         const res = await clubsService.searchClubs({ query: q })
-        if (!cancelled) setSearchResults(res.clubs)
+        if (!cancelled) setSearch({ query: q, clubs: res.clubs })
       } catch {
-        if (!cancelled) setSearchResults([])
-      } finally {
-        if (!cancelled) setIsSearching(false)
+        if (!cancelled) setSearch({ query: q, clubs: [] })
       }
     }, SEARCH_DEBOUNCE_MS)
 

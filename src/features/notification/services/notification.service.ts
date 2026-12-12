@@ -16,30 +16,12 @@ type UpdatePreferencesDTO
 
 import { buildMetadata,buildTargetUrl,mapClientTypeToDb,mapDbTypeToClient,profileToActor,type DbNotification,type DbProfile } from './notification-mappers';
 
+const notificationFields = '*,actor:notification_actor_profile(id,username,first_name,last_name,display_name,avatar_url,is_verified)';
+type NotificationRow = DbNotification & { actor: DbProfile | null };
+
 export class NotificationService {
-  private async hydrateActors(rows: DbNotification[]): Promise<Map<string, DbProfile>> {
-    const actorIds = Array.from(
-      new Set(rows.map((r) => r.actor_id).filter((x): x is string => x !== null))
-    );
-    if (actorIds.length === 0) return new Map();
-
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('id, username, first_name, last_name, display_name, avatar_url, is_verified')
-      .in('id', actorIds);
-
-    if (error || !data) return new Map();
-
-    const map = new Map<string, DbProfile>();
-    for (const profile of data as DbProfile[]) map.set(profile.id, profile);
-    return map;
-  }
-
-  private rowToNotification(row: DbNotification, actors: Map<string, DbProfile>): Notification {
-    const actor = profileToActor(
-      row.actor_id ? actors.get(row.actor_id) : undefined,
-      row.actor_id ?? ''
-    );
+  private rowToNotification(row: NotificationRow): Notification {
+    const actor = profileToActor(row.actor ?? undefined, row.actor_id ?? '');
     return {
       id: row.id,
       userId: row.recipient_id,
@@ -70,7 +52,7 @@ export class NotificationService {
 
     let query = supabase
       .from('notifications')
-      .select('*', { count: 'exact' })
+      .select(notificationFields, { count: 'exact' })
       .eq('recipient_id', userId)
       .order('created_at', { ascending: false })
       .order('id', { ascending: false })
@@ -100,9 +82,8 @@ export class NotificationService {
       throw new Error(error?.message || 'Error al obtener notificaciones');
     }
 
-    const rows = data as DbNotification[];
-    const actors = await this.hydrateActors(rows);
-    const notifications = rows.map((r) => this.rowToNotification(r, actors));
+    const rows = data as NotificationRow[];
+    const notifications = rows.map((r) => this.rowToNotification(r));
 
     return {
       notifications,
@@ -119,14 +100,13 @@ export class NotificationService {
   async getById(notificationId: string): Promise<Notification> {
     const { data, error } = await supabase
       .from('notifications')
-      .select('*')
+      .select(notificationFields)
       .eq('id', notificationId)
       .single();
     if (error || !data) throw new Error(error?.message || 'Error al obtener notificación');
 
-    const row = data as DbNotification;
-    const actors = await this.hydrateActors([row]);
-    return this.rowToNotification(row, actors);
+    const row = data as NotificationRow;
+    return this.rowToNotification(row);
   }
 
   async getStats(): Promise<NotificationStats> {
@@ -139,16 +119,11 @@ export class NotificationService {
       };
     }
 
-    const { count: total, error: totalError } = await supabase
-      .from('notifications')
+    const counts = () => supabase.from('notifications')
       .select('id', { count: 'exact', head: true })
       .eq('recipient_id', userId);
-
-    const { count: unread, error: unreadError } = await supabase
-      .from('notifications')
-      .select('id', { count: 'exact', head: true })
-      .eq('recipient_id', userId)
-      .eq('is_read', false);
+    const [{ count: total, error: totalError }, { count: unread, error: unreadError }] =
+      await Promise.all([counts(), counts().eq('is_read', false)]);
 
     if (totalError || unreadError) throw new Error(totalError?.message || unreadError?.message);
     return {

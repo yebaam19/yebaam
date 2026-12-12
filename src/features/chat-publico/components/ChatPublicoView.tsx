@@ -47,17 +47,17 @@ export default function ChatPublicoView({ topic, initialMessages, initialPinnedM
   const caseTriggerRef = useRef<HTMLButtonElement | null>(null)
   const [restrictionTarget, setRestrictionTarget] = useState<{ userId: string; label: string } | null>(null)
   const [restriction, setRestriction] = useState(initialRestriction)
-  const [restrictionNow, setRestrictionNow] = useState(Date.now())
+  const [restrictionNow, setRestrictionNow] = useState(Date.now)
   const [pinBusyId, setPinBusyId] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
   const [cooldownUntil, setCooldownUntil] = useState(0)
-  const [cooldownNow, setCooldownNow] = useState(Date.now())
+  const [cooldownNow, setCooldownNow] = useState(Date.now)
   const [error, setError] = useState<string | null>(null)
   const [isLoadingOlder, setIsLoadingOlder] = useState(false)
   const [hasMore, setHasMore] = useState(initialMessages.length >= 50)
   const listRef = useRef<HTMLDivElement | null>(null)
   const atBottomRef = useRef(true)
-  const locallySentRef = useRef(new Set<string>())
+  const [locallySent, setLocallySent] = useState(() => new Set<string>())
   const profileCacheRef = useRef(new Map<string, PublicMessageSender>(
     initialMessages.filter((message) => message.sender && message.sender_id)
       .map((message) => [message.sender_id as string, message.sender as PublicMessageSender]),
@@ -77,8 +77,8 @@ export default function ChatPublicoView({ topic, initialMessages, initialPinnedM
   useEffect(() => {
     if (!restriction?.expires_at) return
     const remaining = new Date(restriction.expires_at).getTime() - Date.now()
-    if (remaining <= 0) return
-    const delay = Math.min(60_000, remaining + 100)
+    if (Date.parse(restriction.expires_at) <= restrictionNow) return
+    const delay = Math.max(0, Math.min(60_000, remaining + 100))
     const timer = setTimeout(() => setRestrictionNow(Date.now()), delay)
     return () => clearTimeout(timer)
   }, [restriction, restrictionNow])
@@ -173,7 +173,8 @@ export default function ChatPublicoView({ topic, initialMessages, initialPinnedM
     startTransition(async () => {
       const result = await sendChatMessage(topic.id, content, replyTo?.id)
       if (result.ok) {
-        if (result.messageId) locallySentRef.current.add(result.messageId)
+        const id = result.messageId
+        if (id) setLocallySent(previous => new Set(previous).add(id))
         setDraft('')
         setReplyTo(null)
         return
@@ -223,7 +224,7 @@ export default function ChatPublicoView({ topic, initialMessages, initialPinnedM
         {canModerate && <button type="button" onClick={() => setRestrictionsOpen(true)} className="rounded-lg px-2 py-1 text-xs font-semibold text-primary-800 hover:bg-primary-50 dark:text-primary-200 dark:hover:bg-primary-900/50">Restricciones</button>}
       </div>}
       <ChatPinnedBar messages={pinned} />
-      <ChatMessageList messages={messages} identity={identity} locallySent={locallySentRef.current}
+      <ChatMessageList messages={messages} identity={identity} locallySent={locallySent}
         listRef={listRef} hasMore={hasMore} isLoadingOlder={isLoadingOlder} onScroll={handleScroll}
         onLoadOlder={loadOlder} onDelete={handleDelete} onReply={setReplyTo}
         canModerate={canModerate} canReply={canChat} canReport={topic.owner_type === 'community' && !!identity && identity.kind !== 'guest'}

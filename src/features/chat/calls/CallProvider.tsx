@@ -1,16 +1,7 @@
 'use client';
 
-/**
- * Global 1:1 call orchestrator. Mounted once at the app shell so it can both
- * ring the user from anywhere (incoming) and host the full-screen call overlay
- * outside the 328px chat bubble.
- *
- * Truth model: the `call_sessions` row drives lifecycle (ringing/active/…) over
- * Realtime postgres_changes; the {@link CallEngine} owns media + the WebRTC
- * SDP/ICE handshake over an ephemeral broadcast channel. This component is the
- * state machine that wires the two together and renders the UI.
- */
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+/** The durable call row drives status. CallEngine owns ephemeral WebRTC media and signaling. */
+import { useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { useTranslations } from 'next-intl';
 import { useAuthStore } from '@/features/auth/store/auth.store';
@@ -19,36 +10,16 @@ import { subscribeToTable, unsubscribe } from '@/utils/supabase/realtime';
 import { callService } from './call.service';
 import { CallEngine } from './call-engine';
 import {
-  mapCallRow,
-  type CallPeer,
-  type CallPhase,
-  type CallSession,
-  type CallType,
-  type DbCallSessionRow,
+  mapCallRow, type CallPeer, type CallPhase, type CallSession, type DbCallSessionRow,
 } from './types';
 import CallOverlays from './CallProvider/CallOverlays';
 import { createCallEngine } from './CallProvider/createCallEngine';
 import { createLifecycleSubscription } from './CallProvider/createLifecycleSubscription';
+import { CallContext, type CallContextValue, type StartCallArgs } from './CallProvider/CallContext';
+import { useIncomingCalls } from './CallProvider/useIncomingCalls';
+export { useCalls } from './CallProvider/CallContext';
 
 const RING_TIMEOUT_MS = 30_000;
-
-interface StartCallArgs {
-  conversationId: string;
-  peer: CallPeer;
-  callType: CallType;
-}
-
-interface CallContextValue {
-  phase: CallPhase;
-  isBusy: boolean;
-  startCall: (args: StartCallArgs) => void;
-}
-
-const CallContext = createContext<CallContextValue | null>(null);
-
-export function useCalls(): CallContextValue {
-  return useContext(CallContext) ?? { phase: 'idle', isBusy: false, startCall: () => {} };
-}
 
 export function CallProvider({ children }: { children: ReactNode }) {
   const t = useTranslations('chat.call');
@@ -65,7 +36,6 @@ export function CallProvider({ children }: { children: ReactNode }) {
   // Refs mirror state for use inside long-lived subscription callbacks.
   const phaseRef = useRef<CallPhase>('idle');
   const callRef = useRef<CallSession | null>(null);
-  const peerRef = useRef<CallPeer | null>(null);
   const engineRef = useRef<CallEngine | null>(null);
   const lifecycleRef = useRef<ReturnType<typeof subscribeToTable> | null>(null);
   const ringTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -78,11 +48,6 @@ export function CallProvider({ children }: { children: ReactNode }) {
     callRef.current = c;
     setCall(c);
   };
-  const setPeerBoth = (p: CallPeer | null) => {
-    peerRef.current = p;
-    setPeer(p);
-  };
-
   const resetState = () => {
     if (lifecycleRef.current) unsubscribe(lifecycleRef.current);
     lifecycleRef.current = null;
@@ -90,7 +55,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
     ringTimerRef.current = null;
     engineRef.current = null;
     setCallBoth(null);
-    setPeerBoth(null);
+    setPeer(null);
     setPhaseBoth('idle');
     setLocalStream(null);
     setRemoteStream(null);
@@ -177,7 +142,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
       return;
     }
     setCallBoth(session);
-    setPeerBoth(target);
+    setPeer(target);
     setMicOn(true);
     setCamOn(callType === 'video');
     setPhaseBoth('outgoing');
@@ -213,25 +178,8 @@ export function CallProvider({ children }: { children: ReactNode }) {
     await peerEnded(null);
   };
 
-  // Incoming-call listener: any `ringing` row addressed to me.
-  useEffect(() => {
-    if (!myId) return;
-    const channel = subscribeToTable<DbCallSessionRow>({
-      channel: `calls:incoming:${myId}`,
-      table: 'call_sessions',
-      filter: `callee_id=eq.${myId}`,
-      events: ['INSERT'],
-      onChange: (p) => void onIncoming(p.new as DbCallSessionRow),
-    });
-    return () => {
-      unsubscribe(channel);
-      void engineRef.current?.close(false);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [myId]);
-
   const onIncoming = async (row: DbCallSessionRow) => {
-    if (!row?.id || row.status !== 'ringing') return;
+    if (!myId || !row?.id || row.status !== 'ringing') return;
     if (row.callee_id !== myId || row.caller_id === myId) return;
     if (phaseRef.current !== 'idle') {
       callService.updateCall(row.conversation_id, row.id, 'decline', 'busy').catch(() => {});
@@ -239,20 +187,25 @@ export function CallProvider({ children }: { children: ReactNode }) {
     }
     const session = mapCallRow(row);
     setCallBoth(session);
-    setPeerBoth({ id: session.callerId, name: t('incomingVideoCall'), avatar: '' });
+    setPeer({ id: session.callerId, name: t('incomingVideoCall'), avatar: '' });
     setMicOn(true);
     setCamOn(session.callType === 'video');
     setPhaseBoth('incoming');
     subscribeLifecycle(session.id);
     try {
-      const d = await loadConversationDisplay(session.conversationId, myId as string, null);
+      const d = await loadConversationDisplay(session.conversationId, myId, null);
       if (callRef.current?.id === session.id) {
-        setPeerBoth({ id: session.callerId, name: d.name, avatar: d.avatar });
+        setPeer({ id: session.callerId, name: d.name, avatar: d.avatar });
       }
     } catch {
       /* keep fallback label */
     }
   };
+
+  useIncomingCalls(myId, onIncoming, () => {
+    void engineRef.current?.close(false);
+    resetState();
+  });
 
   const toggleMic = () => {
     setMicOn((prev) => {

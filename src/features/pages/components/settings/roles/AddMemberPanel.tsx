@@ -35,22 +35,17 @@ export const AddMemberPanel: FC<AddMemberPanelProps> = ({ excludedUserIds, busy,
   // disparamos una petición por pulsación.
   useEffect(() => {
     const q = query.trim();
-    if (q.length < MIN_QUERY) {
-      setHits([]);
-      setSearching(false);
-      return;
-    }
+    if (q.length < MIN_QUERY) return;
 
     const controller = new AbortController();
     const timer = setTimeout(async () => {
-      setSearching(true);
       try {
         const res = await fetch(`/api/search/users?q=${encodeURIComponent(q)}&limit=8`, {
           signal: controller.signal,
         });
         if (!res.ok) throw new Error(String(res.status));
         const json = (await res.json()) as { results?: UserHit[] };
-        setHits(json.results ?? []);
+        if (!controller.signal.aborted) setHits(json.results ?? []);
       } catch {
         if (!controller.signal.aborted) setHits([]);
       } finally {
@@ -74,7 +69,12 @@ export const AddMemberPanel: FC<AddMemberPanelProps> = ({ excludedUserIds, busy,
           <input
             type="text"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              const next = e.target.value;
+              setQuery(next);
+              setHits([]);
+              setSearching(next.trim().length >= MIN_QUERY);
+            }}
             placeholder={t('searchPlaceholder')}
             className="w-full pl-10 pr-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white"
           />

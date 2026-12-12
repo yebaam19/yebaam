@@ -1,38 +1,27 @@
 'use client';
 
 import type { LiveStream } from '../services/live-stream-list.types';
-import { useEffect, useState } from 'react';
-import { useTranslations } from 'next-intl';
-import { getAxiosInstance } from '@/lib/http/legacy-client';
-import { VideoCameraIcon, UserGroupIcon } from '@/components/icons/heroicons-shim';
-import { SignalIcon } from '@/components/icons/heroicons-shim';
-import { cn } from '@/lib/utils';
-
-const axios = getAxiosInstance();
+import { useEffect } from 'react';
+import { useLocalQuery } from '@/lib/hooks/useFetch';
+import { liveStreamService } from '../services/live-stream.service';
+import { VideoCameraIcon, SignalIcon } from '@/components/icons/heroicons-shim';
 
 export default function ActiveStreamsBar() {
-  const [streams, setStreams] = useState<LiveStream[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data, refetch, isLoading } = useLocalQuery('active-streams', () => liveStreamService.getActiveStreams());
+  const streams = data?.streams ?? [];
+  const loading = !data && isLoading;
 
   useEffect(() => {
-    fetchActiveStreams();
-    
-    // Actualizar cada 30 segundos
-    const interval = setInterval(fetchActiveStreams, 30000);
-    return () => clearInterval(interval);
-  }, []);
-
-  const fetchActiveStreams = async () => {
-    try {
-      const response = await axios.get<{ streams: LiveStream[] }>('/live-streams/active');
-      console.log(' [ActiveStreams] Streams activos:', response.data);
-      setStreams(response.data.streams || []);
-    } catch (error) {
-      console.error('Error fetching active streams:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
+    const refresh = () => {
+      if (!document.hidden && !isLoading) void refetch();
+    };
+    const interval = setInterval(refresh, 30_000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [isLoading, refetch]);
 
   const handleStreamClick = (stream: LiveStream) => {
     // TODO: Abrir modal de visualización de stream

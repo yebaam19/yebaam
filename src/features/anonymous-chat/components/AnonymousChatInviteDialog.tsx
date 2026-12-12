@@ -21,7 +21,11 @@ interface AnonymousChatInviteDialogProps {
 
 type Phase = 'compose' | 'waiting' | 'rejected';
 
-export default function AnonymousChatInviteDialog({
+export default function AnonymousChatInviteDialog(props: AnonymousChatInviteDialogProps) {
+  return props.open ? <InviteForm key={props.recipientId} {...props} /> : null;
+}
+
+function InviteForm({
   open,
   onClose,
   recipientId,
@@ -33,16 +37,6 @@ export default function AnonymousChatInviteDialog({
   const [phase, setPhase] = useState<Phase>('compose');
   const [sending, setSending] = useState(false);
   const [inviteId, setInviteId] = useState<string | null>(null);
-
-  // Reset whenever the dialog opens fresh.
-  useEffect(() => {
-    if (open) {
-      setNick('');
-      setPhase('compose');
-      setSending(false);
-      setInviteId(null);
-    }
-  }, [open]);
 
   // Requester side of the handshake: while waiting, listen for the recipient's
   // response ping (keyed on inviteId, never on their identity) and PULL the

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useEffectEvent } from 'react';
 import { 
   ServerIcon, 
   ArrowPathIcon, 
@@ -37,15 +37,15 @@ export default function ServerErrorPage({
     }
   };
 
-  // Auto-retry countdown
+  const retryOnTimeout = useEffectEvent(handleRetry);
   useEffect(() => {
-    if (countdown > 0) {
-      const timer = setTimeout(() => setCountdown(countdown - 1), 1000);
-      return () => clearTimeout(timer);
-    } else if (countdown === 0 && retrying) {
-      handleRetry();
-    }
-  }, [countdown, retrying]);
+    if (countdown <= 0) return;
+    const timer = setTimeout(() => {
+      setCountdown(countdown - 1);
+      if (countdown === 1) void retryOnTimeout();
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [countdown]);
 
   const startAutoRetry = () => {
     setCountdown(5);

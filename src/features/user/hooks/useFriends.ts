@@ -1,7 +1,8 @@
 import { getErrorMessage } from '@/features/friendships/store/friendships.helpers';
 import { useState, useCallback, useEffect, useRef } from 'react';
-import { friendsService, type Friend, type GetFriendsResponse } from '../services/friends.service';
+import { friendsService, type Friend } from '../services/friends.service';
 import { toast } from 'sonner';
+import { useLocalQuery } from '@/lib/hooks/useFetch';
 import { useSocket } from '@/providers/socket-provider';
 
 /**
@@ -11,8 +12,6 @@ export function useFriends() {
   const [friends, setFriends] = useState<Friend[]>([]);
   const [closeFriends, setCloseFriends] = useState<Friend[]>([]);
   const [total, setTotal] = useState(0);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<Error | null>(null);
   const { usersSocket } = useSocket();
   
   // Usar ref para evitar dependencias circulares
@@ -23,38 +22,22 @@ export function useFriends() {
     friendsRef.current = friends;
   }, [friends]);
 
-  // Cargar lista de amigos
-  const fetchFriends = useCallback(async () => {
-    try {
-      setIsLoading(true);
-      setError(null);
-      const data = await friendsService.getFriends();
-      
-      // Asegurar que no haya duplicados por friendId
-      const uniqueFriends = data.friends.reduce((acc, friend) => {
-        if (!acc.find(f => f.friendId === friend.friendId)) {
-          acc.push(friend);
-        }
-        return acc;
-      }, [] as Friend[]);
-      
-      const uniqueCloseFriends = data.closeFriends.reduce((acc, friend) => {
-        if (!acc.find(f => f.friendId === friend.friendId)) {
-          acc.push(friend);
-        }
-        return acc;
-      }, [] as Friend[]);
-      
-      setFriends(uniqueFriends);
-      setCloseFriends(uniqueCloseFriends);
-      setTotal(uniqueFriends.length);
-    } catch (error) {
-      setError(error as Error);
-      console.error('Error al cargar amigos:', error);
-    } finally {
-      setIsLoading(false);
-    }
-  }, []); // Sin dependencias para evitar recreación
+  const { refetch: fetchFriends, isLoading, error } = useLocalQuery('friends', () => friendsService.getFriends(), {
+    onSuccess(data) {
+      const unique = (rows: Friend[]) => {
+        const seen = new Set<string>();
+        return rows.filter(row => {
+          if (seen.has(row.friendId)) return false;
+          seen.add(row.friendId);
+          return true;
+        });
+      };
+      const next = unique(data.friends);
+      setFriends(next);
+      setCloseFriends(unique(data.closeFriends));
+      setTotal(next.length);
+    },
+  });
 
   // Marcar/desmarcar como amigo cercano
   const toggleCloseFriend = useCallback(async (friendId: string) => {
@@ -175,29 +158,7 @@ export function useFriends() {
         duration: 5000,
       });
       
-      console.log(' [useFriends] Recargando lista de amigos...');
-      // Recargar la lista de amigos
-      friendsService.getFriends().then(response => {
-        const uniqueFriends = response.friends.reduce((acc, friend) => {
-          if (!acc.find(f => f.friendId === friend.friendId)) {
-            acc.push(friend);
-          }
-          return acc;
-        }, [] as Friend[]);
-        
-        const uniqueCloseFriends = response.closeFriends.reduce((acc, friend) => {
-          if (!acc.find(f => f.friendId === friend.friendId)) {
-            acc.push(friend);
-          }
-          return acc;
-        }, [] as Friend[]);
-        
-        setFriends(uniqueFriends);
-        setCloseFriends(uniqueCloseFriends);
-        setTotal(uniqueFriends.length);
-        
-
-      }).catch(console.error);
+      void fetchFriends();
     };
 
     // Registrar listeners
@@ -210,19 +171,14 @@ export function useFriends() {
       usersSocket.off('friend_removed', handleFriendRemoved);
       usersSocket.off('friend_request_accepted', handleFriendRequestAccepted);
     };
-  }, [usersSocket]); // Solo depende de usersSocket
-
-  // Cargar datos iniciales
-  useEffect(() => {
-    fetchFriends();
-  }, [fetchFriends]);
+  }, [usersSocket, fetchFriends]);
 
   return {
     friends,
     closeFriends,
     total,
     isLoading,
-    error,
+    error: error ?? null,
     toggleCloseFriend,
     removeFriend,
     refetch: fetchFriends,

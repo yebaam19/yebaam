@@ -17,7 +17,11 @@ interface UserFriendsProps {
   isOwnProfile: boolean;
 }
 
-export default function UserFriends({ userId, isOwnProfile }: UserFriendsProps) {
+export default function UserFriends(props: UserFriendsProps) {
+  return <FriendsList key={props.userId} {...props} />
+}
+
+function FriendsList({ userId, isOwnProfile }: UserFriendsProps) {
   const t = useTranslations('profile.friends');
   const ownFriends = useFriendshipsStore((state) => state.friends);
   const ownLoading = useFriendshipsStore((state) => state.isLoading);
@@ -29,7 +33,6 @@ export default function UserFriends({ userId, isOwnProfile }: UserFriendsProps) 
   useEffect(() => {
     if (isOwnProfile) return;
     let cancelled = false;
-    setOtherLoading(true);
     (async () => {
       try {
         const result = await friendshipsService.getFriendsOf(userId);

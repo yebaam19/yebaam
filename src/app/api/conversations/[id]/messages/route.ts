@@ -65,6 +65,23 @@ export async function GET(
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
+  const messageFields = 'id,conversation_id,sender_id,content,media,status,reply_to_id,is_deleted,edited_at,created_at,updated_at';
+  if (recent) {
+    const { data: room, error } = await client
+      .from('conversations')
+      .select(`membership:conversation_participants!inner(user_id),messages(${messageFields})`)
+      .eq('id', conversationId)
+      .eq('membership.user_id', viewerId)
+      .order('created_at', { referencedTable: 'messages', ascending: false })
+      .limit(50, { referencedTable: 'messages' })
+      .maybeSingle();
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    if (!room) {
+      return NextResponse.json({ error: 'Not a participant in this conversation' }, { status: 403 });
+    }
+    return NextResponse.json({ success: true, data: (room.messages as MessageRow[]).map(mapMessage) });
+  }
+
   // Reject lookups by arbitrary UUID: without this, `/chat/<userId>` was treated as a
   // conversation id when the messages query returned zero rows under RLS, breaking sends.
   const { data: membership, error: memberErr } = await client
@@ -88,18 +105,16 @@ export async function GET(
   // a "Mensaje eliminado" tombstone (Facebook-style) that survives reloads.
   const history = client
     .from('messages')
-    .select('id,conversation_id,sender_id,content,media,status,reply_to_id,is_deleted,edited_at,created_at,updated_at',
-      recent ? {} : { count: 'exact' })
+    .select(messageFields, { count: 'exact' })
     .eq('conversation_id', conversationId)
     .order('created_at', { ascending: false });
-  const { data, error, count } = await (recent ? history.limit(50) : history.range(offset, offset + limit - 1));
+  const { data, error, count } = await history.range(offset, offset + limit - 1);
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
   const messages = ((data ?? []) as MessageRow[]).map(mapMessage);
-  if (recent) return NextResponse.json({ success: true, data: messages });
   const total = typeof count === 'number' ? count : messages.length;
 
   return NextResponse.json({

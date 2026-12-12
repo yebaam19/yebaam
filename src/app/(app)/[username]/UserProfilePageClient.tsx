@@ -40,20 +40,12 @@ export default function UserProfilePageClient({ username }: UserProfilePageClien
   const isCreateModalOpen = usePostStore((s) => s.isCreateModalOpen);
   const isEditModalOpen = usePostStore((s) => s.isEditModalOpen);
 
-  const initialTab = (() => {
-    const t = searchParams?.get('tab');
-    return isValidTab(t) ? t : 'publicaciones';
-  })();
-  const [activeTab, setActiveTab] = useState<TabType>(initialTab);
-
-  // Sync state when ?tab= changes (e.g. via in-page links from sidebar).
-  useEffect(() => {
-    const t = searchParams?.get('tab');
-    if (isValidTab(t) && t !== activeTab) {
-      setActiveTab(t);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams]);
+  const tab = searchParams?.get('tab');
+  const initialTab = isValidTab(tab) ? tab : 'publicaciones';
+  const [selection, setSelection] = useState<{ source: string; tab: TabType }>({ source: initialTab, tab: initialTab });
+  if (selection.source !== initialTab) setSelection({ source: initialTab, tab: initialTab });
+  const activeTab = selection.tab;
+  const setActiveTab = (next: TabType) => setSelection({ source: initialTab, tab: next });
 
   // Lista de rutas reservadas que no son usernames
   const RESERVED_ROUTES = ['notifications', 'feed', 'settings', 'messages', 'search', 'explore'];

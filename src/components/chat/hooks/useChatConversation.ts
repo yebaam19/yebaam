@@ -40,13 +40,14 @@ export function useChatConversation({ contactId, conversationId: explicitConvId 
 
   const { markConversationAsOpen, markConversationAsClosed } = useChatNotifications();
 
-  useEffect(() => {
+  if (loadedIdentity !== identity) {
     setLoadedIdentity(identity);
-    const initialId = explicitConvId ?? conversationCache.getConvId(contactId);
-    const initialMessages = initialId ? conversationCache.getMessages(initialId) : null;
-    setConversationId(initialId);
-    setMessages(initialMessages ?? []);
-    setIsLoadingMessages(initialMessages === null);
+    setConversationId(cachedConvId);
+    setMessages(cachedMessages ?? []);
+    setIsLoadingMessages(cachedMessages === null);
+  }
+
+  useEffect(() => {
     if (!contactId || !user?.id) return;
     let isMounted = true;
     let channel: ReturnType<typeof subscribeToTable> | null = null;

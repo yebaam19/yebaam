@@ -15,7 +15,7 @@ import { chatHrefForConversation } from '@/features/chat/lib/chatHrefForConversa
 import { ConversationType, type Conversation } from '@/features/chat/types';
 import { useIsXl } from '@/lib/hooks/useIsXl';
 import { uploadService } from '@/lib/service/upload.service';
-import { supabase } from '@/utils/supabase/client';
+import { useMessageSearch } from './NewMessageDialog/useMessageSearch';
 import { type SearchResult } from './NewMessageDialog/UserRow';
 import SearchField from './NewMessageDialog/SearchField';
 import ResultsList from './NewMessageDialog/ResultsList';
@@ -31,25 +31,32 @@ interface NewMessageDialogProps {
   initialPeer?: { id: string; name: string; avatar?: string };
 }
 
-const SEARCH_DEBOUNCE_MS = 250;
+export default function NewMessageDialog(props: NewMessageDialogProps) {
+  const viewer = useAuthStore(state => state.user?.id);
+  return props.open ? <MessageForm key={`${viewer}:${props.initialPeer?.id}`} {...props} /> : null;
+}
 
-export default function NewMessageDialog({ open, onClose, openInBubble = false, initialPeer }: NewMessageDialogProps) {
+function MessageForm({ open, onClose, openInBubble = false, initialPeer }: NewMessageDialogProps) {
   const t = useTranslations('chat.newMessage');
   const router = useRouter();
   const isXl = useIsXl();
   const [query, setQuery] = useState('');
-  const [debouncedQuery, setDebouncedQuery] = useState('');
-  const [remoteResults, setRemoteResults] = useState<SearchResult[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
   const [pendingId, setPendingId] = useState<string | null>(null);
-  const [selected, setSelected] = useState<Map<string, SearchResult>>(new Map());
+  const [selected, setSelected] = useState(() => {
+    const peers = new Map<string, SearchResult>();
+    if (initialPeer) peers.set(initialPeer.id, {
+      id: initialPeer.id, username: '', firstName: initialPeer.name,
+      lastName: '', avatar: initialPeer.avatar, isFriend: true,
+    });
+    return peers;
+  });
   const [groupName, setGroupName] = useState('');
   const [photo, setPhoto] = useState<{ id: string; url: string } | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const currentUserId = useAuthStore((state) => state.user?.id ?? null);
-  const friends = useFriendshipsStore((state) => state.friends);
+  const { filteredFriends, remoteResults, debouncedQuery, isSearching } = useMessageSearch(query, currentUserId);
   const fetchFriends = useFriendshipsStore((state) => state.fetchFriends);
   const addConversation = useChatStore((state) => state.addConversation);
   const openBubble = useChatStore((state) => state.openBubble);
@@ -57,108 +64,6 @@ export default function NewMessageDialog({ open, onClose, openInBubble = false, 
   useEffect(() => {
     if (open) void fetchFriends();
   }, [open, fetchFriends]);
-
-  useEffect(() => {
-    if (!open) {
-      setQuery('');
-      setRemoteResults([]);
-      setPendingId(null);
-      setSelected(new Map());
-      setGroupName('');
-      setPhoto(null);
-      setIsUploading(false);
-      setIsSubmitting(false);
-    }
-  }, [open]);
-
-  // Pre-select the seeding peer when opened from a 1:1 bubble's "Crear grupo".
-  const initialPeerId = initialPeer?.id;
-  useEffect(() => {
-    if (open && initialPeer) {
-      setSelected(
-        new Map([
-          [
-            initialPeer.id,
-            {
-              id: initialPeer.id,
-              username: '',
-              firstName: initialPeer.name,
-              lastName: '',
-              avatar: initialPeer.avatar,
-              isFriend: true,
-            },
-          ],
-        ]),
-      );
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, initialPeerId]);
-
-  useEffect(() => {
-    const handle = setTimeout(() => setDebouncedQuery(query.trim()), SEARCH_DEBOUNCE_MS);
-    return () => clearTimeout(handle);
-  }, [query]);
-
-  const friendResults = useMemo<SearchResult[]>(
-    () =>
-      friends.map((f) => ({
-        id: f.friendId,
-        username: f.username ?? '',
-        firstName: f.firstName ?? '',
-        lastName: f.lastName ?? '',
-        avatar: f.avatar,
-        isFriend: true,
-      })),
-    [friends],
-  );
-
-  const filteredFriends = useMemo<SearchResult[]>(() => {
-    if (!debouncedQuery) return friendResults;
-    const needle = debouncedQuery.toLowerCase();
-    return friendResults.filter((f) => {
-      const name = `${f.firstName} ${f.lastName}`.toLowerCase();
-      return name.includes(needle) || f.username.toLowerCase().includes(needle);
-    });
-  }, [friendResults, debouncedQuery]);
-
-  useEffect(() => {
-    if (!debouncedQuery || debouncedQuery.length < 2) {
-      setRemoteResults([]);
-      return;
-    }
-    let cancelled = false;
-    setIsSearching(true);
-    (async () => {
-      const friendIds = new Set(friendResults.map((f) => f.id));
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('id, username, first_name, last_name, avatar_url')
-        .or(`username.ilike.%${debouncedQuery}%,first_name.ilike.%${debouncedQuery}%,last_name.ilike.%${debouncedQuery}%`)
-        .limit(10);
-      if (cancelled) return;
-      if (error) {
-        console.warn('[NewMessageDialog] profile search failed', error);
-        setRemoteResults([]);
-      } else {
-        type ProfileRow = { id: string; username: string | null; first_name: string | null; last_name: string | null; avatar_url: string | null };
-        const rows = ((data ?? []) as ProfileRow[]).filter((row) => row.id !== currentUserId && !friendIds.has(row.id));
-        setRemoteResults(
-          rows.map((row) => ({
-            id: row.id,
-            username: row.username ?? '',
-            firstName: row.first_name ?? '',
-            lastName: row.last_name ?? '',
-            avatar: row.avatar_url ?? undefined,
-            isFriend: false,
-          })),
-        );
-      }
-      setIsSearching(false);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [debouncedQuery, currentUserId, friendResults]);
 
   const toggleFriend = (user: SearchResult) => {
     setSelected((prev) => {
