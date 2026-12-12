@@ -20,7 +20,7 @@ export function LoginForm({ showForgotPassword = true }: LoginFormProps) {
   const router = useRouter()
   const t = useTranslations('auth')
   const searchParams = useSearchParams()
-  const { login, isLoading, error } = useAuthStore()
+  const { login, isLoading } = useAuthStore()
 
   // Pre-fill email if coming from verification
   const initialEmail = searchParams.get('email') || (searchParams.get('verified') === 'true' ? getAuthEmail('login') : '')
@@ -28,8 +28,7 @@ export function LoginForm({ showForgotPassword = true }: LoginFormProps) {
   const reset = searchParams.get('reset') === 'true'
   const redirectTo = sanitizeRedirectPath(searchParams.get('redirect'))
 
-  const [identifier, setIdentifier] = useState(initialEmail)
-  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
   const [captchaToken, setCaptchaToken] = useState<string | null>(null)
   const turnstileRef = useRef<TurnstileWidgetHandle | null>(null)
   const submittingRef = useRef(false)
@@ -50,15 +49,6 @@ export function LoginForm({ showForgotPassword = true }: LoginFormProps) {
     }
   }, [reset, t])
 
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    const blocked = sessionStorage.getItem('auth:blocked')
-    if (blocked) {
-      toast.error(blocked)
-      sessionStorage.removeItem('auth:blocked')
-    }
-  }, [])
-
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     if (submittingRef.current || busy) return
@@ -68,12 +58,14 @@ export function LoginForm({ showForgotPassword = true }: LoginFormProps) {
       return
     }
 
+    const fields = new FormData(e.currentTarget)
+    setError('')
     submittingRef.current = true
     setIsSubmitting(true)
     try {
       await login({
-        email: identifier,
-        password,
+        email: String(fields.get('identifier') ?? '').trim(),
+        password: String(fields.get('password') ?? ''),
         captchaToken: captchaToken ?? undefined,
       }, () => router.prefetch(redirectTo as Route))
 
@@ -82,18 +74,18 @@ export function LoginForm({ showForgotPassword = true }: LoginFormProps) {
       startNavigation(() => router.push(redirectTo as Route))
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : ''
-      toast.error(message || t('login.genericError'))
+      setError(message || t('login.genericError'))
       // Turnstile tokens are single-use — refresh the widget so the user can retry.
-      setCaptchaToken(null)
       turnstileRef.current?.reset()
     } finally {
+      setCaptchaToken(null)
       submittingRef.current = false
       setIsSubmitting(false)
     }
   }
 
   return (
-    <form method="post" onSubmit={handleSubmit} aria-busy={busy} className="space-y-4">
+    <form method="post" onSubmit={handleSubmit} onInput={() => setError('')} aria-busy={busy} className="space-y-4">
       {/* Email */}
       <div>
         <label htmlFor="identifier" className="mb-2 block text-sm font-medium text-gray-700">
@@ -104,8 +96,7 @@ export function LoginForm({ showForgotPassword = true }: LoginFormProps) {
           id="identifier"
           name="identifier"
           autoComplete="username"
-          value={identifier}
-          onChange={(e) => setIdentifier(e.target.value)}
+          defaultValue={initialEmail}
           placeholder={t('login.emailPlaceholder')}
           required
           className="w-full rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-gray-900 transition-all placeholder:text-gray-400 focus:border-transparent focus:ring-2 focus:ring-green-600 focus:outline-none"
@@ -122,8 +113,6 @@ export function LoginForm({ showForgotPassword = true }: LoginFormProps) {
           id="password"
           name="password"
           autoComplete="current-password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
           placeholder={t('login.passwordPlaceholder')}
           required
           className="w-full rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-gray-900 transition-all placeholder:text-gray-400 focus:border-transparent focus:ring-2 focus:ring-green-600 focus:outline-none"
@@ -131,7 +120,7 @@ export function LoginForm({ showForgotPassword = true }: LoginFormProps) {
       </div>
 
       {/* Error Message */}
-      {error && <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-600">{error}</div>}
+      {error && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-600">{error}</div>}
 
       {/* Cloudflare Turnstile — verifies the request before hitting Supabase auth */}
       <TurnstileWidget

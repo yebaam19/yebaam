@@ -2,7 +2,7 @@
 
 import { Turnstile, type TurnstileInstance } from '@marsidev/react-turnstile'
 import { useTranslations } from 'next-intl'
-import { forwardRef, useImperativeHandle, useRef } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 
 interface TurnstileWidgetProps {
   onSuccess: (token: string) => void
@@ -22,9 +22,25 @@ export const TurnstileWidget = forwardRef<TurnstileWidgetHandle, TurnstileWidget
     const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY
     const innerRef = useRef<TurnstileInstance | null>(null)
 
-    useImperativeHandle(ref, () => ({
-      reset: () => innerRef.current?.reset(),
-    }))
+    const [status, setStatus] = useState<'loading' | 'ready' | 'blocked' | 'failed'>('loading')
+
+    useEffect(() => {
+      if (!siteKey?.trim() || status !== 'loading') return
+      const timer = window.setTimeout(() => setStatus('blocked'), 15000)
+      return () => window.clearTimeout(timer)
+    }, [siteKey, status])
+
+    function reset() {
+      setStatus('ready')
+      innerRef.current?.reset()
+    }
+
+    function fail(reason: string) {
+      setStatus('failed')
+      onError?.(reason)
+    }
+
+    useImperativeHandle(ref, () => ({ reset }))
 
     if (!siteKey?.trim()) {
       return (
@@ -41,15 +57,33 @@ export const TurnstileWidget = forwardRef<TurnstileWidgetHandle, TurnstileWidget
         <Turnstile
           ref={innerRef}
           siteKey={siteKey}
-          onSuccess={onSuccess}
+          onWidgetLoad={() => setStatus('ready')}
+          onSuccess={(token) => {
+            setStatus('ready')
+            onSuccess(token)
+          }}
           onExpire={onExpire}
-          onError={(err) => onError?.(typeof err === 'string' ? err : 'Error CAPTCHA')}
+          onError={fail}
+          onTimeout={() => fail('timeout')}
+          onUnsupported={() => fail('unsupported')}
           options={{
             action,
             theme: 'light',
             size: 'flexible',
           }}
         />
+        {(status === 'blocked' || status === 'failed') && (
+          <div role="alert" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            <p>{status === 'blocked' ? t('errors.verificationBlocked') : t('errors.turnstileRequired')}</p>
+            <button
+              type="button"
+              className="mt-1 font-semibold underline"
+              onClick={status === 'blocked' ? () => window.location.reload() : reset}
+            >
+              {status === 'blocked' ? t('errors.reloadPage') : t('errors.retryVerification')}
+            </button>
+          </div>
+        )}
       </div>
     )
   },

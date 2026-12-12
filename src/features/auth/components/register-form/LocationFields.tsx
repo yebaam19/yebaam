@@ -80,9 +80,10 @@ export function LocationFields({ country, state, city, onChange }: LocationField
 
   return (
     <div>
-      <label className="mb-2 block text-xs font-medium text-gray-600">{t('signup.countryLabel')}</label>
+      <label htmlFor="country" className="mb-2 block text-xs font-medium text-gray-600">{t('signup.countryLabel')}</label>
       <div className="space-y-3">
         <select
+          id="country"
           name="country"
           value={country || 'CO'}
           onChange={handleCountryChange}
@@ -96,12 +97,13 @@ export function LocationFields({ country, state, city, onChange }: LocationField
           ))}
         </select>
 
-        <label className="mb-2 block text-xs font-medium text-gray-600">
+        <label htmlFor="state" className="mb-2 block text-xs font-medium text-gray-600">
           {noStatesAvailable ? t('signup.stateLabelRegion') : t('signup.stateLabelDepartment')}
         </label>
         {noStatesAvailable ? (
           <input
             type="text"
+            id="state"
             name="state"
             value={state}
             onChange={onChange}
@@ -111,6 +113,7 @@ export function LocationFields({ country, state, city, onChange }: LocationField
           />
         ) : (
           <select
+            id="state"
             name="state"
             value={state}
             onChange={handleStateChange}
@@ -129,10 +132,11 @@ export function LocationFields({ country, state, city, onChange }: LocationField
           </select>
         )}
 
-        <label className="mb-2 block text-xs font-medium text-gray-600">{t('signup.cityLabel')}</label>
+        <label htmlFor="city" className="mb-2 block text-xs font-medium text-gray-600">{t('signup.cityLabel')}</label>
         {noStatesAvailable || noCitiesAvailable ? (
           <input
             type="text"
+            id="city"
             name="city"
             value={city}
             onChange={onChange}
@@ -142,6 +146,7 @@ export function LocationFields({ country, state, city, onChange }: LocationField
           />
         ) : (
           <select
+            id="city"
             name="city"
             value={city}
             onChange={onChange}

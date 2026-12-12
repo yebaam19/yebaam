@@ -10,12 +10,12 @@ import { validatePasswordPolicy } from '@/lib/auth/password-policy';
 import { sanitizeRedirectPath } from '@/lib/auth/safe-redirect';
 import { setAuthEmail } from '@/features/auth/services/auth-email-handoff';
 import { NameFields } from './NameFields';
-import { BirthDateFields } from './BirthDateFields';
+import { BirthDateFields, daysInMonth } from './BirthDateFields';
 import { GenderField } from './GenderField';
 import { LocationFields } from './LocationFields';
 import { OccupationField } from './OccupationField';
 import { CredentialsFields } from './CredentialsFields';
-import { isOccupationSlug, type OccupationSlug } from '../../constants/occupations';
+import { isOccupationSlug } from '../../constants/occupations';
 
 export function RegisterForm({ termsVersion }: { termsVersion: string }) {
   const router = useRouter();
@@ -25,17 +25,14 @@ export function RegisterForm({ termsVersion }: { termsVersion: string }) {
   // shared /umbral link). Threaded through /verify-email into /login, which
   // already honors ?redirect after sign-in.
   const redirectParam = searchParams.get('redirect');
-  const { register, isLoading, error } = useAuthStore();
+  const { register, isLoading } = useAuthStore();
+  const [error, setError] = useState('');
+  const submitting = useRef(false);
 
   // Estado del formulario
   const [formData, setFormData] = useState({
-    email: '',
-    password: '',
-    confirmPassword: '',
     firstName: '',
-    secondName: '',
     lastName: '',
-    secondLastName: '',
     birthDay: '',
     birthMonth: '',
     birthYear: '',
@@ -51,85 +48,90 @@ export function RegisterForm({ termsVersion }: { termsVersion: string }) {
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value, type } = e.target;
-    setFormData(prev => ({
-      ...prev,
-      [name]: type === 'checkbox' ? (e.target as HTMLInputElement).checked : value,
-    }));
+    const field = type === 'checkbox' ? (e.target as HTMLInputElement).checked : value;
+    setFormData(prev => {
+      const next = { ...prev, [name]: field };
+      if (Number(next.birthDay) > daysInMonth(next.birthMonth, next.birthYear)) next.birthDay = '';
+      return next;
+    });
   };
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (submitting.current || isLoading) return;
+    const fields = new FormData(e.currentTarget);
+    const email = String(fields.get('email') ?? '').trim();
+    const password = String(fields.get('password') ?? '');
+    const gender = formData.gender.toUpperCase();
+    if (gender !== 'MALE' && gender !== 'FEMALE' && gender !== 'OTHER') {
+      setError(t('signup.errorSelectGender'));
+      return;
+    }
+    if (![formData.firstName, formData.lastName, formData.state, formData.city].every(v => v.trim())) {
+      setError(t('signup.errorIncompleteProfile'));
+      return;
+    }
 
     if (!formData.acceptedTerms) {
-      toast.error(t('signup.errorMustAcceptTerms'));
+      setError(t('signup.errorMustAcceptTerms'));
       return;
     }
 
     if (!isOccupationSlug(formData.occupation)) {
-      toast.error(t('signup.errorSelectOccupation'));
+      setError(t('signup.errorSelectOccupation'));
       return;
     }
 
-    if (formData.password !== formData.confirmPassword) {
-      toast.error(t('signup.errorPasswordsDoNotMatch'));
+    if (password !== fields.get('confirmPassword')) {
+      setError(t('signup.errorPasswordsDoNotMatch'));
       return;
     }
 
-    const passwordError = validatePasswordPolicy(formData.password);
-    if (passwordError) {
-      toast.error(passwordError);
+    if (validatePasswordPolicy(password)) {
+      setError(t('signup.passwordHint'));
       return;
     }
 
     if (!captchaToken) {
-      toast.error(t('errors.turnstileRequired'));
+      setError(t('errors.turnstileRequired'));
       return;
     }
 
+    submitting.current = true;
+    setError('');
     try {
-      // Formatear fecha de nacimiento en formato YYYY-MM-DD
-      const birthDate = `${formData.birthYear}-${formData.birthMonth.padStart(2, '0')}-${formData.birthDay.padStart(2, '0')}`;
-
-      // Convertir género al formato esperado por el backend
-      const genderMap: Record<string, 'MALE' | 'FEMALE' | 'OTHER'> = {
-        'female': 'FEMALE',
-        'male': 'MALE',
-        'other': 'OTHER'
-      };
-
-      const payload = {
-        email: formData.email,
-        password: formData.password,
-        firstName: formData.firstName,
-        lastName: formData.lastName,
-        birthDate,
-        gender: genderMap[formData.gender] || 'OTHER',
+      const { birthYear, birthMonth, birthDay } = formData;
+      await register({
+        email,
+        password,
+        firstName: formData.firstName.trim(),
+        lastName: formData.lastName.trim(),
+        birthDate: `${birthYear}-${birthMonth.padStart(2, '0')}-${birthDay.padStart(2, '0')}`,
+        gender,
         country: formData.country,
-        state: formData.state,
-        city: formData.city,
-        occupation: formData.occupation as OccupationSlug,
+        state: formData.state.trim(),
+        city: formData.city.trim(),
+        occupation: formData.occupation,
         acceptedTerms: formData.acceptedTerms,
         termsVersion,
-        secondName: formData.secondName || undefined,
-        secondLastName: formData.secondLastName || undefined,
-        captchaToken: captchaToken ?? undefined,
-      };
-
-      await register(payload);
+        captchaToken,
+      });
       toast.success(t('signup.successToast'));
-      setAuthEmail('verify', formData.email);
+      setAuthEmail('verify', email);
       const verifyParams = new URLSearchParams();
       if (redirectParam) verifyParams.set('redirect', sanitizeRedirectPath(redirectParam));
       router.push(verifyParams.size ? `/verify-email?${verifyParams}` : '/verify-email');
     } catch (err) {
-      toast.error((err instanceof Error && err.message) || t('signup.genericError'));
-      setCaptchaToken(null);
       turnstileRef.current?.reset();
+      setError((err instanceof Error && err.message) || t('signup.genericError'));
+    } finally {
+      setCaptchaToken(null);
+      submitting.current = false;
     }
   };
 
   return (
-    <form method="post" onSubmit={handleSubmit} className="space-y-4">
+    <form method="post" onSubmit={handleSubmit} onInput={() => setError('')} aria-busy={isLoading} className="space-y-4">
       {/* Nombres y Apellidos */}
       <NameFields
         firstName={formData.firstName}
@@ -157,12 +159,7 @@ export function RegisterForm({ termsVersion }: { termsVersion: string }) {
         onChange={handleChange}
       />
 
-      <CredentialsFields
-        email={formData.email}
-        password={formData.password}
-        confirmPassword={formData.confirmPassword}
-        onChange={handleChange}
-      />
+      <CredentialsFields />
 
       {/* Ubicación */}
       <LocationFields
@@ -206,7 +203,7 @@ export function RegisterForm({ termsVersion }: { termsVersion: string }) {
 
       {/* Error message */}
       {error && (
-        <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
+        <div role="alert" className="p-4 bg-red-50 border border-red-200 rounded-lg">
           <p className="text-sm text-red-700">{error}</p>
         </div>
       )}

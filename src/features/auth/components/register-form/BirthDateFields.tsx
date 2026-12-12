@@ -2,11 +2,17 @@
 
 import { useTranslations } from 'next-intl'
 
+const selectClassName = 'min-w-0 w-full appearance-auto rounded-lg border border-gray-200 bg-gray-50 bg-none px-1 py-3 text-gray-900 transition-all focus:border-transparent focus:ring-2 focus:ring-green-600 focus:outline-none sm:px-3'
+
 interface BirthDateFieldsProps {
   birthDay: string
   birthMonth: string
   birthYear: string
   onChange: (e: React.ChangeEvent<HTMLSelectElement>) => void
+}
+
+export function daysInMonth(month: string, year: string) {
+  return month ? new Date(Date.UTC(Number(year || 2000), Number(month), 0)).getUTCDate() : 31
 }
 
 export function BirthDateFields({ birthDay, birthMonth, birthYear, onChange }: BirthDateFieldsProps) {
@@ -28,18 +34,19 @@ export function BirthDateFields({ birthDay, birthMonth, birthYear, onChange }: B
   ]
 
   return (
-    <div>
-      <label className="mb-2 block text-xs font-medium text-gray-600">{t('signup.birthDateLabel')}</label>
-      <div className="grid grid-cols-3 gap-3">
+    <fieldset>
+      <legend className="mb-2 block text-xs font-medium text-gray-600">{t('signup.birthDateLabel')}</legend>
+      <div className="grid grid-cols-[1fr_2fr_1.3fr] gap-1 sm:gap-3">
         <select
           name="birthDay"
+          aria-label={t('signup.dayPlaceholder')}
           value={birthDay}
           onChange={onChange}
           required
-          className="w-full rounded-lg border border-gray-200 bg-gray-50 px-2 py-3 text-gray-900 transition-all focus:border-transparent focus:ring-2 focus:ring-green-600 focus:outline-none sm:px-3"
+          className={selectClassName}
         >
           <option value="">{t('signup.dayPlaceholder')}</option>
-          {Array.from({ length: 31 }, (_, i) => i + 1).map((day) => (
+          {Array.from({ length: daysInMonth(birthMonth, birthYear) }, (_, i) => i + 1).map((day) => (
             <option key={day} value={day}>
               {day}
             </option>
@@ -48,10 +55,11 @@ export function BirthDateFields({ birthDay, birthMonth, birthYear, onChange }: B
 
         <select
           name="birthMonth"
+          aria-label={t('signup.monthPlaceholder')}
           value={birthMonth}
           onChange={onChange}
           required
-          className="w-full rounded-lg border border-gray-200 bg-gray-50 px-2 py-3 text-gray-900 transition-all focus:border-transparent focus:ring-2 focus:ring-green-600 focus:outline-none sm:px-3"
+          className={selectClassName}
         >
           <option value="">{t('signup.monthPlaceholder')}</option>
           {months.map((m) => (
@@ -63,10 +71,11 @@ export function BirthDateFields({ birthDay, birthMonth, birthYear, onChange }: B
 
         <select
           name="birthYear"
+          aria-label={t('signup.yearPlaceholder')}
           value={birthYear}
           onChange={onChange}
           required
-          className="w-full rounded-lg border border-gray-200 bg-gray-50 px-2 py-3 text-gray-900 transition-all focus:border-transparent focus:ring-2 focus:ring-green-600 focus:outline-none sm:px-3"
+          className={selectClassName}
         >
           <option value="">{t('signup.yearPlaceholder')}</option>
           {Array.from({ length: 100 }, (_, i) => currentYear - i).map((year) => (
@@ -76,6 +85,6 @@ export function BirthDateFields({ birthDay, birthMonth, birthYear, onChange }: B
           ))}
         </select>
       </div>
-    </div>
+    </fieldset>
   )
 }

@@ -153,3 +153,18 @@ it('mounts the widget and allows local login without a token when the developmen
     vi.unstubAllEnvs();
   }
 });
+
+it('submits autofilled credentials without changing spaces in the password', async () => {
+  loginMock.mockReset().mockRejectedValueOnce(new Error('Error neutro'));
+  render(<LoginForm />);
+  fireEvent.click(screen.getByText('Completar CAPTCHA'));
+  const email = screen.getByLabelText<HTMLInputElement>('login.emailLabel');
+  email.value = 'user@example.com';
+  screen.getByLabelText<HTMLInputElement>('login.passwordLabel').value = ' Password123 ';
+  fireEvent.submit(email.form!);
+  expect(loginMock).toHaveBeenCalledWith(expect.objectContaining({
+    email: 'user@example.com', password: ' Password123 ',
+  }), expect.any(Function));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Error neutro');
+  expect(screen.getByText('login.submit')).toBeDisabled();
+});
