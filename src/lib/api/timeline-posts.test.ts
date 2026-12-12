@@ -82,6 +82,19 @@ describe('loadTimelinePosts', () => {
     expect(result.data[1].currentUserReaction).toBe('like');
   });
 
+  it('starts both reads together and keeps posts available when reactions need a retry', async () => {
+    const { client } = clientFor([row('own')]);
+    const profiles = Promise.withResolvers<Awaited<ReturnType<typeof loadProfilesForPosts>>>();
+    vi.mocked(loadProfilesForPosts).mockReturnValueOnce(profiles.promise);
+    vi.mocked(loadMyReactions).mockResolvedValueOnce(null);
+    const pending = loadTimelinePosts(client, 'viewer');
+    await vi.waitFor(() => expect(loadMyReactions).toHaveBeenCalledOnce());
+    profiles.resolve(new Map());
+    const result = await pending;
+    expect(result.reactionsLoaded).toBe(false);
+    expect(result.data).toHaveLength(1);
+  });
+
   it('fails closed on a visibility error instead of rendering unverified RPC rows', async () => {
     const error = { message: 'temporarily unavailable' };
     const { client } = clientFor([row('hidden')], null, error);

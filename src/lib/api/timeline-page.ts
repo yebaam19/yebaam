@@ -24,6 +24,7 @@ export async function loadTimelinePage(
   if (result.error) throw new Error('Unable to verify timeline visibility', { cause: result.error });
   const last = pageRows.at(-1);
   return {
+    reactionsLoaded: result.reactionsLoaded,
     posts: result.data as unknown as Post[],
     // Advance over scanned rows even when RLS removes some of this page.
     nextCursor: rows.length > pageSize && last ? { createdAt: last.created_at, id: last.id } : null,

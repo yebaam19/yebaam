@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useLayoutEffect } from 'react';
+import { useEffect } from 'react';
 import { usePostSocketEvents } from '../hooks/usePostSocketEvents';
 import { useReactionSocket, useReactionStore } from '@/app/(app)/feed/reacions';
 import { useAuth } from '@/features/auth';
@@ -18,7 +18,6 @@ interface FeedTimelineProps {
 
 export default function FeedTimeline({ initialPage }: FeedTimelineProps = {}) {
   const t = useTranslations('feed.timeline');
-  const initialPosts = initialPage?.posts;
   const query = useTimelinePosts(initialPage);
   const posts = query.data;
   const isLoading = posts.length === 0 && query.isLoading;
@@ -34,22 +33,9 @@ export default function FeedTimeline({ initialPage }: FeedTimelineProps = {}) {
   useReactionSocket();
 
   const { user } = useAuth();
-  const seedMyReactions = useReactionStore((s) => s.seedMyReactions);
   const fetchMyReactionsForPosts = useReactionStore((s) => s.fetchMyReactionsForPosts);
 
-  // The RSC already ships `post.currentUserReaction` for every initial post: seed
-  // the reaction store from it before paint (layout effect) so the Like buttons
-  // don't flash "not liked", and so the bulk fetch below has nothing to query.
-  useLayoutEffect(() => {
-    if (!user?.id || !initialPosts?.length) return;
-    seedMyReactions(
-      user.id,
-      initialPosts.map((p) => ({ postId: p.id, type: p.currentUserReaction ?? null })),
-    );
-  }, [user?.id, initialPosts, seedMyReactions]);
-
-  // Bulk-load my reaction for any visible post the seed didn't cover (posts that
-  // arrived through a client refetch) in one query; the store skips known ids.
+  // Only retry missing reactions, e.g. after a failed server lookup.
   const visibleIds = posts.length > 0 ? posts.map((p) => p.id).join(',') : '';
   useEffect(() => {
     if (!user?.id || !visibleIds) return;

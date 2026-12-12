@@ -2,12 +2,17 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { create } from 'zustand';
 import { useTimelinePosts } from '@/app/(app)/feed/post/hooks/useTimelinePosts';
+import { useReactionStore } from '@/app/(app)/feed/reacions/store/reaction.store';
+import { reactionService } from '@/app/(app)/feed/reacions/services/reaction.service';
 import { useAuthStore } from '@/features/auth/store/auth.store';
 import { clearCached, invalidate, updateCached } from '@/lib/hooks/cacheStore';
 import { fetchTimelinePage } from '@/app/(app)/feed/post/services/timeline.service';
 import type { TimelinePage } from '@/app/(app)/feed/post/interfaces/timeline.interfaces';
-import type { Post } from '@/app/(app)/feed/post/interfaces/post.interfaces';
+import { ReactionType, type Post } from '@/app/(app)/feed/post/interfaces/post.interfaces';
 
+vi.mock('@/app/(app)/feed/reacions/services/reaction.service', () => ({
+  reactionService: { getMyReactionsForPosts: vi.fn(async () => ({})) },
+}));
 vi.mock('@/features/auth/store/auth.store', () => ({ useAuthStore: create(() => ({ user: { id: 'viewer' } })) }));
 vi.mock('@/app/(app)/feed/post/services/timeline.service', () => ({ fetchTimelinePage: vi.fn() }));
 const fetchPage = vi.mocked(fetchTimelinePage);
@@ -17,6 +22,7 @@ const seed = () => ({ viewerId: 'viewer', posts: Array.from({ length: 20 }, (_, 
 
 beforeEach(() => {
   vi.clearAllMocks();
+  useReactionStore.setState({ myReactionsByPost: {} });
   clearCached('posts::timeline');
   clearCached('posts::timeline-pagination');
   useAuthStore.setState({ user: { id: 'viewer' } as never });
@@ -98,4 +104,21 @@ it('discards an older pagination response when a fresh server page replaces the 
   expect(hook.result.current.data.map((p) => p.id)).toEqual(['new-server-page']);
   expect(hook.result.current.hasMore).toBe(true);
   expect(hook.result.current.isFetching).toBe(false);
+});
+
+it('reuses server reactions on both pages and retries only an unverified page', async () => {
+  const initial = { ...seed(), reactionsLoaded: true };
+  const hook = renderHook(() => useTimelinePosts(initial));
+  fetchPage.mockResolvedValueOnce({
+    posts: [{ ...post('20'), currentUserReaction: ReactionType.LIKE }], reactionsLoaded: true, nextCursor: cursor,
+  });
+  await act(() => hook.result.current.loadMore());
+  const check = () => useReactionStore.getState().fetchMyReactionsForPosts(hook.result.current.data.map(p => p.id));
+  await check();
+  expect(reactionService.getMyReactionsForPosts).not.toHaveBeenCalled();
+  expect(useReactionStore.getState().myReactionsByPost['20']?.type).toBe('LIKE');
+  fetchPage.mockResolvedValueOnce({ posts: [post('21')], reactionsLoaded: false, nextCursor: null });
+  await act(() => hook.result.current.loadMore());
+  await check();
+  expect(reactionService.getMyReactionsForPosts).toHaveBeenCalledExactlyOnceWith(['21']);
 });

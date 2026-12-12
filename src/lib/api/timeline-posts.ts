@@ -1,10 +1,12 @@
 import 'server-only';
 import type { getServerClient } from '@/utils/supabase/server';
-import { loadMyReactions, loadProfilesForPosts, mapPost, type PostRow } from './posts';
+import { hydratePosts } from './hydrate-posts';
+import type { mapPost, PostRow } from './posts';
 
 type SessionClient = Awaited<ReturnType<typeof getServerClient>>;
 type TimelineResult = {
   data: ReturnType<typeof mapPost>[];
+  reactionsLoaded?: boolean;
   error: { message: string } | null;
 };
 
@@ -50,12 +52,5 @@ export async function hydrateTimelineRows(client: SessionClient, userId: string,
   const allowed = rows.filter((row) => visibleIds.has(row.id));
   if (!allowed.length) return { data: [], error: null };
 
-  const [profiles, reactions] = await Promise.all([
-    loadProfilesForPosts(client, allowed),
-    loadMyReactions(client, allowed.map((row) => row.id), userId),
-  ]);
-  return {
-    data: allowed.map((row) => mapPost(row, profiles, reactions.get(row.id) ?? null)),
-    error: null,
-  };
+  return { ...await hydratePosts(client, userId, allowed), error: null };
 }

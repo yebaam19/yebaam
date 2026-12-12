@@ -1,9 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { getServerClient } from '@/utils/supabase/server';
+import { hydratePosts } from '@/lib/api/hydrate-posts';
 import {
-  loadMyReactions,
-  loadProfilesForPosts,
-  mapPost,
   sanitizeMediaFilesForInsert,
   type PostRow,
 } from '@/lib/api/posts';
@@ -31,11 +29,10 @@ export async function GET(
   if (!data) return NextResponse.json({ error: 'Post not found' }, { status: 404 });
 
   const row = data as PostRow;
-  const profiles = await loadProfilesForPosts(client, [row]);
-  const myReactions = await loadMyReactions(client, [row.id], userId);
+  const { data: [post] } = await hydratePosts(client, userId, [row]);
   return NextResponse.json({
     success: true,
-    data: mapPost(row, profiles, myReactions.get(row.id) ?? null),
+    data: post,
   });
 }
 
@@ -80,11 +77,10 @@ export async function PATCH(
   }
 
   const row = data as PostRow;
-  const profiles = await loadProfilesForPosts(client, [row]);
-  const myReactions = await loadMyReactions(client, [row.id], userId);
+  const { data: [post] } = await hydratePosts(client, userId, [row]);
   return NextResponse.json({
     success: true,
-    data: mapPost(row, profiles, myReactions.get(row.id) ?? null),
+    data: post,
   });
 }
 

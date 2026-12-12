@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useReactionStore } from '../../reacions/store/reaction.store';
 import { useAuthStore } from '@/features/auth/store/auth.store';
 import { getCached, getVersion, setCached, subscribe } from '@/lib/hooks/cacheStore';
 import type { Post } from '../interfaces/post.interfaces';
@@ -18,6 +19,14 @@ const listen = (callback: () => void) => {
   const offMetadata = subscribe(META_KEY, callback);
   return () => { offPosts(); offMetadata(); };
 };
+
+function seedReactions(viewerId: string, page: TimelinePage) {
+  if (!page.reactionsLoaded || !page.posts.length) return;
+  useReactionStore.getState().seedMyReactions(
+    viewerId,
+    page.posts.map((post) => ({ postId: post.id, type: post.currentUserReaction })),
+  );
+}
 
 export function useTimelinePosts(initialPage?: TimelineSeed) {
   const viewerId = useAuthStore((state) => state.user?.id);
@@ -40,6 +49,7 @@ export function useTimelinePosts(initialPage?: TimelineSeed) {
     setPending(null);
     setError(null);
     setMoreError(null);
+    seedReactions(viewerId, initialPage);
     setCached<Metadata>(META_KEY, { viewerId, nextCursor: initialPage.nextCursor });
     setCached<Record>(KEY, { data: initialPage.posts, fetchedAt: Date.now() });
     seededPages.add(initialPage);
@@ -58,6 +68,7 @@ export function useTimelinePosts(initialPage?: TimelineSeed) {
     try {
       const page = await fetchTimelinePage(cursor, controller.signal);
       if (controller.signal.aborted || useAuthStore.getState().user?.id !== viewerId) return;
+      seedReactions(viewerId, page);
       const current = getCached<Record>(KEY)?.data ?? [];
       const ids = new Set(current.map((post) => post.id));
       const data = append ? [...current, ...page.posts.filter((post) => !ids.has(post.id))] : page.posts;

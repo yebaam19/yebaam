@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { getServerClient, getServerAccessToken } from '@/utils/supabase/server';
+import { hydratePosts } from '@/lib/api/hydrate-posts';
 import {
-  loadMyReactions,
   loadProfilesForPosts,
   mapPost,
   sanitizeMediaFilesForInsert,
@@ -148,13 +148,7 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  const profiles = await loadProfilesForPosts(client, rows);
-  const myReactions = await loadMyReactions(
-    client,
-    rows.map((r) => r.id),
-    userId
-  );
-  const posts = rows.map((r) => mapPost(r, profiles, myReactions.get(r.id) ?? null));
+  const { data: posts } = await hydratePosts(client, userId, rows);
 
   return NextResponse.json({ success: true, data: posts });
 }

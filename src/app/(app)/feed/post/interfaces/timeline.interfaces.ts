@@ -7,5 +7,6 @@ export interface TimelineCursor {
 
 export interface TimelinePage {
   posts: Post[];
+  reactionsLoaded?: boolean;
   nextCursor: TimelineCursor | null;
 }

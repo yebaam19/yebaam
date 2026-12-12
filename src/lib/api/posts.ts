@@ -231,13 +231,14 @@ export async function loadMyReactions(
   client: SupabaseClient,
   postIds: string[],
   userId: string | null
-): Promise<Map<string, string>> {
+): Promise<Map<string, string> | null> {
   if (!userId || postIds.length === 0) return new Map();
-  const { data } = await client
+  const { data, error } = await client
     .from('reactions')
     .select('post_id,type')
     .eq('user_id', userId)
     .in('post_id', postIds);
+  if (error) return null;
 
   const map = new Map<string, string>();
   for (const r of (data ?? []) as { post_id: string; type: string }[]) {
