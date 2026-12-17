@@ -6,7 +6,6 @@ const { from, publicFrom, results, queries } = vi.hoisted(() => ({
 }));
 vi.mock('@/utils/supabase/server', () => ({ getServerClient: async () => ({ from }) }));
 vi.mock('@/utils/supabase/public-server', () => ({ getPublicServerClient: () => ({ from: publicFrom }) }));
-vi.mock('next/cache', () => ({ unstable_cache: (fn: unknown) => fn }));
 vi.mock('react', () => ({ cache: (fn: unknown) => fn }));
 
 import { listLatestMusicMedia } from './music-media.server';
@@ -50,7 +49,7 @@ describe('music media association hydration', () => {
     expect(from.mock.calls.map(([table]) => table)).toEqual([
       'music_media', 'music_media_artists', 'music_media_albums', 'music_media_clubs',
     ]);
-    expect(publicFrom).toHaveBeenCalledExactlyOnceWith('music_media');
+    expect(publicFrom).not.toHaveBeenCalled();
     expect(queries.get('music_media_clubs')?.select)
       .toHaveBeenCalledWith('media_id, ref:clubs!inner(id, name, slug)');
     expect(queries.get('music_media_clubs')?.in).toHaveBeenCalledWith('media_id', ['media']);

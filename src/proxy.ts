@@ -30,9 +30,6 @@ const PUBLIC_ROUTES = [
   // Verification certificate: the artifact a QR code points to. Has to be
   // viewable by anyone (potential employer, friend) without an account.
   '/verification/certificate',
-  // Music archive: público abierto by design. /musica/subir adds its own
-  // server-side auth check inside the page component.
-  '/musica',
   // Cities Portal: public read by design (PDF spec, see foamy-singing-lemur).
   // Writes (follow, post, complaint) gate at the server-action layer via
   // requireUserId(); guests can browse the portal without an account.
@@ -71,7 +68,6 @@ const AUTH_ALLOWED_PUBLIC_ROUTES = [
   '/comunidades',
   '/foro',
   '/verification/certificate',
-  '/musica',
   '/cities',
   '/insignias',
   '/professional-services',
@@ -89,15 +85,12 @@ const AUTH_ALLOWED_PUBLIC_ROUTES = [
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
 
+  const isMusic = pathname === '/musica' || pathname.startsWith('/musica/')
+  const isMusicAdmin = pathname === '/admin/music' || pathname.startsWith('/admin/music/')
+
   // Music archive kill switch — when disabled, the whole module is hidden.
   // We rewrite to a synthetic 404 path so Next's not-found UI renders.
-  if (
-    !MUSIC_CLUB_ENABLED &&
-    (pathname === '/musica' ||
-      pathname.startsWith('/musica/') ||
-      pathname === '/admin/music' ||
-      pathname.startsWith('/admin/music/'))
-  ) {
+  if (!MUSIC_CLUB_ENABLED && (isMusic || isMusicAdmin)) {
     return NextResponse.rewrite(new URL('/_not-found', request.url))
   }
 
@@ -145,7 +138,7 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  const hasSession = Boolean(user)
+  const hasSession = Boolean(user) && !((isMusic || isMusicAdmin) && user?.isAnonymous)
 
   // `/` is a pure redirect target: signed-in users go to their feed, everyone
   // else to login. Handle it here, before any page renders, so we never
@@ -174,6 +167,8 @@ export async function proxy(request: NextRequest) {
     return redirectWithCookies(loginUrl, client)
   }
 
+  if (isMusic) return client.supabaseResponse
+
   const isAuthAllowedPublic =
     !isPrivateCityNewsRoute &&
     AUTH_ALLOWED_PUBLIC_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`))
@@ -182,7 +177,6 @@ export async function proxy(request: NextRequest) {
   // pages need platform-admin routing; delegated roles only affect /admin/**.
   if (hasSession && user && !isAuthAllowedPublic) {
     const isAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/')
-    const isMusicAdminRoute = pathname === '/admin/music' || pathname.startsWith('/admin/music/')
     const [{ data: adminRow }, { data: forumRoleRow }, { data: musicEditorRow }] = await Promise.all([
       supabase.from('platform_admins').select('user_id').eq('user_id', user.id).maybeSingle(),
       isAdminRoute ? supabase.from('forum_global_roles').select('role').eq('user_id', user.id).maybeSingle() : { data: null },
@@ -209,7 +203,7 @@ export async function proxy(request: NextRequest) {
       return redirectWithCookies(new URL('/feed', request.url), client)
     }
 
-    if (hasMusicAdminAccess && !hasForumAccess && isAdminRoute && !isMusicAdminRoute) {
+    if (hasMusicAdminAccess && !hasForumAccess && isAdminRoute && !isMusicAdmin) {
       return redirectWithCookies(new URL('/admin/music', request.url), client)
     }
   }
@@ -224,6 +218,8 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
+    '/musica/:path*',
+    '/admin/music/:path*',
     // Every matched request costs a local JWT verification (`getClaims()`)
     // plus 0–3 role queries depending on the route — so anything that isn't a
     // page must be excluded. (Before the `getClaims()` migration this was a

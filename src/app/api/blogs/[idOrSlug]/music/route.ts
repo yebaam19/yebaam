@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { getServerClient } from '@/utils/supabase/server';
+import { requireSession } from '@/features/music-archive/server/session.server';
+import { MUSIC_CLUB_ENABLED } from '@/features/music-archive/config';
 import { blogKey } from '@/lib/api/blogs';
 
 /** "Mi Música" tab — the catalog artist linked to this blog and their albums/tracks. */
@@ -8,7 +9,10 @@ export async function GET(
   context: { params: Promise<{ idOrSlug: string }> }
 ) {
   const { idOrSlug } = await context.params;
-  const client = await getServerClient();
+  if (!MUSIC_CLUB_ENABLED) return NextResponse.json({ error: 'No encontrado.' }, { status: 404 });
+  const session = await requireSession();
+  if (!session) return NextResponse.json({ error: 'Inicia sesión.' }, { status: 401 });
+  const { client } = session;
 
   const { data: blog } = await client
     .from('blogs')
@@ -86,6 +90,6 @@ export async function GET(
         })),
       })),
     },
-    { headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=600' } }
+    { headers: { 'Cache-Control': 'private, no-store' } }
   );
 }

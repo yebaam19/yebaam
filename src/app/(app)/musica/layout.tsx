@@ -10,9 +10,6 @@ import { MusicaSubNav } from '@/features/music-archive/components/MusicaSubNav'
 import { cn } from '@/lib/utils'
 import { useState } from 'react'
 
-/** Music archive shell. Mirrors `feed/layout.tsx` but stays public-accessible:
- *  anonymous visitors get the page without sidebars (público abierto), authed
- *  users get the same Sidebar + RightSidebar feed users see. */
 export default function MusicaLayout({ children }: { children: React.ReactNode }) {
   const { user } = useAuth()
   const { isCollapsed } = useSidebar()

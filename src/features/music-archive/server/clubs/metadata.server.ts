@@ -1,8 +1,6 @@
 import 'server-only';
 import { cache } from 'react';
-import { unstable_cache } from 'next/cache';
 import { getServerClient } from '@/utils/supabase/server';
-import { getPublicServerClient } from '@/utils/supabase/public-server';
 import { getCachedAuthUser } from '@/features/auth/actions/auth.actions';
 import {
   CLUB_SELECT,
@@ -27,7 +25,6 @@ export interface MusicClubRow {
   member_count: number;
 }
 
-/** Anonymous rows are safe to share; a signed-in viewer can see private clubs. */
 async function readMusicClubs(client: Awaited<ReturnType<typeof getServerClient>>): Promise<MusicClubRow[]> {
   const { data: clubs, error } = await client
     .from('clubs')
@@ -50,17 +47,11 @@ async function readMusicClubs(client: Awaited<ReturnType<typeof getServerClient>
     .sort((a, b) => b.album_count - a.album_count || a.name.localeCompare(b.name));
 }
 
-const loadPublicMusicClubs = unstable_cache(
-  async () => readMusicClubs(getPublicServerClient()),
-  ['public-music-clubs-v1'],
-  { revalidate: 60 },
-);
-
-/** Shared for anonymous crawlers; session/RLS-bound for signed-in viewers. */
 export const listMusicClubs = cache(async (): Promise<MusicClubRow[]> => {
   try {
     const viewer = await getCachedAuthUser();
-    return await (viewer ? readMusicClubs(await getServerClient()) : loadPublicMusicClubs());
+    if (!viewer) return [];
+    return await readMusicClubs(await getServerClient());
   } catch {
     return [];
   }

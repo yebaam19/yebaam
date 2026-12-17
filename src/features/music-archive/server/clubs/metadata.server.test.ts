@@ -35,11 +35,10 @@ beforeEach(() => {
 });
 
 describe('music club counts', () => {
-  it('shares only anonymous club rows without using the session client', async () => {
+  it('skips the club directory for guests', async () => {
     viewer.mockResolvedValue(null);
-    query.order.mockResolvedValue({ data: [club('public', 'Public')] });
-    expect((await listMusicClubs()).map((row) => row.id)).toEqual(['public']);
-    expect(publicFrom).toHaveBeenCalledExactlyOnceWith('clubs');
+    expect(await listMusicClubs()).toEqual([]);
+    expect(publicFrom).not.toHaveBeenCalled();
     expect(from).not.toHaveBeenCalled();
   });
 

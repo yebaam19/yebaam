@@ -25,28 +25,8 @@ export default function robots(): MetadataRoute.Robots {
     '/monitoring',
   ];
 
-  // Each filter links to combinations with the other active filters.
-  const excluded = [...privatePaths, '/musica?'];
-
   return {
-    rules: [
-      {
-        userAgent: '*',
-        allow: '/',
-        disallow: excluded,
-      },
-      {
-        userAgent: ['GPTBot', 'meta-externalagent', 'SERankingBacklinksBot'],
-        allow: '/',
-        disallow: [...excluded, '/musica$'],
-      },
-      {
-        userAgent: 'ClaudeBot',
-        allow: '/',
-        // Specific groups replace *, so retain its private-route exclusions.
-        disallow: [...excluded, '/musica$', '/musica/'],
-      },
-    ],
+    rules: [{ userAgent: '*', allow: '/', disallow: [...privatePaths, '/musica'] }],
     sitemap: `${siteUrl}/sitemap.xml`,
   };
 }

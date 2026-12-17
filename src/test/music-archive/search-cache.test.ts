@@ -47,10 +47,11 @@ it('shares the search cache path with autocomplete', async () => {
   expect(mocks.from).not.toHaveBeenCalled();
 });
 
-it('uses a separate anonymous scope only for a genuinely missing session', async () => {
+it('blocks guest searches before cache and database access', async () => {
   mocks.getUser.mockResolvedValue({ data: { user: null }, error: { name: 'AuthSessionMissingError', status: 400 } });
   await searchMusic('Bolero', 12);
-  expect(mocks.key).toHaveBeenCalledWith(null, 'bolero', 12);
+  expect(mocks.key).not.toHaveBeenCalled();
+  expect(mocks.from).not.toHaveBeenCalled();
 });
 
 it('does not read or fill a cache after an auth outage or invalid token', async () => {

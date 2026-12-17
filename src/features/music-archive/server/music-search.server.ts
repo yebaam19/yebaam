@@ -1,6 +1,6 @@
 import 'server-only';
 import { cache } from 'react';
-import { getServerClient } from '@/utils/supabase/server';
+import { requireSession } from './session.server';
 import { musicSearchCacheKey, readMusicSearchCache, writeMusicSearchCache } from '@/lib/cloudflare/music-cache';
 import type {
   MusicAlbumRow,
@@ -74,17 +74,14 @@ export const searchMusic = cache(
   async (q: string, limit = 12): Promise<MusicSearchResult> => {
     const trimmed = q.trim();
     if (trimmed.length < 2) return { artists: [], albums: [], tracks: [] };
-    const client = await getServerClient();
-    // Verify identity before reading a cache entry; never share caller-scoped RLS results.
+    const session = await requireSession();
+    if (!session) return { artists: [], albums: [], tracks: [] };
+    const { client, userId } = session;
     let cacheKey: string | null = null;
     if (process.env.MUSIC_CACHE_ORIGIN && process.env.MUSIC_CACHE_SECRET) {
-      const { data, error } = await client.auth.getUser();
-      const guest = error?.name === 'AuthSessionMissingError' && error.status === 400 && !data.user;
-      if (!error || guest) {
-        cacheKey = musicSearchCacheKey(data.user?.id ?? null, trimmed.toLowerCase(), limit);
-        const cached = await readMusicSearchCache<MusicSearchResult>(cacheKey);
-        if (cached) return cached;
-      }
+      cacheKey = musicSearchCacheKey(userId, trimmed.toLowerCase(), limit);
+      const cached = await readMusicSearchCache<MusicSearchResult>(cacheKey);
+      if (cached) return cached;
     }
     const pattern = `%${trimmed}%`;
 

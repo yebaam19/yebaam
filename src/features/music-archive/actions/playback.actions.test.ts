@@ -14,7 +14,7 @@ vi.mock('@/lib/cloudflare/r2', () => ({ getSignedFileUrl: mocks.getSignedFileUrl
 vi.mock('@/lib/cloudflare/music-cache', () => ({ musicCacheUrl: mocks.musicCacheUrl }));
 vi.mock('../config', () => ({ get MUSIC_CLUB_ENABLED() { return mocks.enabled; } }));
 
-import { getTrackPlayUrl } from './playback.actions';
+import { getTrackPlayUrl, incrementPlayCount } from './playback.actions';
 
 const trackId = '8b7cead5-609e-4e4e-ae2d-1a2181cb7d25';
 const viewerId = 'ce16b034-94d2-47c8-88d7-5d315e3a9016';
@@ -59,10 +59,17 @@ describe('getTrackPlayUrl', () => {
     expect(mocks.getServiceClient).not.toHaveBeenCalled();
   });
 
-  it.each([null, missingSession])('keeps public playback available without a session (%j)', async (error) => {
-    mocks.getUser.mockResolvedValue({ data: { user: null }, error });
-    expect(await getTrackPlayUrl(trackId)).toEqual({ ok: true, data: { ...signed, viewerId: null } });
-    expect(mocks.getSignedFileUrl).toHaveBeenCalledOnce();
+  it.each([
+    { user: null, error: null },
+    { user: null, error: missingSession },
+    { user: { id: viewerId, is_anonymous: true }, error: null },
+  ])('blocks unregistered playback and counts (%j)', async ({ user, error }) => {
+    mocks.getUser.mockResolvedValue({ data: { user }, error });
+    expect(await getTrackPlayUrl(trackId)).toEqual(failure);
+    await incrementPlayCount(trackId);
+    expect(mocks.from).not.toHaveBeenCalled();
+    expect(mocks.musicCacheUrl).not.toHaveBeenCalled();
+    expect(mocks.getSignedFileUrl).not.toHaveBeenCalled();
     expect(mocks.getServiceClient).not.toHaveBeenCalled();
   });
 

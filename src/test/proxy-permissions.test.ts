@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { proxy } from '@/proxy';
 
 const state = vi.hoisted(() => ({
-  user: { id: 'viewer' } as { id: string } | null,
+  user: { id: 'viewer' } as { id: string; isAnonymous?: boolean } | null,
   roles: new Set<string>(),
   failedTables: new Set<string>(),
   lookups: [] as Array<{ table: string; column: string; value: string }>,
@@ -101,9 +101,18 @@ describe('query budget and fresh permissions', () => {
   it.each(['/feed', '/admin/music', '/comunidades', '/musica'])('visitors read no role tables: %s', async (path) => {
     state.user = null;
     const response = await visit(path);
-    expect(response.status).toBe(['/comunidades', '/musica'].includes(path) ? 200 : 307);
+    expect(response.status).toBe(path === '/comunidades' ? 200 : 307);
     expect(state.lookups).toEqual([]);
   });
+
+  it.each(['/musica', '/musica/albumes/disco', '/musica/clubes/jazz/galeria', '/musica/buscar'])(
+    'requires registration for %s', async (path) => {
+      for (const user of [null, { id: 'guest', isAnonymous: true }]) {
+        state.user = user;
+        expectDestination(await visit(path), '/login?redirect=' + encodeURIComponent(path));
+      }
+    },
+  );
 
   it('rechecks revoked privileges on the next request', async () => {
     state.roles.add(music);

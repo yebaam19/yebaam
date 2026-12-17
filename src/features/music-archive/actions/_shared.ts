@@ -2,6 +2,7 @@ import { getServerClient, getServiceClient } from '@/utils/supabase/server'
 import { revalidatePath } from 'next/cache'
 import { after } from 'next/server'
 import 'server-only'
+import { requireSession } from '../server/session.server'
 import { hasMusicArchiveAdminAccess, requireMusicArchiveAdmin } from '../server/music-authorization.server'
 
 export type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string }
@@ -24,12 +25,7 @@ export async function revalidateClubMembers(clubId: string): Promise<void> {
   }
 }
 
-export async function requireSession(): Promise<Session | null> {
-  const client = await getServerClient()
-  const { data } = await client.auth.getUser()
-  if (!data.user) return null
-  return { userId: data.user.id, client }
-}
+export { requireSession }
 
 export async function adminGate(): Promise<{ ok: true; userId: string } | { ok: false; error: string }> {
   const admin = await requireMusicArchiveAdmin()
