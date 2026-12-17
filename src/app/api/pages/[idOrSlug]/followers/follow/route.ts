@@ -17,20 +17,6 @@ async function resolvePageId(
   return (data as { id: string } | null)?.id ?? null;
 }
 
-async function refreshFollowerCount(
-  client: Awaited<ReturnType<typeof getServerClient>>,
-  pageId: string
-) {
-  const { count } = await client
-    .from('page_followers')
-    .select('page_id', { count: 'exact', head: true })
-    .eq('page_id', pageId);
-  await client
-    .from('pages')
-    .update({ follower_count: count ?? 0 })
-    .eq('id', pageId);
-}
-
 export async function POST(
   _request: NextRequest,
   context: { params: Promise<{ idOrSlug: string }> }
@@ -59,7 +45,6 @@ export async function POST(
       .from('page_followers')
       .insert({ page_id: pageId, user_id: userId });
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-    await refreshFollowerCount(client, pageId);
     after(async () => {
       await notifyPageOwner({
         pageId,

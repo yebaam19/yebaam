@@ -44,7 +44,6 @@ type Viewer = {
   followingIds: Set<string>;
   teamRoles: Map<string, string>;
   owners: Map<string, ProfileLite>;
-  followerCounts: Map<string, number>;
   /** pageId → set of reaction types the viewer has active */
   viewerReactions: Map<string, Set<'recommend' | 'like'>>;
   /** public_chat_topics.id → slug (rooms live at /feed/chat-publico/[topicSlug]) */
@@ -69,7 +68,7 @@ export function mapPage(row: PageRow, viewer: Viewer) {
   const owner = viewer.owners.get(row.owner_id);
   const ownerName =
     [owner?.first_name, owner?.last_name].filter(Boolean).join(' ') || owner?.username || undefined;
-  const followerCount = viewer.followerCounts.get(row.id) ?? row.follower_count ?? 0;
+  const followerCount = row.follower_count ?? 0;
 
   // Privacidad por Defecto (Macro Reglamento Art. 2): ante privacy NULL asumimos
   // el estado MÁS restringido — nunca 'public' fail-open.
@@ -149,7 +148,6 @@ export async function loadPageContext(
     ownersRes,
     viewerFollowsRes,
     viewerTeamRes,
-    followerCountsRes,
     viewerReactionsRes,
     chatTopicsRes,
     foroSpacesRes,
@@ -174,9 +172,6 @@ export async function loadPageContext(
             .eq('user_id', viewerId)
             .in('page_id', pageIds)
         : Promise.resolve({ data: [] as Array<{ page_id: string; role: string }> }),
-      pageIds.length
-        ? client.from('page_followers').select('page_id').in('page_id', pageIds)
-        : Promise.resolve({ data: [] as Array<{ page_id: string }> }),
       viewerId && pageIds.length
         ? client
             .from('page_reactions')
@@ -212,11 +207,6 @@ export async function loadPageContext(
     teamRoles.set(t.page_id, t.role);
   }
 
-  const followerCounts = new Map<string, number>();
-  for (const f of (followerCountsRes.data ?? []) as Array<{ page_id: string }>) {
-    followerCounts.set(f.page_id, (followerCounts.get(f.page_id) ?? 0) + 1);
-  }
-
   const viewerReactions = new Map<string, Set<'recommend' | 'like'>>();
   for (const r of (viewerReactionsRes.data ?? []) as Array<{ page_id: string; type: string }>) {
     if (r.type !== 'recommend' && r.type !== 'like') continue;
@@ -250,7 +240,6 @@ export async function loadPageContext(
     followingIds,
     teamRoles,
     owners,
-    followerCounts,
     viewerReactions,
     chatTopicSlugs,
     foroSpaceSlugs,

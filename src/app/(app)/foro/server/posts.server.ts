@@ -89,7 +89,7 @@ async function loadAuthorMeta(ids: string[]): Promise<Map<string, {
   if (unique.length === 0) return map
   const client = await getServerClient()
   const [profilesRes, countsRes] = await Promise.all([
-    client.from('profiles').select('*').in('id', unique),
+    client.from('profiles').select('id, created_at, foro_signature').in('id', unique),
     client.rpc('forum_visible_post_counts', { p_author_ids: unique }),
   ])
   const counts = new Map<string, number>()
@@ -101,8 +101,8 @@ async function loadAuthorMeta(ids: string[]): Promise<Map<string, {
     map.set(id, {
       postCount: counts.get(id) ?? 0,
       joinedAt: (p.created_at as string | null) ?? null,
-      location: (p.location as string | null) ?? null,
-      signature: (p.foro_signature as string | null) ?? (p.signature as string | null) ?? null,
+      location: null,
+      signature: (p.foro_signature as string | null) ?? null,
     })
   }
   return map

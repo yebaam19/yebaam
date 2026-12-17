@@ -63,7 +63,7 @@ export async function requestBadge(input: {
   // not provably 18+ rather than collect a minor's documents unsupervised.
   if (badge.evidence_required) {
     const { data: requester, error: profileError } = await client
-      .from('profiles')
+      .rpc('my_private_profile')
       .select('birth_date')
       .eq('id', user.id)
       .maybeSingle()

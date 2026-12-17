@@ -80,7 +80,7 @@ async function fetchProfile(
   userId: string,
 ): Promise<Partial<ProfileRow> | null> {
   const { data, error } = await supabase
-    .from('profiles')
+    .rpc('my_private_profile')
     .select('id, username, first_name, middle_name, last_name, second_last_name, birth_date, gender, country, state, city, avatar_url, cover_photo_url, profile_completed, created_at')
     .eq('id', userId)
     .maybeSingle();

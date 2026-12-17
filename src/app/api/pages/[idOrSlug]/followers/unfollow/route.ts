@@ -40,14 +40,5 @@ export async function DELETE(
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-  const { count } = await client
-    .from('page_followers')
-    .select('page_id', { count: 'exact', head: true })
-    .eq('page_id', pageId);
-  await client
-    .from('pages')
-    .update({ follower_count: count ?? 0 })
-    .eq('id', pageId);
-
   return NextResponse.json({ success: true });
 }

@@ -4,7 +4,7 @@ const { signIn, signOut, getUser, maybeSingle, oauth } = vi.hoisted(() => ({
 }));
 vi.mock('@/utils/supabase/client', () => ({ createClient: () => ({
   auth: { signInWithOAuth: oauth, signInWithPassword: signIn, signOut, getUser },
-  from: () => ({ select: () => ({ eq: () => ({ maybeSingle }) }) }),
+  rpc: () => ({ select: () => ({ eq: () => ({ maybeSingle }) }) }),
 }) }));
 vi.mock('@/features/auth/actions/otp-signup.actions', () => ({}));
 import { AuthService } from '@/features/auth/services/auth.service';

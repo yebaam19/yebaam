@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({ getUser: vi.fn(), readProfile: vi.fn() }));
 vi.mock('@/utils/supabase/client', () => ({
   createClient: () => ({
     auth: { getUser: mocks.getUser },
-    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: mocks.readProfile }) }) }),
+    rpc: () => ({ select: () => ({ eq: () => ({ maybeSingle: mocks.readProfile }) }) }),
   }),
 }));
 vi.mock('@/features/auth/actions/otp-signup.actions', () => ({}));

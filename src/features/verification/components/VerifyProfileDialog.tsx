@@ -40,7 +40,7 @@ function VerificationForm({ open, onClose, ownerUserId }: Props) {
   const { data, refetch: refresh } = useLocalQuery(ownerUserId, async () => {
     const [{ data: p }, photoRows, idDocUrl, { data: rejected }] = await Promise.all([
       supabase
-        .from('profiles')
+        .rpc('my_private_profile')
         .select(
           'first_name, last_name, birth_date, birth_place, residence_country, residence_state, residence_city, study_place, work_place, terms_accepted_at, is_verified, verification_status',
         )

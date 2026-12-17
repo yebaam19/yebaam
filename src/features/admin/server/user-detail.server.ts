@@ -1,6 +1,6 @@
 import 'server-only';
 import { cache } from 'react';
-import { getServerClient, getServiceClient } from '@/utils/supabase/server';
+import { getServiceClient } from '@/utils/supabase/server';
 import { isPlatformAdmin } from '@/app/(app)/foro/server/roles.server';
 import { withImageVariant } from '@/lib/media/urls';
 
@@ -43,7 +43,8 @@ export interface AdminUserDetail {
 }
 
 export const getAdminUserDetailByUsername = cache(async (username: string): Promise<AdminUserDetail | null> => {
-  const client = await getServerClient();
+  if (!(await isPlatformAdmin())) return null;
+  const client = getServiceClient();
   const { data, error } = await client
     .from('profiles')
     .select(

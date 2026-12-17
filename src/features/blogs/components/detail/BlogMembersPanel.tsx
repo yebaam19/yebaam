@@ -27,7 +27,10 @@ export function BlogMembersPanel({ blogId }: { blogId: string }) {
   useEffect(() => {
     let active = true
     fetch(`/api/blogs/${blogId}/followers`, { credentials: 'same-origin' })
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error('No se pudieron cargar los seguidores.')
+        return r.json()
+      })
       .then((j: FollowersResponse) => {
         if (active) {
           setData(j)

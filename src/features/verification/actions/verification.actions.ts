@@ -74,7 +74,7 @@ export async function submitVerificationRequestAction(input: {
   const { sb, userId } = await requireUserId();
 
   const { data: profile, error: pErr } = await sb
-    .from('profiles')
+    .rpc('my_private_profile')
     .select(
       'birth_place, birth_date, residence_country, residence_state, residence_city, study_place, work_place, terms_accepted_at, first_name, last_name, is_verified',
     )

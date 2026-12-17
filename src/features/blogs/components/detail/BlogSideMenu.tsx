@@ -59,6 +59,7 @@ export const BlogSideMenu = ({ followersCount, isOwner, onSelect }: BlogSideMenu
       className="-mx-1 flex shrink-0 flex-row gap-2 overflow-x-auto px-1 pb-1 lg:mx-0 lg:w-44 lg:flex-col lg:overflow-visible lg:pb-0"
     >
       {entries.map((entry) => {
+        if (entry.key === 'members' && !isOwner) return null
         const locked = !isOwner && entry.threshold !== undefined && followersCount < entry.threshold
         const reason = locked
           ? tSide('locked.followers', { count: formatFollowersCount(entry.threshold!) })

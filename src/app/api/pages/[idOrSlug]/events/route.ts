@@ -14,9 +14,6 @@ export async function GET(
   const page = await resolvePage(client, idOrSlug);
   if (!page) return NextResponse.json({ error: 'Page not found' }, { status: 404 });
 
-  const { data: me } = await client.auth.getUser();
-  const viewerId = me?.user?.id ?? null;
-
   const { data, error } = await client
     .from('page_events')
     .select('*')
@@ -26,19 +23,13 @@ export async function GET(
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
   const events = (data ?? []) as Array<Record<string, unknown>>;
-  const eventIds = events.map((e) => e.id as string);
+  const { data: attendance, error: attendanceError } = await client.rpc('page_event_attendance', {
+    target: page.id,
+  });
+  if (attendanceError) return NextResponse.json({ error: 'No se pudo consultar la asistencia.' }, { status: 500 });
 
-  const { data: rsvps } = eventIds.length
-    ? await client.from('page_event_rsvps').select('event_id,status,user_id').in('event_id', eventIds)
-    : { data: [] as Array<{ event_id: string; status: string; user_id: string }> };
-
-  const rsvpRows = (rsvps ?? []) as Array<{ event_id: string; status: string; user_id: string }>;
-  const goingCounts = new Map<string, number>();
-  const myRsvp = new Map<string, string>();
-  for (const r of rsvpRows) {
-    if (r.status === 'going') goingCounts.set(r.event_id, (goingCounts.get(r.event_id) ?? 0) + 1);
-    if (viewerId && r.user_id === viewerId) myRsvp.set(r.event_id, r.status);
-  }
+  type Attendance = { event_id: string; going_count: number; viewer_status: string | null };
+  const byEvent = new Map((attendance as Attendance[] ?? []).map(row => [row.event_id, row]));
 
   return NextResponse.json(
     events.map((r) => ({
@@ -51,10 +42,10 @@ export async function GET(
       place: r.place ?? null,
       mapUrl: r.map_url ?? null,
       ticketUrl: r.ticket_url ?? null,
-      goingCount: goingCounts.get(r.id as string) ?? 0,
-      myRsvp: myRsvp.get(r.id as string) ?? null,
+      goingCount: byEvent.get(r.id as string)?.going_count ?? 0,
+      myRsvp: byEvent.get(r.id as string)?.viewer_status ?? null,
       // Alias kept in sync with myRsvp — new consumers should read viewerRsvp.
-      viewerRsvp: myRsvp.get(r.id as string) ?? null,
+      viewerRsvp: byEvent.get(r.id as string)?.viewer_status ?? null,
     }))
   );
 }

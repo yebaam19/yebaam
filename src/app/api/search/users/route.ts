@@ -13,6 +13,12 @@ type ProfileRow = {
 };
 
 export async function GET(request: NextRequest) {
+  const client = await getServerClient();
+  const { data: auth, error: authError } = await client.auth.getUser();
+  if (authError || !auth.user || auth.user.is_anonymous) {
+    return NextResponse.json({ error: 'Inicia sesión.' }, { status: 401 });
+  }
+
   const ip = clientIp(request);
   const limit = checkRateLimit(`search:users:${ip}`, { limit: 30, windowMs: 60_000 });
   if (!limit.ok) {
@@ -42,14 +48,13 @@ export async function GET(request: NextRequest) {
       { results: [], query: q },
       {
         headers: {
-          'Cache-Control': 'private, max-age=30',
+          'Cache-Control': 'private, no-store',
           'X-RateLimit-Remaining': String(limit.remaining),
         },
       }
     );
   }
 
-  const client = await getServerClient();
   const pattern = `%${term}%`;
 
   const { data, error } = await client
@@ -78,7 +83,7 @@ export async function GET(request: NextRequest) {
     { results, query: q },
     {
       headers: {
-        'Cache-Control': 'private, max-age=30',
+        'Cache-Control': 'private, no-store',
         'X-RateLimit-Remaining': String(limit.remaining),
       },
     }

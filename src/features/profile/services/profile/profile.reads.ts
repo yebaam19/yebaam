@@ -15,7 +15,7 @@ export const PROFILE_FIELDS = `
   avatar_url, cover_photo_url, cover_offset_x, cover_offset_y, cover_zoom, bio,
   verification_status, is_verified, pioneer_number, unique_id_code, residence_country,
   residence_state, residence_city, country, state, city, birth_place, hometown,
-  birth_date, gender, relationship_status, phone_number, website, facebook_url,
+  gender, relationship_status, website, facebook_url,
   instagram_url, twitter_url, linkedin_url, github_url, languages, interests,
   favorite_tv_shows, favorite_music, favorite_movies, favorite_books, favorite_games,
   study_place, work_place, work_position, work_verified, occupation, posts_count,

@@ -23,6 +23,10 @@ export async function GET(
   const offset = (page - 1) * limit;
 
   const client = await getServerClient();
+  const { data: auth, error } = await client.auth.getUser();
+  if (error || !auth.user || auth.user.is_anonymous) {
+    return NextResponse.json({ error: 'Inicia sesión.' }, { status: 401 });
+  }
   const { data: blog } = await client
     .from('blogs')
     .select('id, owner_id')
@@ -31,6 +35,10 @@ export async function GET(
   if (!blog) return NextResponse.json({ error: 'Blog not found' }, { status: 404 });
 
   const blogRow = blog as { id: string; owner_id: string };
+
+  if (blogRow.owner_id !== auth.user.id) {
+    return NextResponse.json({ error: 'Solo el propietario puede consultar seguidores.' }, { status: 403 });
+  }
 
   const { data: follows, count } = await client
     .from('blog_follows')
@@ -62,11 +70,6 @@ export async function GET(
   };
 
   const total = count ?? followRows.length;
-  // NOTE: deliberately NOT CDN-cacheable. `blogs`/`blog_follows` are world-readable,
-  // but the `profiles` join is not: its RLS is
-  // `profile_visibility = 'public' OR id = auth.uid() OR (friends AND are_friends(...))`,
-  // so a friend of a follower sees their real name where a stranger sees the
-  // 'Usuario' fallback. A shared cache would leak friends-only names.
   return NextResponse.json({
     owner: toAuthor(blogRow.owner_id),
     followers: followRows.map((f) => toAuthor(f.user_id, f.created_at)),
@@ -74,5 +77,5 @@ export async function GET(
     page,
     limit,
     hasMore: offset + followRows.length < total,
-  });
+  }, { headers: { 'Cache-Control': 'private, no-store' } });
 }

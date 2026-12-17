@@ -184,7 +184,7 @@ export const anonymousChatService = {
     const userId = await getCurrentUserId();
     if (!userId) return { allow: null, birthDate: null };
     const { data } = await supabase
-      .from('profiles')
+      .rpc('my_private_profile')
       .select('allow_anonymous_chats, birth_date')
       .eq('id', userId)
       .maybeSingle();

@@ -73,17 +73,3 @@ export function mapReview(
     updatedAt: row.updated_at,
   };
 }
-
-export async function refreshHelpfulCount(
-  client: Awaited<ReturnType<typeof getServerClient>>,
-  reviewId: string
-) {
-  const { count } = await client
-    .from('page_review_helpful')
-    .select('review_id', { count: 'exact', head: true })
-    .eq('review_id', reviewId);
-  await client
-    .from('page_reviews')
-    .update({ helpful_count: count ?? 0 })
-    .eq('id', reviewId);
-}

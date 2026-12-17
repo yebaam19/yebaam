@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import type { Route } from 'next';
-import { getServerClient } from '@/utils/supabase/server';
+import { getServerClient, getServiceClient } from '@/utils/supabase/server';
 import { isPlatformAdmin } from '@/app/(app)/foro/server/foro.server';
 import { signImageDeliveryUrl } from '@/lib/cloudflare/images';
 import { getTranslations } from 'next-intl/server';
@@ -69,7 +69,7 @@ export default async function AdminVerificationsPage({
     const userIds = Array.from(new Set(requests.map((r) => r.user_id)));
 
     const [{ data: profiles }, { data: idDocs }, { data: vphotos }] = await Promise.all([
-      sb
+      getServiceClient()
         .from('profiles')
         .select(
           'id, username, first_name, last_name, avatar_url, birth_date, birth_place, residence_country, residence_state, residence_city, study_place, work_place',

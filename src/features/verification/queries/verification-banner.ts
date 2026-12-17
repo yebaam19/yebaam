@@ -13,7 +13,7 @@ export interface VerificationBannerState {
 export async function loadVerificationBanner(ownerUserId: string): Promise<VerificationBannerState | null> {
   const [profileRes, photosRes, pendingRes, rejectedRes] = await Promise.all([
     supabase
-      .from('profiles')
+      .rpc('my_private_profile')
       .select(
         'verification_status, is_verified, unique_id_code, pioneer_number, terms_accepted_at, birth_place, birth_date, residence_country, residence_state, residence_city, study_place, work_place, first_name, last_name',
       )

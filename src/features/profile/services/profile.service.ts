@@ -28,6 +28,12 @@ class ProfileService {
     if (error) throw new Error(error.message || 'Error al cargar perfil');
     if (!data) return null;
     const row = data as unknown as DbProfile & { grants: UserBadgeJoinedRow[] };
+    if (row.id === await getCurrentUserId()) {
+      const { data: own, error: privateError } = await supabase.rpc('my_private_profile')
+        .select('birth_date, phone_number').eq('id', row.id).maybeSingle();
+      if (privateError) throw new Error(privateError.message);
+      if (own) Object.assign(row, own);
+    }
     return mapDbToProfile(row, undefined, groupBadges(row.grants));
   }
 
@@ -37,7 +43,7 @@ class ProfileService {
     if (!user) throw new Error('Not authenticated');
 
     const [profileRes, badges] = await Promise.all([
-      supabase.from('profiles').select(PROFILE_FIELDS).eq('id', user.id).single(),
+      supabase.rpc('my_private_profile').select(`${PROFILE_FIELDS}, birth_date, phone_number`).eq('id', user.id).maybeSingle(),
       fetchProfileBadges(user.id),
     ]);
     if (profileRes.error || !profileRes.data) {
@@ -61,11 +67,11 @@ class ProfileService {
       .from('profiles')
       .update(payload)
       .eq('id', userId)
-      .select('*')
+      .select('id')
       .maybeSingle();
     if (error) throw new Error(error.message || 'Error al actualizar perfil');
     if (!updated) throw new Error('Perfil no encontrado o sin permiso para actualizar');
-    return mapDbToProfile(updated as DbProfile, userData?.user?.email ?? undefined);
+    return this.getMyProfile();
   }
 
   async updatePersonalInfo(data: UpdatePersonalInfoDTO): Promise<UserProfile> {
@@ -92,19 +98,7 @@ class ProfileService {
   }
 
   async updateInterests(data: UpdateInterestsDTO): Promise<UserProfile> {
-    const { data: userData } = await supabase.auth.getUser();
-    const userId = userData?.user?.id;
-    if (!userId) throw new Error('Not authenticated');
-
-    const { data: updated, error } = await supabase
-      .from('profiles')
-      .update({ interests: data.interests })
-      .eq('id', userId)
-      .select('*')
-      .maybeSingle();
-    if (error) throw new Error(error.message || 'Error al actualizar intereses');
-    if (!updated) throw new Error('Perfil no encontrado o sin permiso para actualizar');
-    return mapDbToProfile(updated as DbProfile, userData?.user?.email ?? undefined);
+    return this.updateProfile({ interests: data.interests });
   }
 
   async uploadImage(file: File, type: 'avatar' | 'cover'): Promise<UploadImageResponse> {

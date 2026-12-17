@@ -16,7 +16,7 @@ export async function getMyVerificationState(): Promise<{
 
   const [{ data: profile }, { data: photos }, { data: pending }] = await Promise.all([
     sb
-      .from('profiles')
+      .rpc('my_private_profile')
       .select(
         'birth_place, birth_date, residence_country, residence_state, residence_city, study_place, work_place, terms_accepted_at, verification_status, verified_at, is_verified, unique_id_code, pioneer_number, first_name, last_name',
       )
