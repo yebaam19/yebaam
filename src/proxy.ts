@@ -1,3 +1,4 @@
+import { canViewMusicArchive } from '@/features/music-archive/access'
 import { MUSIC_CLUB_ENABLED } from '@/features/music-archive/config'
 import { hasAdminViewParam } from '@/lib/auth/admin-view'
 import { sanitizeRedirectPath } from '@/lib/auth/safe-redirect'
@@ -167,7 +168,11 @@ export async function proxy(request: NextRequest) {
     return redirectWithCookies(loginUrl, client)
   }
 
-  if (isMusic) return client.supabaseResponse
+  if (isMusic) {
+    return await canViewMusicArchive(supabase)
+      ? client.supabaseResponse
+      : redirectWithCookies(new URL('/feed', request.url), client)
+  }
 
   const isAuthAllowedPublic =
     !isPrivateCityNewsRoute &&

@@ -2,6 +2,7 @@
 
 /** Music Archive entry in the shared right rail, using the app's theme palette. */
 
+import { useMusicArchiveAccess } from '@/features/music-archive/hooks/useMusicArchiveAccess'
 import { ArrowRightIcon, MusicalNoteIcon } from '@/components/icons/heroicons-shim'
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
@@ -10,6 +11,8 @@ import { primaryActionStyles } from '@/ui/primary-action-styles'
 
 export function PortalAd() {
   const t = useTranslations('nav')
+  const canViewMusic = useMusicArchiveAccess()
+  if (!canViewMusic) return null
   return (
     <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-4 dark:border-neutral-700 dark:bg-neutral-800/50">
       <div className="mb-3 flex items-center gap-2">

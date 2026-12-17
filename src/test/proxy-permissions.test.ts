@@ -4,6 +4,7 @@ import { proxy } from '@/proxy';
 
 const state = vi.hoisted(() => ({
   user: { id: 'viewer' } as { id: string; isAnonymous?: boolean } | null,
+  archive: vi.fn(),
   roles: new Set<string>(),
   failedTables: new Set<string>(),
   lookups: [] as Array<{ table: string; column: string; value: string }>,
@@ -25,6 +26,7 @@ vi.mock('@/utils/supabase/middleware', async (importOriginal) => {
         supabaseResponse: response,
         clearAuthCookies: state.clearCookies,
         supabase: {
+          rpc: state.archive,
           from: (table: string) => ({
             select: () => ({
               eq: (column: string, value: string) => {
@@ -65,6 +67,7 @@ function expectDestination(response: NextResponse, destination: string | null) {
 
 beforeEach(() => {
   state.user = { id: 'viewer' };
+  state.archive.mockReset().mockResolvedValue({ data: false });
   state.roles.clear();
   state.failedTables.clear();
   state.lookups = [];
@@ -79,7 +82,7 @@ describe.each(roles)('$name: permission routing', (role) => {
     ['/login', role.login], ['/admin', role.admin], ['/admin/foros', role.admin],
     ['/admin/music', role.music], ['/admin/music/tracks', role.music],
     ['/admin/music-other', role.admin], ['/administrator', role.feed],
-    ['/comunidades', null], ['/chat-publico/general', null], ['/musica', null],
+    ['/comunidades', null], ['/chat-publico/general', null], ['/musica', '/feed'],
     ['/feed?adminView=1', null], ['/admin/foros?adminView=1', role.admin],
   ])('%s preserves destination %s and refreshed cookies', async (path, destination) => {
     expectDestination(await visit(path!), destination);
@@ -111,6 +114,16 @@ describe('query budget and fresh permissions', () => {
         state.user = user;
         expectDestination(await visit(path), '/login?redirect=' + encodeURIComponent(path));
       }
+    },
+  );
+
+  it.each(['/musica', '/musica/albumes/disco', '/musica/blog/entrada'])(
+    'allows only a positive archive decision on %s', async path => {
+      state.archive.mockResolvedValueOnce({ data: true }).mockResolvedValueOnce({ data: true, error: {} });
+      expectDestination(await visit(path), null);
+      expect(state.archive).toHaveBeenCalledWith('can_view_music_archive');
+      expectDestination(await visit(path), '/feed');
+      expectDestination(await visit(path), '/feed');
     },
   );
 

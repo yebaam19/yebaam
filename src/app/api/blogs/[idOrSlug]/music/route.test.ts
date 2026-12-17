@@ -14,6 +14,16 @@ describe('blog music metadata', () => {
     expect(from).not.toHaveBeenCalled();
   });
 
+  it('rejects a signed-in account without archive access', async () => {
+    const from = vi.fn();
+    const auth = { getUser: async () => ({ data: { user: { id: 'other' } } }) };
+    const rpc = async () => ({ data: false });
+    vi.mocked(getServerClient).mockResolvedValue({ from, auth, rpc } as never);
+    const response = await GET({} as NextRequest, { params: Promise.resolve({ idOrSlug: 'blog' }) });
+    expect(response.status).toBe(403);
+    expect(from).not.toHaveBeenCalled();
+  });
+
   it('contains availability instead of cached bearer URLs or object keys', async () => {
     const results = [
       { id: 'blog', music_artist_id: 'artist' },
@@ -29,7 +39,8 @@ describe('blog music metadata', () => {
       return query;
     });
     const auth = { getUser: async () => ({ data: { user: { id: 'viewer' } } }) };
-    vi.mocked(getServerClient).mockResolvedValue({ from, auth } as never);
+    const rpc = async () => ({ data: true });
+    vi.mocked(getServerClient).mockResolvedValue({ from, auth, rpc } as never);
     const response = await GET({} as NextRequest, { params: Promise.resolve({ idOrSlug: 'blog' }) });
     expect(response.headers.get('cache-control')).toBe('private, no-store');
     const data = await response.json();

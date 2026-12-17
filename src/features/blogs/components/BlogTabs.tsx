@@ -1,5 +1,6 @@
 'use client'
 
+import { useMusicArchiveAccess } from '@/features/music-archive/hooks/useMusicArchiveAccess'
 import { ChatBubbleLeftRightIcon, DocumentTextIcon, InformationCircleIcon, MusicalNoteIcon, NewspaperIcon, PhotoIcon, QuestionMarkCircleIcon, VideoCameraIcon } from '@/components/icons/heroicons-shim'
 import { useTranslations } from 'next-intl'
 
@@ -21,6 +22,7 @@ interface BlogTabsProps {
 
 export const BlogTabs = ({ activeTab, onTabChange, photosCount = 0, videosCount = 0, pendingAskmeCount = 0 }: BlogTabsProps) => {
   const t = useTranslations('blogs.tabs')
+  const canViewMusic = useMusicArchiveAccess()
   const tabs: Tab[] = [
     { id: 'acerca-de', label: t('about'), icon: InformationCircleIcon },
     { id: 'fotos', label: t('photos'), icon: PhotoIcon },
@@ -48,6 +50,7 @@ export const BlogTabs = ({ activeTab, onTabChange, photosCount = 0, videosCount 
     <div className="mt-6 mb-8 border-b border-neutral-200 dark:border-neutral-700">
       <nav className="-mb-px flex gap-4 overflow-x-auto sm:gap-8" aria-label="Tabs">
         {tabs.map((tab) => {
+          if (tab.id === 'mi-musica' && !canViewMusic) return null
           const Icon = tab.icon
           const isActive = activeTab === tab.id
 

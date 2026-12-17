@@ -1,7 +1,7 @@
+import { getMusicSession } from '@/features/music-archive/server/session.server'
 import { hasMusicArchiveAdminAccess } from '@/features/music-archive/server/music-authorization.server'
 import { getPresignedUploadUrl } from '@/lib/cloudflare/r2'
 import { MAX_AUDIO_BYTES } from '@/lib/upload-limits'
-import { getServerClient } from '@/utils/supabase/server'
 import { NextResponse, type NextRequest } from 'next/server'
 
 const ALLOWED_MIMES = new Set([
@@ -29,11 +29,11 @@ const MIME_TO_EXT: Record<string, string> = {
 const RATE_LIMIT_PER_HOUR = 50
 
 export async function POST(request: NextRequest) {
-  const client = await getServerClient()
-  const { data: userData } = await client.auth.getUser()
-  if (!userData.user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const access = await getMusicSession()
+  if (access.status !== 200) {
+    return NextResponse.json({ error: access.error }, { status: access.status })
   }
+  const { client, userId } = access.session
 
   let contentType: string
   let sizeBytes: number | undefined
@@ -75,7 +75,7 @@ export async function POST(request: NextRequest) {
 
   // Archive admins upload whole albums back-to-back —
   // the abuse rate limit only applies to regular contributors.
-  const adminAccess = await hasMusicArchiveAdminAccess(client, userData.user.id)
+  const adminAccess = await hasMusicArchiveAdminAccess(client, userId)
 
   if (!adminAccess.allowed) {
     // Rate limit: count tracks created in the last hour by this user.
@@ -83,7 +83,7 @@ export async function POST(request: NextRequest) {
     const { count } = await client
       .from('music_tracks')
       .select('id', { count: 'exact', head: true })
-      .eq('contributed_by', userData.user.id)
+      .eq('contributed_by', userId)
       .gte('created_at', oneHourAgo)
     if ((count ?? 0) >= RATE_LIMIT_PER_HOUR) {
       return NextResponse.json(

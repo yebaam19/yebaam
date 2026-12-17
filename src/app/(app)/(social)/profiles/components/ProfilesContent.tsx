@@ -1,5 +1,6 @@
 'use client'
 
+import { useMusicArchiveAccess } from '@/features/music-archive/hooks/useMusicArchiveAccess'
 import { useAuth } from '@/features/auth'
 import { useTranslations } from 'next-intl'
 import { PROFILE_FEATURES } from '../config/features.config'
@@ -11,6 +12,7 @@ export function ProfilesContent() {
   const { user } = useAuth()
   const canCreate = user?.emailVerified ?? false
   const t = useTranslations('profiles')
+  const canViewMusic = useMusicArchiveAccess()
 
   return (
     <div className="bg-linear-to-b from-primary-50/40 via-white to-neutral-50 dark:from-primary-900/10 dark:via-neutral-950 dark:to-neutral-950">
@@ -31,7 +33,7 @@ export function ProfilesContent() {
           </header>
 
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">
-            {PROFILE_FEATURES.map((feature) => (
+            {PROFILE_FEATURES.filter(feature => canViewMusic || feature.id !== 'music-archive').map((feature) => (
               <FeatureCard key={feature.id} feature={feature} canCreate={canCreate} />
             ))}
           </div>

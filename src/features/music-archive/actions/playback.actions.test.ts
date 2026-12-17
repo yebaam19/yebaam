@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   getServerClient: vi.fn(), getServiceClient: vi.fn(), getUser: vi.fn(),
   getSignedFileUrl: vi.fn(), from: vi.fn(), enabled: true,
-  musicCacheUrl: vi.fn(),
+  musicCacheUrl: vi.fn(), rpc: vi.fn(),
   query: { select: vi.fn(), eq: vi.fn(), maybeSingle: vi.fn() },
 }));
 vi.mock('@/utils/supabase/server', () => ({
@@ -29,7 +29,8 @@ const missingSession = { name: 'AuthSessionMissingError', status: 400, message: 
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.enabled = true;
-  mocks.getServerClient.mockResolvedValue({ auth: { getUser: mocks.getUser }, from: mocks.from });
+  mocks.rpc.mockResolvedValue({ data: true });
+  mocks.getServerClient.mockResolvedValue({ rpc: mocks.rpc, auth: { getUser: mocks.getUser }, from: mocks.from });
   mocks.getUser.mockResolvedValue({ data: { user: { id: viewerId } }, error: null });
   mocks.from.mockReturnValue(mocks.query);
   mocks.query.select.mockReturnValue(mocks.query);
@@ -40,6 +41,14 @@ beforeEach(() => {
 });
 
 describe('getTrackPlayUrl', () => {
+  it('denies other registered users before reading a key or signing', async () => {
+    mocks.rpc.mockResolvedValue({ data: false });
+    expect(await getTrackPlayUrl(trackId)).toEqual(failure);
+    expect(mocks.from).not.toHaveBeenCalled();
+    expect(mocks.musicCacheUrl).not.toHaveBeenCalled();
+    expect(mocks.getSignedFileUrl).not.toHaveBeenCalled();
+  });
+
   it('uses the edge URL only after verifying the caller and reading through RLS', async () => {
     const edge = { ...signed, url: 'https://music-cache.example.test/audio/v1/stored%2Ftrack.mp3' };
     mocks.musicCacheUrl.mockResolvedValue(edge);

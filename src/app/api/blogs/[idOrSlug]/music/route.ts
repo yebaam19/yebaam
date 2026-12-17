@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { requireSession } from '@/features/music-archive/server/session.server';
+import { getMusicSession } from '@/features/music-archive/server/session.server';
 import { MUSIC_CLUB_ENABLED } from '@/features/music-archive/config';
 import { blogKey } from '@/lib/api/blogs';
 
@@ -10,9 +10,11 @@ export async function GET(
 ) {
   const { idOrSlug } = await context.params;
   if (!MUSIC_CLUB_ENABLED) return NextResponse.json({ error: 'No encontrado.' }, { status: 404 });
-  const session = await requireSession();
-  if (!session) return NextResponse.json({ error: 'Inicia sesión.' }, { status: 401 });
-  const { client } = session;
+  const access = await getMusicSession();
+  if (access.status !== 200) {
+    return NextResponse.json({ error: access.error }, { status: access.status });
+  }
+  const { client } = access.session;
 
   const { data: blog } = await client
     .from('blogs')

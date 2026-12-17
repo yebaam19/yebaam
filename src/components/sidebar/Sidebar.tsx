@@ -1,5 +1,6 @@
 'use client'
 
+import { useMusicArchiveAccess } from '@/features/music-archive/hooks/useMusicArchiveAccess'
 import { Dialog, DialogPanel, Transition, TransitionChild } from '@headlessui/react'
 import { usePathname } from 'next/navigation'
 import React, { Fragment, useEffect, useMemo, useRef } from 'react'
@@ -26,6 +27,7 @@ const Sidebar: React.FC<SidebarProps> = ({ className, user, isMobileOpen = false
   const { isCollapsed, setIsCollapsed } = useSidebar()
   const { isExpanded, toggleExpanded } = useSidebarExpanded()
   const pathname = usePathname()
+  const canViewMusic = useMusicArchiveAccess()
   const previousPathname = useRef(pathname)
 
   // Cerrar el sidebar móvil solo cuando cambia la ruta (navegación)
@@ -44,8 +46,12 @@ const Sidebar: React.FC<SidebarProps> = ({ className, user, isMobileOpen = false
   // Obtener la configuración del menú con rutas dinámicas y badges
   const userMenuConfig = useMemo(() => {
     const menu = getMenuForUser('USER', basePath, badges, user.username)
-    return menu
-  }, [basePath, badges, user.username])
+    if (canViewMusic) return menu
+    return menu.map(section => ({
+      ...section,
+      items: section.items.filter(item => item.href !== '/musica'),
+    }))
+  }, [basePath, badges, user.username, canViewMusic])
 
   // Aplanar todos los items de todas las secciones.
   // El item "Mis Negocios" se sobreescribe aquí porque su label/href dependen
