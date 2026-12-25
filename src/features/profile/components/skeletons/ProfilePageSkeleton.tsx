@@ -1,8 +1,6 @@
 import { useTranslations } from 'next-intl'
-import { ProfilePostColumns } from '../profile/ProfileLayout'
 import { PostCardSkeleton } from './PostCardSkeleton'
 import { ProfileTabsSkeleton } from './ProfileTabsSkeleton'
-import { UserDetailsSkeleton } from './UserDetailsSkeleton'
 import { UserProfileSkeleton } from './UserProfileSkeleton'
 
 export function ProfilePageSkeleton() {
@@ -10,13 +8,12 @@ export function ProfilePageSkeleton() {
   return (
     <div role="status" className="motion-reduce:[&_*]:animate-none">
       <span className="sr-only">{t('loading')}</span>
-      <UserProfileSkeleton />
-      <ProfileTabsSkeleton />
-      <div className="mx-auto max-w-5xl px-3 pt-4 sm:px-6 sm:pt-5">
-        <ProfilePostColumns sidebar={<UserDetailsSkeleton />}>
+      <UserProfileSkeleton>
+        <ProfileTabsSkeleton />
+        <div className="px-3 pt-4 sm:px-0">
           <PostCardSkeleton />
-        </ProfilePostColumns>
-      </div>
+        </div>
+      </UserProfileSkeleton>
     </div>
   )
 }

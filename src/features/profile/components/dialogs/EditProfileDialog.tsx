@@ -18,17 +18,18 @@ import { coverTransformStyle } from '../../utils/coverTransform'
 interface EditProfileDialogProps {
   user: UserProfile
   open: boolean
+  coverOnly?: boolean
   onOpenChange: (open: boolean) => void
 }
 
-export default function EditProfileDialog({ user, open, onOpenChange }: EditProfileDialogProps) {
+export default function EditProfileDialog({ user, open, coverOnly = false, onOpenChange }: EditProfileDialogProps) {
   const t = useTranslations('profile.dialogs.editProfile')
   const common = useTranslations('common')
   const {
     firstName, setFirstName, secondName, setSecondName, lastName, setLastName, secondLastName, setSecondLastName,
     avatarPreview, coverPreview, coverOffsetX, setCoverOffsetX, coverOffsetY, setCoverOffsetY, coverZoom, setCoverZoom,
-    isRepositioning, setIsRepositioning, isSubmitting, fullName, avatarInputRef, coverInputRef, handleAvatarChange, handleCoverChange, handleSubmit
-  } = useEditProfileForm(user, onOpenChange)
+    isRepositioning, setIsRepositioning, isSubmitting, canSubmit, fullName, avatarInputRef, coverInputRef, handleAvatarChange, handleCoverChange, handleSubmit
+  } = useEditProfileForm(user, onOpenChange, coverOnly)
 
   return (
     <Transition show={open} as={Fragment}>
@@ -56,9 +57,8 @@ export default function EditProfileDialog({ user, open, onOpenChange }: EditProf
             leaveTo="opacity-0 scale-95"
           >
             <DialogPanel className="max-h-[90dvh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-4 shadow-xl sm:p-6 dark:bg-neutral-900">
-              {/* Header */}
               <div className="mb-6 flex items-center justify-between">
-                <DialogTitle className="text-xl font-semibold">{t('title')}</DialogTitle>
+                <DialogTitle className="text-xl font-semibold">{coverOnly ? common('editCover') : t('title')}</DialogTitle>
                 <button
                   type="button"
                   aria-label={common('close')}
@@ -71,43 +71,43 @@ export default function EditProfileDialog({ user, open, onOpenChange }: EditProf
 
               <form onSubmit={handleSubmit} className="space-y-6">
                 <div className="flex flex-col gap-6 lg:flex-row">
-                  {/* Avatar Section */}
-                  <div className="w-full space-y-3 lg:w-1/3">
-                    <span className="text-sm font-medium">{t('avatarLabel')}</span>
-                    <div className="relative">
-                      <div className="relative mx-auto h-40 w-40">
-                        <Avatar
-                          src={avatarPreview || user.avatarUrl}
-                          alt={fullName}
-                          initials={fullName
-                            .split(' ')
-                            .map((n) => n[0])
-                            .join('')
-                            .slice(0, 2)
-                            .toUpperCase()}
-                          className="h-40 w-40"
+                  {!coverOnly && (
+                    <div className="w-full space-y-3 lg:w-1/3">
+                      <span className="text-sm font-medium">{t('avatarLabel')}</span>
+                      <div className="relative">
+                        <div className="relative mx-auto h-40 w-40">
+                          <Avatar
+                            src={avatarPreview || user.avatarUrl}
+                            alt={fullName}
+                            initials={fullName
+                              .split(' ')
+                              .map((n) => n[0])
+                              .join('')
+                              .slice(0, 2)
+                              .toUpperCase()}
+                            className="h-40 w-40"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          aria-label={t('avatarLabel')}
+                          onClick={() => avatarInputRef.current?.click()}
+                          className="bg-primary hover:bg-primary/90 absolute right-1/2 bottom-2 translate-x-1/2 rounded-full p-2 text-white shadow-lg"
+                        >
+                          <CameraIcon className="h-5 w-5" />
+                        </button>
+                        <input
+                          ref={avatarInputRef}
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={handleAvatarChange}
                         />
                       </div>
-                      <button
-                        type="button"
-                        aria-label={t('avatarLabel')}
-                        onClick={() => avatarInputRef.current?.click()}
-                        className="bg-primary hover:bg-primary/90 absolute right-1/2 bottom-2 translate-x-1/2 rounded-full p-2 text-white shadow-lg"
-                      >
-                        <CameraIcon className="h-5 w-5" />
-                      </button>
-                      <input
-                        ref={avatarInputRef}
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={handleAvatarChange}
-                      />
                     </div>
-                  </div>
+                  )}
 
-                  {/* Cover Section */}
-                  <div className="w-full space-y-3 lg:w-2/3">
+                  <div className={coverOnly ? 'w-full space-y-3' : 'w-full space-y-3 lg:w-2/3'}>
                     <div className="flex items-center justify-between">
                       <span className="text-sm font-medium">{t('coverLabel')}</span>
                       {(coverPreview || user.coverPhotoUrl || user.coverUrl) && (
@@ -178,58 +178,58 @@ export default function EditProfileDialog({ user, open, onOpenChange }: EditProf
                   </div>
                 </div>
 
-                {/* Names Section */}
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                  <div>
-                    <label htmlFor="profile-firstName" className="mb-2 block text-sm font-medium">{t('firstNameLabel')}</label>
-                    <Input
-                      id="profile-firstName"
-                      type="text"
-                      value={firstName}
-                      onChange={(e) => setFirstName(e.target.value)}
-                      placeholder={t('firstNamePlaceholder')}
-                      required
-                    />
+                {!coverOnly && (
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    <div>
+                      <label htmlFor="profile-firstName" className="mb-2 block text-sm font-medium">{t('firstNameLabel')}</label>
+                      <Input
+                        id="profile-firstName"
+                        type="text"
+                        value={firstName}
+                        onChange={(e) => setFirstName(e.target.value)}
+                        placeholder={t('firstNamePlaceholder')}
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="profile-secondName" className="mb-2 block text-sm font-medium">{t('secondNameLabel')}</label>
+                      <Input
+                        id="profile-secondName"
+                        type="text"
+                        value={secondName}
+                        onChange={(e) => setSecondName(e.target.value)}
+                        placeholder={t('secondNamePlaceholder')}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="profile-lastName" className="mb-2 block text-sm font-medium">{t('lastNameLabel')}</label>
+                      <Input
+                        id="profile-lastName"
+                        type="text"
+                        value={lastName}
+                        onChange={(e) => setLastName(e.target.value)}
+                        placeholder={t('lastNamePlaceholder')}
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="profile-secondLastName" className="mb-2 block text-sm font-medium">{t('secondLastNameLabel')}</label>
+                      <Input
+                        id="profile-secondLastName"
+                        type="text"
+                        value={secondLastName}
+                        onChange={(e) => setSecondLastName(e.target.value)}
+                        placeholder={t('secondLastNamePlaceholder')}
+                      />
+                    </div>
                   </div>
-                  <div>
-                    <label htmlFor="profile-secondName" className="mb-2 block text-sm font-medium">{t('secondNameLabel')}</label>
-                    <Input
-                      id="profile-secondName"
-                      type="text"
-                      value={secondName}
-                      onChange={(e) => setSecondName(e.target.value)}
-                      placeholder={t('secondNamePlaceholder')}
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="profile-lastName" className="mb-2 block text-sm font-medium">{t('lastNameLabel')}</label>
-                    <Input
-                      id="profile-lastName"
-                      type="text"
-                      value={lastName}
-                      onChange={(e) => setLastName(e.target.value)}
-                      placeholder={t('lastNamePlaceholder')}
-                      required
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="profile-secondLastName" className="mb-2 block text-sm font-medium">{t('secondLastNameLabel')}</label>
-                    <Input
-                      id="profile-secondLastName"
-                      type="text"
-                      value={secondLastName}
-                      onChange={(e) => setSecondLastName(e.target.value)}
-                      placeholder={t('secondLastNamePlaceholder')}
-                    />
-                  </div>
-                </div>
+                )}
 
-                {/* Footer Buttons */}
                 <div className="flex flex-wrap justify-end gap-3 pt-4">
                   <ButtonSecondary type="button" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
                     {t('cancel')}
                   </ButtonSecondary>
-                  <ButtonPrimary type="submit" disabled={isSubmitting}>
+                  <ButtonPrimary type="submit" disabled={!canSubmit}>
                     {isSubmitting ? t('saving') : t('save')}
                   </ButtonPrimary>
                 </div>

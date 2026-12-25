@@ -40,7 +40,7 @@ export default function CompleteAuthenticationBanner({ ownerUserId }: Props) {
       }
     }
     return (
-      <div className="mx-auto mt-4 max-w-5xl px-3 sm:px-6">
+      <div className="mt-4 px-3 sm:px-0">
         <div className="relative flex flex-wrap items-center gap-3 rounded-xl border border-green-200 bg-green-50 px-4 py-3 pr-12 text-sm text-green-950 dark:border-green-900 dark:bg-green-950 dark:text-green-100">
           <CheckBadgeIcon className="size-5 shrink-0" aria-hidden />
           <div className="min-w-0 flex-1 basis-60">
@@ -87,7 +87,7 @@ export default function CompleteAuthenticationBanner({ ownerUserId }: Props) {
   const action = pending ? t('actionPending') : rejected ? t('actionRejected') : t('actionUnstarted');
 
   return (
-    <div className="mx-auto mt-4 max-w-5xl px-3 sm:px-6">
+    <div className="mt-4 px-3 sm:px-0">
       <div className="rounded-xl border border-gray-200 bg-white px-4 py-1 text-sm text-gray-900 dark:border-neutral-800 dark:bg-neutral-900 dark:text-white">
         <div className="flex flex-wrap items-center justify-between gap-x-3">
           <button

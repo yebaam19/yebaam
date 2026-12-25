@@ -1,5 +1,6 @@
 'use client';
 
+import { PencilSquareIcon } from '@/components/icons/heroicons-shim';
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -23,17 +24,22 @@ export default function ProfileInfoCard({ user, loggedInUserId }: ProfileInfoCar
   if (!bio && !isOwner) return null;
 
   return (
-    <section className="p-5">
-      <h2 className="font-semibold">{t('info')}</h2>
-      <p className="mt-2 line-clamp-4 text-sm leading-relaxed wrap-anywhere whitespace-pre-line text-gray-700 dark:text-neutral-300">
-        {bio || t('infoEmptyOwn')}
-      </p>
+    <section className={bio ? 'p-5' : 'px-5 py-1'}>
+      {bio && (
+        <>
+          <h2 className="font-semibold">{t('info')}</h2>
+          <p className="mt-2 line-clamp-4 text-sm leading-relaxed wrap-anywhere whitespace-pre-line text-gray-700 dark:text-neutral-300">
+            {bio}
+          </p>
+        </>
+      )}
       {isOwner && (
         <button
           type="button"
           onClick={() => setEditOpen(true)}
-          className="mt-2 text-sm font-medium text-green-800 hover:underline dark:text-green-400"
+          className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-green-800 hover:underline dark:text-green-400"
         >
+          <PencilSquareIcon className="size-4" aria-hidden />
           {t('editInfo')}
         </button>
       )}

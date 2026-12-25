@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import type { UserProfile, UpdateProfileDTO } from '../../interfaces/profile.interfaces'
 import { useProfileStore } from '../../store/profile.store'
 
-export function useEditProfileForm(user: UserProfile, onOpenChange: (open: boolean) => void) {
+export function useEditProfileForm(user: UserProfile, onOpenChange: (open: boolean) => void, coverOnly = false) {
   const [firstName, setFirstName] = useState(user.firstName || '')
   const [secondName, setSecondName] = useState(user.secondName || '')
   const [lastName, setLastName] = useState(user.lastName || '')
@@ -15,14 +15,15 @@ export function useEditProfileForm(user: UserProfile, onOpenChange: (open: boole
   const [coverOffsetY, setCoverOffsetY] = useState<number>(user.coverOffsetY ?? 50)
   const [coverZoom, setCoverZoom] = useState<number>(user.coverZoom ?? 100)
   const [isRepositioning, setIsRepositioning] = useState(false)
-  const initialCoverRef = useRef({
+  const [initialCover] = useState({
     x: user.coverOffsetX ?? 50,
     y: user.coverOffsetY ?? 50,
     z: user.coverZoom ?? 100,
   })
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  const { updateProfile, uploadImage } = useProfileStore()
+  const updateProfile = useProfileStore((state) => state.updateProfile)
+  const uploadImage = useProfileStore((state) => state.uploadImage)
 
   const fullName = [user.firstName, user.secondName, user.lastName, user.secondLastName].filter(Boolean).join(' ')
 
@@ -58,58 +59,29 @@ export function useEditProfileForm(user: UserProfile, onOpenChange: (open: boole
     }
   }
 
+  const framingChanged = coverOffsetX !== initialCover.x ||
+    coverOffsetY !== initialCover.y || coverZoom !== initialCover.z
+  const canSubmit = !isSubmitting && (!coverOnly || Boolean(coverFile) || framingChanged)
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!canSubmit) return
     setIsSubmitting(true)
 
     try {
-      const updateData: UpdateProfileDTO = {
-        firstName,
-        secondName,
-        lastName,
-        secondLastName,
-      }
-
-      // Persist cover position / zoom if any of them changed.
-      if (
-        coverOffsetX !== initialCoverRef.current.x ||
-        coverOffsetY !== initialCoverRef.current.y ||
-        coverZoom !== initialCoverRef.current.z
-      ) {
+      const updateData: UpdateProfileDTO = coverOnly ? {} : { firstName, secondName, lastName, secondLastName }
+      if (framingChanged) {
         updateData.coverOffsetX = coverOffsetX
         updateData.coverOffsetY = coverOffsetY
         updateData.coverZoom = coverZoom
       }
+      if (!coverOnly && avatarFile) updateData.avatarUrl = await uploadImage(avatarFile, 'avatar')
+      if (coverFile) updateData.coverPhotoUrl = await uploadImage(coverFile, 'cover')
 
-      let newAvatarUrl: string | undefined
-      let newCoverPhotoUrl: string | undefined
-
-      // Subir avatar si hay uno nuevo
-      if (avatarFile) {
-        console.log('Subiendo avatar...')
-        newAvatarUrl = await uploadImage(avatarFile, 'avatar')
-        updateData.avatarUrl = newAvatarUrl
-        console.log('Avatar subido:', newAvatarUrl)
-      }
-
-      // Subir cover si hay uno nuevo
-      if (coverFile) {
-        console.log('Subiendo portada...')
-        newCoverPhotoUrl = await uploadImage(coverFile, 'cover')
-        updateData.coverPhotoUrl = newCoverPhotoUrl
-        console.log('Portada subida:', newCoverPhotoUrl)
-      }
-
-      console.log('Actualizando perfil:', updateData)
       await updateProfile(updateData)
-
-      //  El profileStore ya actualiza el perfil
-      //  El useAuthSync se encarga de sincronizar con authStore
-      console.log(' Perfil actualizado exitosamente')
-      
       onOpenChange(false)
-    } catch (error) {
-      console.error('Error actualizando perfil:', error)
+    } catch {
+      // The store reports upload and save errors. Keep the form available for retry.
     } finally {
       setIsSubmitting(false)
     }
@@ -135,6 +107,7 @@ export function useEditProfileForm(user: UserProfile, onOpenChange: (open: boole
     isRepositioning,
     setIsRepositioning,
     isSubmitting,
+    canSubmit,
     fullName,
     avatarInputRef,
     coverInputRef,

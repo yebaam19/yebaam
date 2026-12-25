@@ -15,9 +15,9 @@ export default function ProfileSidebar({ user, loggedInUserId }: ProfileSidebarP
   return (
     <aside className="divide-y divide-gray-200 rounded-2xl border border-gray-200 bg-white text-gray-950 dark:divide-neutral-800 dark:border-neutral-800 dark:bg-neutral-900 dark:text-white">
       <ProfileInfoCard user={user} loggedInUserId={loggedInUserId} />
-      <UserDetails user={user} loggedInUserId={loggedInUserId} />
       <ProfilePhotosPreview userId={user.userId} username={user.username} />
       <ProfileFriendsPreview userId={user.userId} username={user.username} />
+      <UserDetails user={user} loggedInUserId={loggedInUserId} />
     </aside>
   );
 }

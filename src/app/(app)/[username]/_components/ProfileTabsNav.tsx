@@ -41,10 +41,10 @@ export default function ProfileTabsNav({ activeTab }: { activeTab: TabType }) {
   }, [activeTab]);
 
   return (
-    <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top,0px))] z-10 border-b border-gray-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
+    <div className="@container/tabs sticky top-[calc(3.5rem+env(safe-area-inset-top,0px))] z-10 border-y border-gray-200 bg-white sm:rounded-xl sm:border @min-[56rem]/profile:rounded-t-none @min-[56rem]/profile:border-t-0 dark:border-neutral-800 dark:bg-neutral-900">
       <nav
         aria-label={nav('perfil')}
-        className="mx-auto flex max-w-5xl gap-6 overflow-x-auto overscroll-x-contain px-4 [scrollbar-width:none] sm:gap-8 sm:px-6"
+        className="flex justify-between gap-4 overflow-x-auto overscroll-x-contain px-4 [scrollbar-width:none] @min-[30rem]/tabs:gap-3 @min-[40rem]/tabs:gap-5 @min-[40rem]/tabs:px-5"
       >
         {TABS.map(([id, key]) => {
           const current = id === activeTab;
@@ -69,9 +69,9 @@ export default function ProfileTabsNav({ activeTab }: { activeTab: TabType }) {
                 if (panel && panel.getBoundingClientRect().top < 0) panel.scrollIntoView();
               }}
               className={cn(
-                'inline-flex min-h-12 shrink-0 items-center border-b-[3px] pt-0.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-green-700',
+                'inline-flex min-h-14 shrink-0 items-center border-b-[3px] pt-0.5 text-sm font-medium transition-colors @min-[30rem]/tabs:@max-[40rem]/tabs:text-[13px] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-green-700',
                 current
-                  ? 'border-green-700 text-green-800 dark:border-green-400 dark:text-green-300'
+                  ? 'border-green-700 font-semibold text-green-800 dark:border-green-400 dark:text-green-300'
                   : 'border-transparent text-gray-600 hover:text-gray-950 dark:text-neutral-300 dark:hover:text-white',
               )}
             >

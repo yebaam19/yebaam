@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { NextIntlClientProvider } from 'next-intl'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { copyToClipboard } from '@/lib/clipboard'
 import UserProfile from '@/features/profile/components/profile/UserProfile'
 import ProfileTabsNav, { isValidTab } from '@/app/(app)/[username]/_components/ProfileTabsNav'
 import type { UserProfile as Profile } from '@/features/profile/interfaces/profile.interfaces'
@@ -12,6 +13,7 @@ vi.mock('next/navigation', () => ({
   usePathname: () => window.location.pathname,
   useSearchParams: () => new URLSearchParams(window.location.search),
 }))
+vi.mock('@/lib/clipboard', () => ({ copyToClipboard: vi.fn().mockResolvedValue(true) }))
 vi.mock('@/features/friendships/store/friendships.store', () => ({
   useFriendshipsStore: (select: (value: object) => unknown) => select({
     getFriendshipStatus: () => 'friends', friends: [],
@@ -33,7 +35,7 @@ vi.mock('@/features/profile/components/dialogs/InterestsDialog', () => ({
 
 const user: Profile = {
   id: 'profile', userId: 'member', username: 'ana.lopez', firstName: ' Ana ', lastName: 'López',
-  displayName: 'Ana', createdAt: new Date(), updatedAt: new Date(),
+  secondName: 'ana', displayName: 'Ana', createdAt: new Date(), updatedAt: new Date(),
 }
 
 function view(viewer = user.userId, customActions?: React.ReactNode) {
@@ -65,10 +67,19 @@ describe('Personal profile', () => {
     expect(await screen.findByRole('dialog', { name: 'Intereses' })).toBeVisible()
   })
 
+  it('copies only the canonical profile URL even inside a section', () => {
+    window.history.replaceState(null, '', '/ana.lopez?tab=fotos&from=hub#recent')
+    view()
+    fireEvent.click(screen.getByRole('button', { name: nav.copyLink }))
+    expect(copyToClipboard).toHaveBeenCalledWith(`${window.location.origin}/ana.lopez`)
+    expect(screen.getByRole('button', { name: common.editCover })).toBeEnabled()
+  })
+
   it('never exposes the editor or private professional actions to a visitor', () => {
     window.history.replaceState(null, '', '/ana.lopez?edit=profile&tab=general')
     view('visitor')
     expect(screen.queryByRole('button', { name: profile.actions.editProfile })).toBeNull()
+    expect(screen.queryByRole('button', { name: common.editCover })).toBeNull()
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.queryByText(profile.actions.createProfessionalProfile)).toBeNull()
     expect(screen.getByRole('link', { name: profile.actions.message })).toHaveAttribute('href', '/chat/member')

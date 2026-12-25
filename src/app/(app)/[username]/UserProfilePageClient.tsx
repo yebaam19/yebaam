@@ -4,6 +4,7 @@ import { useFriendshipsStore } from '@/features/friendships/store/friendships.st
 import { useAuth } from '@/features/auth/context/auth-context';
 import { usePostStore } from '@/app/(app)/feed/post/stores/post.store';
 import { ProfilePageSkeleton } from '@/features/profile/components/skeletons/ProfilePageSkeleton';
+import ProfileSidebar from '@/features/profile/components/profile/ProfileSidebar';
 import UserProfileComponent from '@/features/profile/components/profile/UserProfile';
 import { useProfile } from '@/features/profile/hooks/useProfile';
 import CompleteAuthenticationBanner from '@/features/verification/components/CompleteAuthenticationBanner';
@@ -132,22 +133,22 @@ export default function UserProfilePageClient({ username }: UserProfilePageClien
           friendCount,
         }}
         professionalProfileExists={professionalProfileExists}
-      />
-
-      <ProfileTabsNav activeTab={activeTab} />
-
-      {isOwnProfile && currentUser?.id && (
-        <CompleteAuthenticationBanner ownerUserId={currentUser.id} />
-      )}
-
-      <ProfileTabPanels
-        key={`panels-${user.userId}`}
-        user={user}
-        loggedInUserId={currentUser?.id || ''}
-        isOwnProfile={isOwnProfile}
-        activeTab={activeTab}
-        onCreatePost={() => openCreateModal()}
-      />
+        sidebar={activeTab === 'publicaciones' && (
+          <ProfileSidebar user={user} loggedInUserId={currentUser?.id || ''} />
+        )}
+      >
+        <ProfileTabsNav activeTab={activeTab} />
+        {isOwnProfile && currentUser?.id && (
+          <CompleteAuthenticationBanner ownerUserId={currentUser.id} />
+        )}
+        <ProfileTabPanels
+          user={user}
+          loggedInUserId={currentUser?.id || ''}
+          isOwnProfile={isOwnProfile}
+          activeTab={activeTab}
+          onCreatePost={() => openCreateModal()}
+        />
+      </UserProfileComponent>
 
       {/* Modals */}
       {isCreateModalOpen && <CreatePostModal />}

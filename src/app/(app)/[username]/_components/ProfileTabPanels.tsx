@@ -2,8 +2,6 @@
 
 import CreatePostCard from '@/components/CreatePostCard/CreatePostCard';
 import dynamic from 'next/dynamic';
-import { ProfilePostColumns } from '@/features/profile/components/profile/ProfileLayout';
-import ProfileSidebar from '@/features/profile/components/profile/ProfileSidebar';
 import UserPosts from '@/features/profile/components/profile/UserPosts';
 import { ProfilePanelSkeleton } from '@/features/profile/components/skeletons/ProfilePanelSkeleton';
 import type { UserProfile } from '@/features/profile/interfaces/profile.interfaces';
@@ -33,9 +31,9 @@ export default function ProfileTabPanels({
   onCreatePost,
 }: ProfileTabPanelsProps) {
   return (
-    <div id="profile-content" className="mx-auto max-w-5xl scroll-mt-[calc(6.5rem+env(safe-area-inset-top,0px))] px-3 pt-4 pb-10 sm:px-6 sm:pt-5">
+    <div id="profile-content" className="min-w-0 scroll-mt-[calc(6.5rem+env(safe-area-inset-top,0px))] px-3 pt-4 sm:px-0">
       {activeTab === 'publicaciones' ? (
-        <ProfilePostColumns sidebar={<ProfileSidebar user={user} loggedInUserId={loggedInUserId} />}>
+        <div className="space-y-4">
           {isOwnProfile && (
             <CreatePostCard
               user={{
@@ -48,7 +46,7 @@ export default function ProfileTabPanels({
             />
           )}
           <UserPosts userId={user.userId} isOwnProfile={isOwnProfile} />
-        </ProfilePostColumns>
+        </div>
       ) : (
         <Suspense fallback={<ProfilePanelSkeleton grid={activeTab === 'fotos' || activeTab === 'videos'} />}>
           {activeTab === 'acerca-de' && <AboutMe user={user} loggedInUserId={loggedInUserId} />}
