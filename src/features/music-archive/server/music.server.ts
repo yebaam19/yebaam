@@ -10,8 +10,6 @@ import type {
   MusicArtistRow,
   MusicLabelRow,
   MusicSearchHit,
-  MusicTrackCreditRow,
-  MusicTrackRow,
 } from '../types/music.types';
 
 export { searchMusic, searchMusicTopHits } from './music-search.server';
@@ -61,62 +59,32 @@ export const listAlbumsPage = cache(
   },
 );
 
+type AlbumDetailsRow = Omit<AlbumWithDetails, 'artist'> & { artist: AlbumWithDetails['artist'] | null };
+
 export const getAlbumBySlug = cache(async (slug: string): Promise<AlbumWithDetails | null> => {
   const client = await getServerClient();
   const { data: album } = await client
     .from('music_albums')
-    .select('*')
+    .select(`
+      *,
+      artist:music_artists(id, name, slug, photo_cf_image_id),
+      label:music_labels(id, name, slug),
+      tracks:music_tracks(*, credits:music_track_credits(*))
+    `)
     .eq('slug', slug)
-    .maybeSingle();
+    .order('side', { referencedTable: 'tracks', ascending: true, nullsFirst: true })
+    .order('position', { referencedTable: 'tracks', ascending: true })
+    .maybeSingle<AlbumDetailsRow>();
   if (!album) return null;
-  const a = album as MusicAlbumRow;
-
-  const [{ data: artist }, { data: label }, { data: tracks }] = await Promise.all([
-    client
-      .from('music_artists')
-      .select('id, name, slug, photo_cf_image_id')
-      .eq('id', a.artist_id)
-      .maybeSingle(),
-    a.label_id
-      ? client.from('music_labels').select('id, name, slug').eq('id', a.label_id).maybeSingle()
-      : Promise.resolve({ data: null }),
-    client
-      .from('music_tracks')
-      .select('*')
-      .eq('album_id', a.id)
-      .order('side', { ascending: true, nullsFirst: true })
-      .order('position', { ascending: true }),
-  ]);
-
-  const trackRows = (tracks as MusicTrackRow[] | null) ?? [];
-  const trackIds = trackRows.map((t) => t.id);
-
-  let credits: MusicTrackCreditRow[] = [];
-  if (trackIds.length > 0) {
-    const { data: creditRows } = await client
-      .from('music_track_credits')
-      .select('*')
-      .in('track_id', trackIds);
-    credits = (creditRows as MusicTrackCreditRow[] | null) ?? [];
-  }
-
-  const creditsByTrack = new Map<string, MusicTrackCreditRow[]>();
-  for (const c of credits) {
-    const arr = creditsByTrack.get(c.track_id) ?? [];
-    arr.push(c);
-    creditsByTrack.set(c.track_id, arr);
-  }
 
   return {
-    ...a,
-    artist: (artist as AlbumWithDetails['artist']) ?? {
-      id: a.artist_id,
+    ...album,
+    artist: album.artist ?? {
+      id: album.artist_id,
       name: 'Desconocido',
       slug: '',
       photo_cf_image_id: null,
     },
-    label: (label as AlbumWithDetails['label']) ?? null,
-    tracks: trackRows.map((t) => ({ ...t, credits: creditsByTrack.get(t.id) ?? [] })),
   };
 });
 
