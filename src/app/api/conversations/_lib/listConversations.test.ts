@@ -29,6 +29,7 @@ describe('loadConversationList', () => {
           messages: [{
             id: 'msg-1', conversation_id: 'conv-1', sender_id: 'viewer',
             content: 'Hello', media: null, created_at: '2026-01-02T00:00:00Z',
+            updated_at: '2026-01-02T01:00:00Z',
           }],
         },
       }, {
@@ -52,7 +53,9 @@ describe('loadConversationList', () => {
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.data[0].lastMessage?.content).toBe('Hello');
+    expect(result.data[0].lastMessage).toMatchObject({
+      content: 'Hello', updatedAt: '2026-01-02T01:00:00Z',
+    });
     expect(result.data[1].lastMessage).toBeNull();
     expect(from.mock.calls).toEqual([['conversation_participants']]);
     expect(conversations.select).toHaveBeenCalledWith(expect.stringContaining('conversation:conversations!inner'));

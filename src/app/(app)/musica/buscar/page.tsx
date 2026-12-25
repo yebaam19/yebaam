@@ -73,6 +73,7 @@ export default async function MusicSearchPage({
                     <li key={track.id} className="border-b border-zinc-100 last:border-0 dark:border-zinc-800">
                       <Link
                         href={`/musica/albumes/${track.album_slug}` as Route}
+                        prefetch={false}
                         className="flex items-center gap-3 px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-800/40"
                       >
                         <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center overflow-hidden rounded-md bg-zinc-100 dark:bg-zinc-800">

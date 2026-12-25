@@ -27,6 +27,21 @@ A 10 escrituras de chat por segundo con dos destinatarios conectados durante esa
 4. Sentry y los registros de Supabase mostraron muchas lecturas de álbumes y créditos. La consulta de detalle reúne álbum, artista, sello, pistas y créditos mediante [relaciones de PostgREST](https://supabase.com/docs/guides/database/joins-and-nesting). Pasa de hasta cinco peticiones a una con la sesión del usuario. Los archivos y el control de acceso siguen en su ruta actual.
 5. La bandeja empieza por las membresías del usuario con el índice existente `idx_participants_user`. La [ordenación por la conversación relacionada](https://docs.postgrest.org/en/stable/references/api/resource_embedding.html#top-level-ordering) conserva las 100 más recientes y una vista previa por conversación. Los perfiles de otras personas se consultan en grupos de hasta 100 IDs. Las comprobaciones de sesión, RLS, historial borrado y descifrado siguen vigentes.
 
+### Arranque del chat y navegación de álbumes
+
+En `www.yebaam.com` con la versión `d8b25d3e`, los registros de Supabase mostraron tres lecturas completas de la bandeja al entrar. En `/musica/albumes` se consultaron doce fichas distintas antes de elegir una.
+
+Las correcciones se probaron en local con Next.js en modo producción, el cliente de Supabase y datos sintéticos. Se mantuvieron las políticas de acceso del lector. Las pruebas de navegación usaron las tarjetas del proyecto y una ruta instrumentada que resolvía los metadatos de cada ficha.
+
+| Prueba | Resultado local |
+|---|---|
+| Tres aperturas de una cuadrícula con doce tarjetas | Antes se leyeron doce fichas por apertura. Con la precarga desactivada no se leyó ninguna hasta hacer clic. El clic abrió solo la elegida. La primera carátula mantiene prioridad alta. |
+| Dos vistas del chat con la misma sesión | Una lectura completa y una comprobación de identificadores y fechas. Si la bandeja cambió durante la conexión o falla la comprobación, se actualiza la lista completa. |
+| Ocho cuentas, seis con cinco conversaciones visibles y dos con el límite de cien | Coincidieron las conversaciones, el orden y las vistas previas. Se respetaron las conversaciones ocultas y los mensajes borrados. El total de JSON sin comprimir fue de 218.120 bytes. Dos lecturas completas anteriores por cuenta habrían supuesto 303.464 bytes y tres, 455.196 bytes. |
+| Corte de Realtime con cinco y con cien conversaciones | En ambos casos llegó el mensaje inicial, una lectura al reconectar recuperó el enviado durante el corte y el siguiente llegó en vivo sin volver a leer la lista. |
+
+La comprobación usa la misma página filtrada que la bandeja y omite texto, archivos, perfiles y listas de participantes. Al reconectar se esperan los canales afectados. Si alguno tarda, la actualización se programa a los tres segundos de la primera confirmación. Los bytes son cuerpos de respuesta al navegador, sin cabeceras ni compresión. El ahorro en producción depende del número de conexiones, del tamaño de las conversaciones y de los cambios que ocurran durante el arranque.
+
 ### Tráfico observado en producción
 
 | Fuente | Medición | Interpretación |

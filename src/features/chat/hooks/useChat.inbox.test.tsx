@@ -1,7 +1,11 @@
 import { subscribeToTable, unsubscribe } from '@/utils/supabase/realtime'
 import { act, renderHook } from '@testing-library/react'
-import { expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { create } from 'zustand'
+import { useAuthStore } from '@/features/auth/store/auth.store'
+import { inboxMatches } from '../lib/checkInbox'
+import { retainInboxRealtime } from '../lib/inboxRealtime'
+import { chatService } from '../services/chat.service'
 import { useChatStore } from '../store/chat.store'
 import { ConversationType, type Conversation } from '../types'
 import { useChat } from './useChat'
@@ -25,6 +29,7 @@ vi.mock('@/features/auth/store/auth.store', () => ({
 vi.mock('../services/chat.service', () => ({
   chatService: { getConversations: async () => [conversation] },
 }))
+vi.mock('../lib/checkInbox', () => ({ inboxMatches: vi.fn() }))
 vi.mock('@/utils/supabase/realtime', () => ({
   subscribeToTable: vi.fn(() => ({})),
   unsubscribe: vi.fn(),
@@ -60,7 +65,6 @@ it('shares one subscription per table between inbox surfaces', async () => {
 it('discovers incoming memberships and restores the latest snapshot after a reconnect', async () => {
   vi.useFakeTimers()
   try {
-    const { chatService } = await import('../services/chat.service')
     const load = vi.spyOn(chatService, 'getConversations')
     useChatStore.setState({ conversations: [conversation] })
     const mounted = renderHook(useChat)
@@ -100,7 +104,6 @@ it('discovers incoming memberships and restores the latest snapshot after a reco
 
 it('removes a cleared chat and its bubble, then restores the row on a new message', async () => {
   vi.useFakeTimers()
-  const { chatService } = await import('../services/chat.service')
   const load = vi.spyOn(chatService, 'getConversations').mockResolvedValue([conversation])
   useChatStore.setState({
     conversations: [conversation],
@@ -129,4 +132,103 @@ it('removes a cleared chat and its bubble, then restores the row on a new messag
     load.mockRestore()
     vi.useRealTimers()
   }
+})
+
+describe('inbox startup', () => {
+  const releases: (() => void)[] = []
+  const join = (table: string) => {
+    const binding = vi.mocked(subscribeToTable).mock.calls.findLast(([opts]) => opts.table === table)
+    expect(binding).toBeDefined()
+    binding?.[0].onReplicationReady?.()
+  }
+  const start = async () => {
+    releases.push(retainInboxRealtime('viewer'))
+    join('conversation_participants')
+    join('conversation_clears')
+    await vi.advanceTimersByTimeAsync(0)
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.clearAllMocks()
+    useAuthStore.setState({ user: null })
+    useAuthStore.setState(useAuthStore.getInitialState())
+    vi.spyOn(chatService, 'getConversations').mockResolvedValue([conversation])
+    vi.mocked(inboxMatches).mockResolvedValue(true)
+  })
+
+  afterEach(() => {
+    for (const release of releases.splice(0)) release()
+    vi.restoreAllMocks()
+    vi.useRealTimers()
+  })
+
+  it('waits for the first snapshot and every filter, then checks once across consumers', async () => {
+    const initial = Promise.withResolvers<Conversation[]>()
+    vi.mocked(chatService.getConversations).mockReturnValueOnce(initial.promise)
+    await start()
+    releases.push(retainInboxRealtime('viewer'))
+    await vi.advanceTimersByTimeAsync(500)
+    initial.resolve([conversation])
+    await vi.advanceTimersByTimeAsync(500)
+    expect(inboxMatches).not.toHaveBeenCalled()
+    join('messages')
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(inboxMatches).toHaveBeenCalledExactlyOnceWith('viewer', [conversation])
+    expect(chatService.getConversations).toHaveBeenCalledOnce()
+    join('messages')
+    await vi.advanceTimersByTimeAsync(300)
+    expect(chatService.getConversations).toHaveBeenCalledTimes(2)
+  })
+
+  it('checks an empty inbox without waiting for a message filter', async () => {
+    vi.mocked(chatService.getConversations).mockResolvedValue([])
+    await start()
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(inboxMatches).toHaveBeenCalledExactlyOnceWith('viewer', [])
+    expect(chatService.getConversations).toHaveBeenCalledOnce()
+  })
+
+  it('reloads once when the three interrupted channels return at different times', async () => {
+    await start()
+    join('messages')
+    await vi.advanceTimersByTimeAsync(300)
+    for (const [binding] of vi.mocked(subscribeToTable).mock.calls) binding.onReplicationInterrupted?.()
+    join('conversation_clears')
+    await vi.advanceTimersByTimeAsync(500)
+    join('conversation_participants')
+    await vi.advanceTimersByTimeAsync(500)
+    expect(chatService.getConversations).toHaveBeenCalledOnce()
+    join('messages')
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(chatService.getConversations).toHaveBeenCalledTimes(2)
+    expect(inboxMatches).toHaveBeenCalledOnce()
+  })
+
+  it.each(['changed', 'failed', 'stalled', 'offline'])('recovers a %s startup with one full read', async reason => {
+    if (reason === 'offline') releases.push(retainInboxRealtime('viewer'))
+    else await start()
+    vi.mocked(chatService.getConversations).mockResolvedValue([{ ...conversation, name: 'Recovered' }])
+    if (reason === 'failed') vi.mocked(inboxMatches).mockRejectedValueOnce(new Error('offline'))
+    if (reason === 'changed') vi.mocked(inboxMatches).mockResolvedValueOnce(false)
+    if (reason === 'changed' || reason === 'failed') join('messages')
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(chatService.getConversations).toHaveBeenCalledTimes(2)
+    expect(useChatStore.getState().conversations[0]?.name).toBe('Recovered')
+  })
+
+  it.each(['unmount', 'logout', 'reconnect'])('ignores a late check after %s', async reason => {
+    const pending = Promise.withResolvers<boolean>()
+    vi.mocked(inboxMatches).mockReturnValueOnce(pending.promise)
+    await start()
+    join('messages')
+    expect(inboxMatches).toHaveBeenCalledOnce()
+    if (reason === 'unmount') releases.pop()?.()
+    if (reason === 'logout') useAuthStore.setState({ user: null })
+    if (reason === 'reconnect') join('messages')
+    await vi.advanceTimersByTimeAsync(300)
+    pending.resolve(false)
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(chatService.getConversations).toHaveBeenCalledTimes(reason === 'reconnect' ? 2 : 1)
+  })
 })

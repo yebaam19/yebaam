@@ -19,10 +19,8 @@ export function useChat() {
   const isConnected = Boolean(userId)
   useEffect(() => {
     if (!userId) return
-    const release = retainInboxRealtime(userId)
-    void loadConversations()
-    return release
-  }, [loadConversations, userId])
+    return retainInboxRealtime(userId)
+  }, [userId])
   const sendMessage = async (conversationId: string, content?: string, media?: MessageMedia) => {
     // Validar que haya al menos contenido o media
     if (!content?.trim() && !media) {

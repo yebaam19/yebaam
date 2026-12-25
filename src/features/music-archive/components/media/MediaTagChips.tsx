@@ -32,7 +32,7 @@ export function MediaTagChips({ artists, albums, clubs, compact = false }: Props
         ))}
         {albums.map((a) => (
           <li key={`l-${a.id}`}>
-            <Link href={`/musica/albumes/${a.slug}` as Route} className={chipClass('album')}>
+            <Link href={`/musica/albumes/${a.slug}` as Route} prefetch={false} className={chipClass('album')}>
               {a.title}
             </Link>
           </li>
@@ -65,7 +65,7 @@ export function MediaTagChips({ artists, albums, clubs, compact = false }: Props
         <Group label="Álbum">
           {albums.map((a) => (
             <li key={a.id}>
-              <Link href={`/musica/albumes/${a.slug}` as Route} className={chipClass('album')}>
+              <Link href={`/musica/albumes/${a.slug}` as Route} prefetch={false} className={chipClass('album')}>
                 {a.title}
               </Link>
             </li>

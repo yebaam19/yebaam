@@ -8,7 +8,8 @@ import { createClient } from './client';
  */
 
 let browserClient: ReturnType<typeof createClient> | null = null;
-let waitingForSession: Set<RealtimeChannel> | undefined;
+type JoinCallback = Parameters<RealtimeChannel['subscribe']>[0];
+let waitingForSession: Map<RealtimeChannel, JoinCallback> | undefined;
 
 function getClient() {
   if (!browserClient) browserClient = createClient();
@@ -17,21 +18,21 @@ function getClient() {
 
 // On a cold start the SDK can acknowledge an anonymous join, then rejoin with
 // the session token. Resolve it once for the whole group before sending joins.
-function subscribeWithSession(channel: RealtimeChannel) {
+function subscribeWithSession(channel: RealtimeChannel, callback: JoinCallback) {
   if (waitingForSession) {
-    waitingForSession.add(channel);
+    waitingForSession.set(channel, callback);
     return;
   }
-  const group = new Set([channel]);
+  const group = new Map([[channel, callback]]);
   waitingForSession = group;
   void getClient().realtime.setAuth().then(() => {
     if (waitingForSession !== group) return;
     waitingForSession = undefined;
-    for (const member of group) member.subscribe();
+    for (const [member, onStatus] of group) member.subscribe(onStatus);
   }, () => {
     if (waitingForSession !== group) return;
     waitingForSession = undefined;
-    for (const member of group) unsubscribe(member);
+    for (const member of group.keys()) unsubscribe(member);
   });
 }
 
@@ -53,6 +54,7 @@ export interface SubscribeToTableOptions<T> {
   waitForSession?: boolean;
   /** Replication is listening after a join or reconnect (later than the socket join ACK). */
   onReplicationReady?: () => void;
+  onReplicationInterrupted?: () => void;
   /** Which events to listen for. Defaults to all. */
   events?: Array<'INSERT' | 'UPDATE' | 'DELETE'>;
   /** Unique channel name. Use distinct names per subscription. */
@@ -88,13 +90,18 @@ export function subscribeToTable<T = Record<string, unknown>>(
     }
   }
 
-  if (opts.onReplicationReady) {
+  if (opts.onReplicationReady || opts.onReplicationInterrupted) {
     channel.on('system', {}, (payload: { extension?: string; status?: string }) => {
-      if (payload.extension === 'postgres_changes' && payload.status === 'ok') opts.onReplicationReady?.();
+      if (payload.extension !== 'postgres_changes') return;
+      if (payload.status === 'ok') opts.onReplicationReady?.();
+      if (payload.status === 'error') opts.onReplicationInterrupted?.();
     });
   }
-  if (opts.waitForSession) subscribeWithSession(channel);
-  else channel.subscribe();
+  const onStatus: JoinCallback = status => {
+    if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') opts.onReplicationInterrupted?.();
+  };
+  if (opts.waitForSession) subscribeWithSession(channel, onStatus);
+  else channel.subscribe(onStatus);
   return channel;
 }
 

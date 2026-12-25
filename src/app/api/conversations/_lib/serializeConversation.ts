@@ -50,7 +50,7 @@ export function serializeConversationRow(args: {
   c: ConversationRow;
   partsByConv: Map<string, ParticipantRow[]>;
   lastMsgByConv: Map<string, MessageRow>;
-  mine: Map<string, ParticipantRow>;
+  mine: ReadonlyMap<string, Pick<ParticipantRow, 'last_read_at'>>;
   peerByConv: Map<string, string>;
   groupOthersByConv: Map<string, string[]>;
   profileById: Map<string, PeerProfileRow>;
@@ -98,6 +98,7 @@ export function serializeConversationRow(args: {
           id: last.id,
           senderId: last.sender_id,
           createdAt: last.created_at,
+          updatedAt: last.updated_at,
           media: last.media ?? null,
         }
       : null,

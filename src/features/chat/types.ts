@@ -55,6 +55,7 @@ export interface LastMessage {
   content: string;
   senderId: string;
   createdAt: Date;
+  updatedAt?: string | Date;
   media?: MessageMedia | null;
 }
 

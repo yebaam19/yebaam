@@ -3,12 +3,15 @@ import type { MessageReceivedEvent, MessagesReadEvent } from '../types'
 import { listenForMessageInserts } from './messageInserts'
 import { rowToMessage } from './messageRows'
 
+export type ChatChannel = 'memberships' | 'messages'
+
 interface ChatEvents {
   onMessage: (event: MessageReceivedEvent) => void
   onRead: (event: MessagesReadEvent) => void
   readFilter?: string
   onMembershipAdded?: () => void
-  onJoined?: () => void
+  onJoined?: (source: ChatChannel) => void
+  onInterrupted?: (source: ChatChannel) => void
 }
 
 export function subscribeChatEvents(userId: string, events: ChatEvents) {
@@ -16,7 +19,8 @@ export function subscribeChatEvents(userId: string, events: ChatEvents) {
   const inserts = listenForMessageInserts(
     userId,
     row => events.onMessage({ message: rowToMessage(row), conversationId: row.conversation_id }),
-    events.onJoined,
+    () => events.onJoined?.('messages'),
+    () => events.onInterrupted?.('messages'),
   )
   const reads = subscribeToTable<{ conversation_id: string; user_id: string; last_read_at?: string }>({
     channel: `chat:user:${userId}:reads`,
@@ -24,7 +28,8 @@ export function subscribeChatEvents(userId: string, events: ChatEvents) {
     waitForSession: true,
     filter: events.readFilter,
     events: events.onMembershipAdded ? ['UPDATE', 'INSERT'] : ['UPDATE'],
-    onReplicationReady: events.onJoined,
+    onReplicationReady: () => events.onJoined?.('memberships'),
+    onReplicationInterrupted: () => events.onInterrupted?.('memberships'),
     onChange: ({ new: row, eventType }) => {
       if (closed || !row.user_id) return
       if (eventType === 'INSERT') {

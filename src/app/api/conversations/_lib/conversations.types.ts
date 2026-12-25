@@ -23,4 +23,5 @@ export type MessageRow = {
   content: string;
   media: unknown;
   created_at: string;
+  updated_at: string;
 };

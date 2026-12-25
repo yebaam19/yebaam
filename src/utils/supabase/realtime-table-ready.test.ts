@@ -31,6 +31,27 @@ it('starts filtered replication in one channel and reconciles only when WAL deli
   expect(ready).toHaveBeenCalledTimes(1)
 })
 
+it('reports interrupted replication to the affected session-bound listener', async () => {
+  client.channel.mockReturnValue(client)
+  client.realtime.setAuth.mockResolvedValueOnce(undefined)
+  const interrupted = vi.fn()
+  subscribeToTable({
+    channel: 'inbox', table: 'messages', waitForSession: true,
+    onChange: vi.fn(), onReplicationInterrupted: interrupted,
+  })
+  await Promise.resolve()
+  const onStatus = client.subscribe.mock.calls[0][0]
+  onStatus('SUBSCRIBED')
+  onStatus('CLOSED')
+  expect(interrupted).not.toHaveBeenCalled()
+  onStatus('CHANNEL_ERROR')
+  onStatus('TIMED_OUT')
+  expect(interrupted).toHaveBeenCalledTimes(2)
+  const system = client.on.mock.calls.find(([kind]) => kind === 'system')![2]
+  system({ status: 'error', extension: 'postgres_changes' })
+  expect(interrupted).toHaveBeenCalledTimes(3)
+})
+
 function privateChannel(name: string) {
   const binding = { on: vi.fn(), subscribe: vi.fn() }
   client.channel.mockReturnValueOnce(binding)

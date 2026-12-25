@@ -6,6 +6,7 @@ type Listener = {
   ids: Set<string>
   receive: (row: DbMessageRow) => void
   ready?: (reconnected: boolean) => void
+  interrupted?: () => void
 }
 
 // Postgres Changes evaluates every INSERT binding. Share one filtered stream
@@ -62,6 +63,10 @@ function createStream(userId: string) {
       waitForSession: true,
       filter: filters.length === 1 ? filters[0] : filters,
       events: ['INSERT'],
+      onReplicationInterrupted() {
+        if (active !== channel && pending !== channel) return
+        for (const listener of listeners) listener.interrupted?.()
+      },
       onReplicationReady() {
         const reconnected = active === channel
         if (!reconnected) {
@@ -82,10 +87,12 @@ function createStream(userId: string) {
   return { listeners, refresh }
 }
 
-export function listenForMessageInserts(userId: string, receive: Listener['receive'], ready?: Listener['ready']) {
+export function listenForMessageInserts(
+  userId: string, receive: Listener['receive'], ready?: Listener['ready'], interrupted?: Listener['interrupted'],
+) {
   const stream = streams.get(userId) ?? createStream(userId)
   streams.set(userId, stream)
-  const listener: Listener = { ids: new Set(), receive, ready }
+  const listener: Listener = { ids: new Set(), receive, ready, interrupted }
   stream.listeners.add(listener)
   return {
     includes: (id: string) => listener.ids.has(id),

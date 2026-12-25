@@ -1,4 +1,5 @@
 import { getServerClient } from '@/utils/supabase/server';
+import { inboxPage } from '@/features/chat/lib/inboxPage';
 import { withRetry } from '@/utils/supabase/with-retry';
 import { decryptChatContent } from '@/lib/server/chat-crypto';
 import { type PeerProfileRow } from '@/features/chat/lib/resolvePeerDisplay';
@@ -7,15 +8,13 @@ import { serializeConversationRow } from './serializeConversation';
 
 type Client = Awaited<ReturnType<typeof getServerClient>>;
 
-/** Newest N conversations answered per request — the inbox is not infinite. */
-const MAX_CONVERSATIONS_PER_REQUEST = 100;
 const PROFILES_PER_REQUEST = 100;
 
 type InboxRow = ConversationRow & {
   messages: MessageRow[];
   participants: ParticipantRow[];
 };
-type InboxMembership = ParticipantRow & { conversation: InboxRow };
+type InboxMembership = Omit<ParticipantRow, 'user_id'> & { conversation: InboxRow };
 
 export type ConversationListItem = ReturnType<typeof serializeConversationRow>;
 
@@ -30,22 +29,9 @@ export async function loadConversationList(
   // Start at the viewer's indexed memberships. Starting at conversations runs
   // the membership policy even for unrelated rooms before applying the limit.
   const { data: convs, error: convErr } = await withRetry(() =>
-    client
-      .from('conversation_participants')
-      .select(`conversation_id,user_id,last_read_at,
-        conversation:conversations!inner(*,
-          removed:conversation_clears(),
-          participants:conversation_participants(conversation_id,user_id,last_read_at),
-          messages(id,conversation_id,sender_id,content,media,created_at)
-        )`)
-      .eq('user_id', userId)
-      .eq('conversation.removed.hidden', true)
-      .is('conversation.removed', null)
-      .order('conversation(updated_at)', { ascending: false })
-      .limit(MAX_CONVERSATIONS_PER_REQUEST)
-      .eq('conversation.messages.is_deleted', false)
-      .order('created_at', { referencedTable: 'conversation.messages', ascending: false })
-      .limit(1, { referencedTable: 'conversation.messages' })
+    inboxPage(client, userId, `*,
+      participants:conversation_participants(conversation_id,user_id,last_read_at),
+      messages(id,conversation_id,sender_id,content,media,created_at,updated_at)`)
       .overrideTypes<InboxMembership[], { merge: false }>(),
   );
 
@@ -55,7 +41,7 @@ export async function loadConversationList(
 
   const conversationRows: InboxRow[] = [];
   const partsByConv = new Map<string, ParticipantRow[]>();
-  const mine = new Map<string, ParticipantRow>();
+  const mine = new Map<string, InboxMembership>();
   for (const membership of convs ?? []) {
     const { conversation } = membership;
     conversationRows.push(conversation);
