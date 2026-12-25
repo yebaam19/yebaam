@@ -18,8 +18,8 @@ integrities in its own lockfile. The alias `pglite-pg17` is the same official
 package at version 0.4.6, providing PostgreSQL 17.5. Version 0.5.8 provides
 PostgreSQL 18.3. Neither is an application dependency.
 
-The runner executes the original 20 tests plus three deployable-migration tests
-once per runtime (46 checks total). Every database is an
+The runner executes the original 20 tests, three migration tests and five
+cursor and suggestion tests once per runtime (56 checks total). Every database is an
 ephemeral in-memory PGlite instance. There are no credentials, connection URLs,
 production data, network database connections, Supabase project modifications,
 or persistent database files. Never apply `schema.sql` to an existing database.

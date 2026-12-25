@@ -43,6 +43,16 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: true, data: [] });
   }
 
+  if (scope === 'suggestions') {
+    const headers = { 'Cache-Control': 'private, no-store' };
+    const { data, error } = await client.rpc('get_suggested_posts', { p_limit: limit, p_offset: offset });
+    if (error) {
+      return NextResponse.json({ error: 'Unable to load suggestions' }, { status: 503, headers });
+    }
+    const { data: posts } = await hydratePosts(client, userId, data ?? []);
+    return NextResponse.json({ success: true, data: rankSuggestions(posts) }, { headers });
+  }
+
   // ── Timeline: single-source-of-truth RPC (friends + followed businesses) ──
   if (scope === 'timeline' && userId) {
     const { data: posts, error } = await loadTimelinePosts(client, userId, limit, offset);
@@ -88,35 +98,6 @@ export async function GET(request: NextRequest) {
       query = query.eq('author_id', userId);
     } else if (scope === 'user' && userIdFilter) {
       query = query.eq('author_id', userIdFilter);
-    } else if (scope === 'suggestions' && userId) {
-      const [friends, memberships] = await Promise.all([
-        client.from('friendships')
-          .select('requester_id, recipient_id')
-          .eq('status', 'accepted')
-          .or(`requester_id.eq.${userId},recipient_id.eq.${userId}`),
-        client.from('club_members').select('club_id').eq('user_id', userId),
-      ]);
-      if (friends.error || memberships.error) {
-        return NextResponse.json({ error: 'Unable to load suggestions' }, { status: 503 });
-      }
-      const connectedIds = new Set<string>([userId]);
-      for (const f of friends.data) {
-        connectedIds.add(f.requester_id === userId ? f.recipient_id : f.requester_id);
-      }
-      const myClubIds = memberships.data.map(m => m.club_id);
-      if (myClubIds.length > 0) {
-        const { data: clubmates, error: clubError } = await client
-          .from('club_members')
-          .select('user_id')
-          .in('club_id', myClubIds);
-        if (clubError) return NextResponse.json({ error: 'Unable to load suggestions' }, { status: 503 });
-        for (const row of clubmates) {
-          connectedIds.add(row.user_id);
-        }
-      }
-      query = query
-        .eq('privacy', 'public')
-        .not('author_id', 'in', `(${Array.from(connectedIds).join(',')})`);
     }
   }
 
@@ -148,11 +129,6 @@ export async function GET(request: NextRequest) {
 
   const { data: posts } = await hydratePosts(client, userId, rows);
 
-  if (scope === 'suggestions') {
-    return NextResponse.json({ success: true, data: rankSuggestions(posts) }, {
-      headers: { 'Cache-Control': 'private, no-store' },
-    });
-  }
   return NextResponse.json({ success: true, data: posts });
 }
 
