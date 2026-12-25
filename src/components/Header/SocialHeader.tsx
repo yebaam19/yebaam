@@ -110,16 +110,14 @@ export default function SocialHeader({ onMobileMenuClick, isPlatformAdmin }: Soc
                 alt="Yebaam"
                 className="h-full w-auto dark:hidden"
                 style={{ width: 'auto' }}
-                priority
-                unoptimized
+                sizes="(min-width: 640px) 104px, 91px"
               />
               <Image
                 src={YebaamLogoLight}
                 alt="Yebaam"
                 className="hidden h-full w-auto dark:block"
                 style={{ width: 'auto' }}
-                priority
-                unoptimized
+                sizes="(min-width: 640px) 104px, 91px"
               />
             </Link>
 

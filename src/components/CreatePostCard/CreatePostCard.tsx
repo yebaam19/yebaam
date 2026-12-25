@@ -9,9 +9,11 @@ interface CreatePostCardProps {
   user: {
     avatar?: string
     username?: string
+    displayName?: string
     firstName?: string | null
     lastName?: string | null
   }
+  disabled?: boolean
   onCreateClick: () => void
   onFeelingClick?: () => void
   className?: string
@@ -19,6 +21,7 @@ interface CreatePostCardProps {
 
 export default function CreatePostCard({
   user,
+  disabled,
   onCreateClick,
   onFeelingClick,
   className,
@@ -42,6 +45,7 @@ export default function CreatePostCard({
         <Avatar src={user.avatar} className="size-10" initials={initials} />
         <button
           type="button"
+          disabled={disabled}
           onClick={onCreateClick}
           className="min-w-0 flex-1 rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-left text-sm wrap-anywhere text-neutral-500 transition-colors hover:border-primary-300 hover:bg-primary-50 dark:border-neutral-700 dark:bg-neutral-800/80 dark:text-neutral-400 dark:hover:border-primary-700 dark:hover:bg-neutral-800"
         >
@@ -52,6 +56,7 @@ export default function CreatePostCard({
       <div className="mt-3 flex items-stretch gap-1.5 border-t border-neutral-200 pt-3 dark:border-neutral-800">
         <button
           type="button"
+          disabled={disabled}
           onClick={onCreateClick}
           className="flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-lg px-1.5 py-2 text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 sm:flex-row sm:gap-2 sm:px-3 sm:text-sm dark:text-neutral-300 dark:hover:bg-neutral-800"
         >
@@ -60,6 +65,7 @@ export default function CreatePostCard({
         </button>
         <button
           type="button"
+          disabled={disabled}
           onClick={handleFeelingClick}
           className="flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-lg px-1.5 py-2 text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 sm:flex-row sm:gap-2 sm:px-3 sm:text-sm dark:text-neutral-300 dark:hover:bg-neutral-800"
         >

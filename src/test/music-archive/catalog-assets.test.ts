@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { buildMusicCatalogs } from '../../../scripts/build-music-catalogs';
-import { ALL_NAMESPACES } from '@/i18n/route-namespaces';
+import { ALL_NAMESPACES, namespacesForPath } from '@/i18n/route-namespaces';
 import { LOCALES } from '@/i18n/locales';
 import { catalogScope, MUSIC_SHELL_NAMESPACES } from '@/i18n/music-catalog';
 
@@ -32,6 +32,13 @@ it('reconstructs every locale from the shell and the versioned assets', () => {
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+it('covers the feed with the shared shell and keeps subroutes on their own catalogs', () => {
+  expect(catalogScope('/feed')).toBe('shell');
+  expect(MUSIC_SHELL_NAMESPACES).toEqual(expect.arrayContaining([...namespacesForPath('/feed'), 'common']));
+  expect(catalogScope('/feed/article')).toBe('all');
+  expect(catalogScope('/feed/post/123')).toBe('all');
 });
 
 it('loads the complete remainder on unverified routes and profile transitions', () => {

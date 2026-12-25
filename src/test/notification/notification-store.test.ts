@@ -37,6 +37,19 @@ beforeEach(() => {
 afterEach(() => { store().stopPolling(); vi.useRealTimers(); });
 
 describe('notification loading', () => {
+  it('uses the first page for the badge and only polls stats on the next interval', async () => {
+    const stats = vi.mocked(notificationService.getStats);
+    stats.mockRejectedValueOnce(new Error('offline'));
+    store().startPolling();
+    await store().fetchNotifications();
+    expect(store().unreadCount).toBe(1);
+    expect(stats).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(store().pollingInterval);
+    expect(stats).toHaveBeenCalledTimes(1);
+    expect(store().unreadCount).toBe(1);
+  });
+
   it('coalesces mount/open requests and caches an empty result', async () => {
     const pending = deferred<NotificationsResponse>();
     load.mockReturnValueOnce(pending.promise);

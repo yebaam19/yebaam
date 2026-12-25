@@ -5,6 +5,7 @@ import { CreatePostCard } from '@/components/CreatePostCard'
 import FabComposer from '@/components/FabComposer'
 import { Stories } from '@/components/Stories'
 import { useAuth } from '@/features/auth'
+import { useOptionalCurrentUser } from '@/features/auth/context/current-user.context'
 import { usePostStore } from '@/app/(app)/feed/post/stores/post.store'
 import DeferredFriendSuggestions from './DeferredFriendSuggestions'
 
@@ -22,13 +23,17 @@ interface FeedPageClientProps {
 }
 
 export default function FeedPageClient({ timeline }: FeedPageClientProps) {
-  const { user } = useAuth()
+  const { user, isInitialized } = useAuth()
+  const serverUser = useOptionalCurrentUser()
   const openCreateModal = usePostStore((s) => s.openCreateModal)
   const isCreateModalOpen = usePostStore((s) => s.isCreateModalOpen)
   const isEditModalOpen = usePostStore((s) => s.isEditModalOpen)
 
-  // The route is auth-gated by src/proxy.ts, so the feed shell renders
-  // unconditionally; only user-specific pieces wait for the client auth store.
+  // Keep the first post in place while the browser verifies its session.
+  const author = !isInitialized && serverUser
+    ? { displayName: serverUser.displayName, avatar: serverUser.avatarUrl ?? undefined }
+    : user && { avatar: user.avatar, username: user.username, firstName: user.firstName, lastName: user.lastName }
+
   return (
     <div className="mx-auto w-full min-w-0 max-w-[min(640px,100%)] px-3 pt-5 pb-8 sm:px-6 sm:pt-7">
       <div className="space-y-3 sm:space-y-4">
@@ -52,16 +57,8 @@ export default function FeedPageClient({ timeline }: FeedPageClientProps) {
         {isCreateModalOpen && <CreatePostModal />}
         {isEditModalOpen && <EditPostModal />}
 
-        {user && (
-          <CreatePostCard
-            user={{
-              avatar: user.avatar,
-              username: user.username,
-              firstName: user.firstName,
-              lastName: user.lastName,
-            }}
-            onCreateClick={() => openCreateModal()}
-          />
+        {author && (
+          <CreatePostCard user={author} disabled={!isInitialized} onCreateClick={() => openCreateModal()} />
         )}
 
         {timeline}

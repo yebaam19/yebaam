@@ -1,6 +1,6 @@
 'use client';
 
-import NewMessageDialog from '@/components/chat/NewMessageDialog';
+import { loadChatBubble } from '@/components/chat/ChatBubbleTray';
 import { ChatBubbleLeftRightIcon,PencilSquareIcon } from '@/components/icons/heroicons-shim';
 import { useAuthStore } from '@/features/auth/store/auth.store';
 import { useChat } from '@/features/chat/hooks/useChat';
@@ -14,8 +14,15 @@ import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useMemo,useState } from 'react';
+import { lazy, startTransition, Suspense, useMemo, useState } from 'react';
 import { MessengerConversationRow } from './MessengerConversationRow';
+
+const loadNewMessageDialog = () => import('@/components/chat/NewMessageDialog');
+const NewMessageDialog = lazy(loadNewMessageDialog);
+
+function prepareChat() {
+  void Promise.allSettled([loadChatBubble(), loadNewMessageDialog()]);
+}
 
 export default function MessengerDropdown() {
   const router = useRouter();
@@ -73,6 +80,7 @@ export default function MessengerDropdown() {
       {() => (
         <>
           <Popover.Button
+            onClick={prepareChat}
             className={cn(
               'relative rounded-full p-2 transition-colors',
               'hover:bg-neutral-100 dark:hover:bg-neutral-800',
@@ -103,7 +111,7 @@ export default function MessengerDropdown() {
                       <button
                         type="button"
                         onClick={() => {
-                          setIsNewMessageOpen(true);
+                          startTransition(() => setIsNewMessageOpen(true));
                           close();
                         }}
                         title={t('newMessage')}
@@ -176,7 +184,9 @@ export default function MessengerDropdown() {
       )}
     </Popover>
 
-    <NewMessageDialog open={isNewMessageOpen} onClose={() => setIsNewMessageOpen(false)} openInBubble />
+    <Suspense fallback={null}>
+      {isNewMessageOpen && <NewMessageDialog open onClose={() => setIsNewMessageOpen(false)} openInBubble />}
+    </Suspense>
     </>
   );
 }

@@ -58,14 +58,16 @@ export function MusicCatalogProvider({ assets: entryAssets, publicEntry, childre
   const assets = publicEntry && usesPublicPageMessages(pathname) ? null : entryAssets;
   const scope = catalogScope(pathname);
   const shellRequest = publicEntry && assets ? catalog(locale, 'shell', assets.shell) : null;
-  if (assets) preload(`${origin}/${assets.music}`, { as: 'fetch', crossOrigin: 'anonymous' });
-  const more = assets && scope === 'all' ? catalog(locale, 'additional', assets.additional) : null;
-  const blog = assets && scope !== 'music' ? catalog(locale, 'blogs', assets.blogs) : null;
-  const music = assets ? use(catalog(locale, 'music', assets.music)) : null;
+  const sections = scope === 'shell' ? null : assets;
+  if (sections) preload(`${origin}/${sections.music}`, { as: 'fetch', crossOrigin: 'anonymous' });
+  const more = sections && scope === 'all' ? catalog(locale, 'additional', sections.additional) : null;
+  const blog = sections && scope !== 'music' ? catalog(locale, 'blogs', sections.blogs) : null;
+  const music = sections ? use(catalog(locale, 'music', sections.music)) : null;
   const appShell = shellRequest ? use(shellRequest) : null;
   const blogs = blog ? use(blog) : null;
   const additional = more ? use(more) : null;
-  const messages = useMemo(() => music ? { ...shellMessages, ...appShell, ...music, ...blogs, ...additional } : shellMessages,
+  const messages = useMemo(
+    () => appShell || music ? { ...shellMessages, ...appShell, ...music, ...blogs, ...additional } : shellMessages,
     [shellMessages, appShell, music, blogs, additional]);
   return <NextIntlClientProvider locale={locale} messages={messages}>{children}</NextIntlClientProvider>;
 }

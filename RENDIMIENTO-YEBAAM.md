@@ -42,6 +42,28 @@ Las correcciones se probaron en local con Next.js en modo producción, el client
 
 La comprobación usa la misma página filtrada que la bandeja y omite texto, archivos, perfiles y listas de participantes. Al reconectar se esperan los canales afectados. Si alguno tarda, la actualización se programa a los tres segundos de la primera confirmación. Los bytes son cuerpos de respuesta al navegador, sin cabeceras ni compresión. El ahorro en producción depende del número de conexiones, del tamaño de las conversaciones y de los cambios que ocurran durante el arranque.
 
+### Primera carga de `/feed` · 25 de diciembre de 2026
+
+Con Next.js 16.5.3 y el código de `25f9bfb4`, cambiar solo TypeScript de 6.0.2 a 7.1.2 redujo la fase de comprobación de tipos de 62 a 6,1 s en dos compilaciones limpias. En cinco visitas por versión, la mediana del tiempo hasta mostrar el elemento más grande (LCP) fue de 2.036 y 2.028 ms. La diferencia de 8 ms queda dentro de la variación entre visitas. Chrome recibió 553.105 y 553.101 bytes de JavaScript comprimido.
+
+Para aislar los cambios de la interfaz, se mantuvo TypeScript 7.1.2 en ambas versiones. Se alternaron nueve visitas por versión con caché de navegador vacía en Chrome 159, 390 × 844, 1,6 Mbit/s de descarga, 100 ms de latencia y CPU ralentizada cuatro veces. Se usaron compilaciones de producción locales, una sesión sintética, respuestas simuladas de Supabase y 20 publicaciones de texto en español.
+
+| Mediana por visita | Base `25f9bfb4` | Con los cambios |
+|---|---:|---:|
+| Primer contenido visible (FCP) | 1.724 ms | 1.088 ms |
+| Elemento visible más grande (LCP) | 2.040 ms | 1.424 ms |
+| Desplazamiento visual acumulado (CLS) | 0,089 | 0,008 |
+| HTML comprimido | 100.462 B | 34.476 B |
+| JavaScript comprimido | 553.101 B | 526.898 B |
+| Cuerpos de respuesta medidos por Chrome | 873.339 B | 711.545 B |
+| Solicitudes iniciales de notificaciones | 4 | 2 |
+
+El feed incluye las traducciones que usa y carga el resto al cambiar de sección. La cabecera descarga el logotipo del tema visible. Al abrir la bandeja se prepara el chat. La primera página de notificaciones incluye el recuento de las que siguen sin leer. El formulario de publicación conserva su espacio durante la verificación de la sesión. En Chrome se comprobaron ambos idiomas, cambio de tema, paginación, chats y el retorno desde `/watch`, incluso al simular un fallo de los archivos de traducción.
+
+En otra prueba, con una galería de diez imágenes en la primera publicación y una imagen en cada una de las otras diecinueve, Chrome cargó seis archivos de la galería al entrar. En móvil y escritorio se pudo abrir la décima imagen y llegar a la última publicación. Los archivos de prueba se sirvieron en local.
+
+La medición local no permite estimar el efecto en producción. Sentry solo registró dos trazas distintas con LCP de `/feed` en los siete días previos al despliegue del 25 de diciembre a las 06:55 UTC. A las 07:30 UTC aún no había trazas posteriores con LCP. Para evaluar el cambio se necesita una muestra suficiente por versión, separada por dispositivo y tipo de conexión.
+
 ### Tráfico observado en producción
 
 | Fuente | Medición | Interpretación |
@@ -51,7 +73,7 @@ La comprobación usa la misma página filtrada que la bandeja y omite texto, arc
 | Vercel MCP | Pro, 881 páginas vistas y 81 visitantes del 17 al 24 de diciembre a las 00 UTC. Funciones en `iad1`. | Comparar `iad1` con `pdx1` en una vista previa aislada antes de cambiar de región. [Ubicación de las funciones](https://vercel.com/docs/functions/configuring-functions/region) |
 | Vercel MCP, duración de funciones en producción en el mismo periodo | `/musica` tuvo 54.456 invocaciones y p95 de 380 ms. Detalle de álbum 4.723 y 1.357 ms. `/api/conversations` 666 y 1.594 ms. `/feed` 451 y 1.150 ms. | Una invocación puede corresponder a una precarga o una operación de servidor. Las visitas del navegador, las funciones y las trazas muestreadas tienen poblaciones y tiempos distintos. La API de timeline tuvo solo 5 invocaciones. |
 | Sentry MCP, siete días hasta el 24 a las 23:50 UTC | GET de álbum por slug con p95 de 1.038 ms y `count()` de 8.159. GET de `/feed` con p95 de 239 ms y 420. GET de `/api/posts/timeline` con p95 de 1.051 ms y 10. | Las trazas tienen muestreo y los conteos pueden estar extrapolados. El último grupo es insuficiente. La página y su API miden recorridos diferentes. |
-| Sentry en navegador | `/musica` registró LCP p75 de 3.356 ms (30) y CLS p75 de 0,238 (20). | Faltan datos de INP y mediciones de campo de `/feed` y `/watch`. El SQL local por sí solo no acredita una mejora visual. |
+| Sentry en navegador, corte del 24 de diciembre | `/musica` registró LCP p75 de 3.356 ms (30) y CLS p75 de 0,238 (20). | En ese corte faltaban datos de INP y mediciones de campo de `/feed` y `/watch`. El SQL local por sí solo no acredita una mejora visual. |
 | API de Cloudflare, siete días hasta el 24 a las 23:15 UTC | 5.838 HIT entre 7.306 solicitudes de Images (79,9 %, incluidas 304). Solo con HTTP 200 hubo 1.266 HIT de 2.681 (47,2 %). 1.646 imágenes, 19 videos y 11,9 min almacenados. Stream no devolvió filas de entrega. | Mantener las cargas directas y medir [imágenes entregadas](https://developers.cloudflare.com/images/pricing/) y [minutos de reproducción](https://developers.cloudflare.com/stream/pricing/) por separado. |
 | R2 y Worker de música | 4,86 GB descargados y 1,18 GB subidos en el bucket. 383 solicitudes del Worker, cero errores de ejecución y 11 desconexiones. | Son métricas agregadas de los recursos, con alcances distintos. Conservar la autorización antes de acceder a la caché y excluir las respuestas personalizadas de cachés compartidas. |
 

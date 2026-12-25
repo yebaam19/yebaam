@@ -126,7 +126,7 @@ export const useNotificationStore = create<NotificationState>()(devtools((set, g
   startPolling: () => {
     if (get().isPolling) return;
     set({ isPolling: true });
-    void get().fetchStats();
+    // The bell or notifications page already requests the unread count with its first page.
     pollingIntervalId = setInterval(() => {
       if (typeof document === 'undefined' || document.visibilityState === 'visible') void get().fetchStats();
     }, get().pollingInterval);

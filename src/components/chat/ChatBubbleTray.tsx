@@ -1,9 +1,12 @@
 'use client';
 
+import { lazy, Suspense, useDeferredValue } from 'react';
 import { usePathname } from 'next/navigation';
 import { useChatStore } from '@/features/chat/store/chat.store';
 import { ConversationType } from '@/features/chat/types';
-import ChatBubble from './ChatBubble';
+
+export const loadChatBubble = () => import('./ChatBubble');
+const ChatBubble = lazy(loadChatBubble);
 
 const RESERVED_TOP_LEVEL = new Set([
   'messages',
@@ -35,13 +38,13 @@ export default function ChatBubbleTray() {
   const openBubbles = useChatStore((s) => s.openBubbles);
   const closeBubble = useChatStore((s) => s.closeBubble);
 
-  if (openBubbles.length === 0) return null;
+  const showBubbles = useDeferredValue(openBubbles.length > 0);
 
   const baseOffset = hasRightRail(pathname) ? 320 : 16;
 
   return (
-    <div className="contents">
-      {openBubbles.map((b, i) => (
+    <Suspense fallback={null}>
+      {showBubbles && openBubbles.map((b, i) => (
         <ChatBubble
           key={b.contactId}
           contactId={b.contactId}
@@ -56,6 +59,6 @@ export default function ChatBubbleTray() {
           onClose={() => closeBubble(b.contactId)}
         />
       ))}
-    </div>
+    </Suspense>
   );
 }

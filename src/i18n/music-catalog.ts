@@ -1,8 +1,8 @@
-// Include the authenticated sidebars, chat tray and global player as well as
-// the guest header. The music namespace itself is a separate immutable asset.
+// The feed uses only the shared shell, including stories and the global player.
+// Music and the other sections load from separate versioned assets.
 export const MUSIC_SHELL_NAMESPACES = [
   'avatar', 'chat', 'common', 'feed', 'friendships', 'header', 'nav',
-  'notification', 'player', 'profile', 'search', 'verification',
+  'notification', 'player', 'profile', 'search', 'stories', 'verification',
 ] as const;
 
 export interface MusicCatalogAssets {
@@ -13,6 +13,7 @@ export interface MusicCatalogAssets {
 }
 
 export function catalogScope(pathname: string | null) {
+  if (pathname === '/feed') return 'shell';
   if (pathname === '/musica' || pathname === '/musica/buscar' ||
       pathname === '/musica/albumes' || /^\/musica\/albumes\/[^/]+$/.test(pathname ?? '')) return 'music';
   if (pathname === '/musica/blog') return 'blogs';
