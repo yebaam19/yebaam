@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { NextIntlClientProvider } from 'next-intl'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { copyToClipboard } from '@/lib/clipboard'
+import { getUserDisplayName } from '@/lib/user-helpers'
 import UserProfile from '@/features/profile/components/profile/UserProfile'
 import ProfileTabsNav, { isValidTab } from '@/app/(app)/[username]/_components/ProfileTabsNav'
 import type { UserProfile as Profile } from '@/features/profile/interfaces/profile.interfaces'
@@ -50,6 +51,18 @@ function view(viewer = user.userId, customActions?: React.ReactNode) {
 
 describe('Personal profile', () => {
   beforeEach(() => window.history.replaceState(null, '', '/ana.lopez'))
+
+  it('shows a repeated given name once in the profile and account navigation', () => {
+    expect(getUserDisplayName(user)).toBe('Ana López')
+    expect(user.secondName).toBe('ana')
+  })
+
+  it('preserves distinct given names, matching surnames and name fallbacks', () => {
+    expect(getUserDisplayName({ ...user, secondName: 'Elena', secondLastName: 'López' })).toBe('Ana Elena López López')
+    expect(getUserDisplayName({ secondName: 'Elena' })).toBe('Elena')
+    expect(getUserDisplayName({ displayName: 'Ana', username: 'ana.lopez' })).toBe('Ana')
+    expect(getUserDisplayName({ username: 'ana.lopez' })).toBe('ana.lopez')
+  })
 
   it('uses the real name and opens the owner editor from the profile directory', async () => {
     window.history.replaceState(null, '', '/ana.lopez?edit=profile&tab=general&from=hub#top')

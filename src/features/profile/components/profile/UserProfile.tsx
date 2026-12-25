@@ -101,8 +101,7 @@ export default function UserProfile({
 }: UserProfileProps) {
   const t = useTranslations('profile');
   const isOwner = user.userId === loggedInUserId;
-  const repeatedName = user.firstName?.trim().toLowerCase() === user.secondName?.trim().toLowerCase();
-  const name = getUserDisplayName(repeatedName ? { ...user, secondName: undefined } : user);
+  const name = getUserDisplayName(user);
   const cover = user.coverPhotoUrl || user.coverUrl;
   const workplace = user.workPlace?.trim();
   const school = user.studyPlace?.trim();

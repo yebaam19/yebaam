@@ -35,7 +35,7 @@ export type NameParts = {
 
 /**
  * Canonical human display name. Prefers the user's REAL name
- * (first · middle · last · second-last), then an explicit `displayName`,
+ * (first · distinct middle · last · second-last), then an explicit `displayName`,
  * then the `@username`, and finally a generic fallback.
  *
  * It deliberately NEVER returns the email (or an email-derived string): the
@@ -45,8 +45,10 @@ export type NameParts = {
  */
 export function getUserDisplayName(user?: NameParts | null): string {
   if (!user) return 'Usuario';
-  const fullName = [user.firstName, user.secondName, user.lastName, user.secondLastName]
-    .map((part) => part?.trim())
+  const first = user.firstName?.trim();
+  const middle = user.secondName?.trim();
+  const distinctMiddle = middle?.toLowerCase() === first?.toLowerCase() ? undefined : middle;
+  const fullName = [first, distinctMiddle, user.lastName?.trim(), user.secondLastName?.trim()]
     .filter(Boolean)
     .join(' ');
   return fullName || user.displayName?.trim() || user.username?.trim() || 'Usuario';
