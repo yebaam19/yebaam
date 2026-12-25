@@ -1,6 +1,7 @@
 import { supabase } from '@/utils/supabase/client';
 import { getCurrentUserId } from '@/utils/supabase/current-user';
 import { withImageVariant } from '@/lib/media/urls';
+import { isUuid } from '@/lib/supabase-filter';
 import {
   type DbFriendSettings,
   type DbFriendship,
@@ -47,12 +48,13 @@ const friendshipsInFlight = new Map<string, Promise<FriendsListResponse>>();
 function loadFriendships(
   userId: string,
   withSettings: boolean,
+  limit?: number,
 ): Promise<FriendsListResponse> {
-  const key = `${userId}:${withSettings}`;
+  const key = `${userId}:${withSettings}:${limit ?? 'all'}`;
   const pending = friendshipsInFlight.get(key);
   if (pending) return pending;
 
-  const run = loadFriendshipsUncached(userId, withSettings).finally(() => {
+  const run = loadFriendshipsUncached(userId, withSettings, limit).finally(() => {
     friendshipsInFlight.delete(key);
   });
   friendshipsInFlight.set(key, run);
@@ -62,13 +64,15 @@ function loadFriendships(
 async function loadFriendshipsUncached(
   userId: string,
   withSettings: boolean,
+  limit?: number,
 ): Promise<FriendsListResponse> {
-  const { data } = await supabase
+  const query = supabase
     .from('friendships')
     .select(FRIENDSHIP_COLUMNS)
     .eq('status', 'accepted')
     .or(`requester_id.eq.${userId},recipient_id.eq.${userId}`);
 
+  const { data } = await (limit ? query.limit(limit) : query);
   const rows = (data ?? []) as DbFriendship[];
   const friendIds = rows.map((r) => otherParty(r, userId));
 
@@ -113,6 +117,11 @@ async function getFriends(): Promise<FriendsListResponse> {
 async function getFriendsOf(userId: string): Promise<FriendsListResponse> {
   if (!userId) return { friends: [], count: 0, closeFriendsCount: 0 };
   return loadFriendships(userId, false);
+}
+
+async function getFriendsPreview(userId: string): Promise<Friend[]> {
+  if (!isUuid(userId)) return [];
+  return (await loadFriendships(userId, false, 6)).friends;
 }
 
 async function removeFriend(friendshipId: string): Promise<{ success: boolean; message: string }> {
@@ -176,6 +185,7 @@ async function updateFriendConfig(friendId: string, config: UpdateFriendConfigDt
 export const friendsService = {
   getFriends,
   getFriendsOf,
+  getFriendsPreview,
   getFriendSettingsMap,
   removeFriend,
   updateFriendConfig,

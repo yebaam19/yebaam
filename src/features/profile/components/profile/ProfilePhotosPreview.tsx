@@ -1,86 +1,66 @@
 'use client';
 
-import { PhotoIcon } from '@/components/icons/heroicons-shim';
+import { useAuth } from '@/features/auth/context/auth-context';
 import { withImageVariant } from '@/lib/media/urls';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useEffect, useMemo } from 'react';
 import { useTranslations } from 'next-intl';
-import { useAuth } from '@/features/auth/context/auth-context';
-import { useProfileMediaStore } from '../../store/profile-media.store';
+import { useEffect } from 'react';
 import { useUserPhotos } from '../../hooks/useProfile';
+import { useProfileMediaStore } from '../../store/profile-media.store';
 
 interface ProfilePhotosPreviewProps {
   userId: string;
   username: string;
 }
 
-type PhotoLike = { id: string; url: string; caption?: string };
-
 export default function ProfilePhotosPreview({ userId, username }: ProfilePhotosPreviewProps) {
   const t = useTranslations('profile.sidebar');
-  const { user: currentUser } = useAuth();
-  const isOwnProfile = currentUser?.id === userId;
-
-  const { photos: profilePhotos, isLoading } = useUserPhotos(isOwnProfile ? undefined : userId);
-  const { photos: myPhotos, fetchMyPhotos } = useProfileMediaStore();
+  const { user } = useAuth();
+  const isOwner = user?.id === userId;
+  const { photos: publicPhotos } = useUserPhotos(isOwner ? undefined : userId);
+  const myPhotos = useProfileMediaStore((state) => state.photos);
+  const photosError = useProfileMediaStore((state) => state.photosError);
+  const fetchMyPhotos = useProfileMediaStore((state) => state.fetchMyPhotos);
 
   useEffect(() => {
-    if (isOwnProfile && !useProfileMediaStore.getState().isLoadingPhotos) void fetchMyPhotos();
-  }, [isOwnProfile, fetchMyPhotos]);
+    if (isOwner && !useProfileMediaStore.getState().isLoadingPhotos) {
+      // The full gallery handles load errors. Omit unavailable previews here.
+      void fetchMyPhotos().catch(() => {});
+    }
+  }, [isOwner, fetchMyPhotos]);
 
-  const photos = useMemo<PhotoLike[]>(() => {
-    const source = (isOwnProfile ? myPhotos : profilePhotos) as Array<{
-      id: string;
-      url: string;
-      caption?: string;
-    }>;
-    return (source ?? []).slice(0, 6).map((p) => ({
-      id: p.id,
-      url: p.url,
-      caption: p.caption,
-    }));
-  }, [isOwnProfile, myPhotos, profilePhotos]);
+  if (isOwner && photosError) return null;
+  const photos = (isOwner ? myPhotos : publicPhotos).filter((photo) => photo.url).slice(0, 6);
+  if (!photos.length) return null;
 
   return (
-    <div className="rounded-2xl bg-white p-5 shadow-sm dark:bg-gray-800">
-      <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-lg font-bold">{t('photos')}</h2>
-        <Link
-          href={`/${username}?tab=fotos`}
-          className="text-primary text-sm font-medium hover:underline"
-        >
+    <section className="p-5">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-semibold">{t('photos')}</h2>
+        <Link href={`/${username}?tab=fotos`} prefetch={false} className="text-sm font-medium text-green-800 hover:underline dark:text-green-400">
           {t('viewAllPhotos')}
         </Link>
       </div>
-
-      {!isOwnProfile && isLoading ? (
-        <div className="aspect-[3/2] rounded-lg bg-neutral-100 dark:bg-neutral-700" />
-      ) : photos.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-gray-200 py-6 text-center dark:border-gray-700">
-          <PhotoIcon className="h-8 w-8 text-gray-400" />
-          <p className="text-sm text-gray-500 dark:text-gray-400">{t('noPhotos')}</p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-3 gap-1">
-          {photos.map((photo) => (
-            <Link
-              key={photo.id}
-              href={`/${username}?tab=fotos`}
-              className="group relative aspect-square overflow-hidden rounded-md bg-gray-100 dark:bg-gray-700"
-            >
-              <Image
-                src={withImageVariant(photo.url, 'thumbnail')}
-                alt={photo.caption || 'Foto'}
-                fill
-                className="object-cover object-center transition-opacity group-hover:opacity-95"
-                sizes="(max-width: 1024px) 33vw, 120px"
-                unoptimized
-              />
-            </Link>
-          ))}
-        </div>
-      )}
-    </div>
+      <div className="grid grid-cols-3 gap-1 overflow-hidden rounded-lg">
+        {photos.map((photo) => (
+          <Link
+            key={photo.id}
+            href={`/${username}?tab=fotos`}
+            prefetch={false}
+            className="relative aspect-square bg-neutral-100 hover:opacity-90 dark:bg-neutral-800"
+          >
+            <Image
+              src={withImageVariant(photo.url, 'thumbnail')}
+              alt={('caption' in photo && photo.caption) || t('photos')}
+              fill
+              className="object-cover"
+              sizes="(max-width: 1024px) 33vw, 120px"
+              unoptimized
+            />
+          </Link>
+        ))}
+      </div>
+    </section>
   );
 }

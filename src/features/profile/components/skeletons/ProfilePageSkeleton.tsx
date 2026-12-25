@@ -1,4 +1,5 @@
 import { useTranslations } from 'next-intl'
+import { ProfilePostColumns } from '../profile/ProfileLayout'
 import { PostCardSkeleton } from './PostCardSkeleton'
 import { ProfileTabsSkeleton } from './ProfileTabsSkeleton'
 import { UserDetailsSkeleton } from './UserDetailsSkeleton'
@@ -11,13 +12,10 @@ export function ProfilePageSkeleton() {
       <span className="sr-only">{t('loading')}</span>
       <UserProfileSkeleton />
       <ProfileTabsSkeleton />
-      <div className="mx-auto grid max-w-5xl gap-5 p-3 sm:p-4 lg:grid-cols-4">
-        <div className="min-w-0 lg:col-span-3">
+      <div className="mx-auto max-w-5xl px-3 pt-4 sm:px-6 sm:pt-5">
+        <ProfilePostColumns sidebar={<UserDetailsSkeleton />}>
           <PostCardSkeleton />
-        </div>
-        <div className="hidden lg:block">
-          <UserDetailsSkeleton />
-        </div>
+        </ProfilePostColumns>
       </div>
     </div>
   )

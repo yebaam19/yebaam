@@ -1,69 +1,85 @@
 'use client';
 
-import { DocumentTextIcon, HomeIcon, InformationCircleIcon, PhotoIcon, UsersIcon, VideoCameraIcon } from '@/components/icons/heroicons-shim';
-import { PawIcon } from '@/components/icons/PawIcon';
+import { cn } from '@/lib/utils';
+import type { Route } from 'next';
+import Link from 'next/link';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { useEffect, useRef } from 'react';
 
-export type TabType =
-  | 'publicaciones'
-  | 'acerca-de'
-  | 'amigos'
-  | 'familias'
-  | 'mascotas'
-  | 'fotos'
-  | 'videos';
+const TABS = [
+  ['publicaciones', 'publicaciones'],
+  ['acerca-de', 'acercaDe'],
+  ['amigos', 'amigos'],
+  ['familias', 'familias'],
+  ['mascotas', 'mascotas'],
+  ['fotos', 'fotos'],
+  ['videos', 'videos'],
+] as const;
 
-const TABS: ReadonlyArray<{ id: TabType; labelKey: string; icon: typeof DocumentTextIcon }> = [
-  { id: 'publicaciones', labelKey: 'publicaciones', icon: DocumentTextIcon },
-  { id: 'acerca-de', labelKey: 'acercaDe', icon: InformationCircleIcon },
-  { id: 'amigos', labelKey: 'amigos', icon: UsersIcon },
-  { id: 'familias', labelKey: 'familias', icon: HomeIcon },
-  { id: 'mascotas', labelKey: 'mascotas', icon: PawIcon as typeof DocumentTextIcon },
-  { id: 'fotos', labelKey: 'fotos', icon: PhotoIcon },
-  { id: 'videos', labelKey: 'videos', icon: VideoCameraIcon },
-];
-
-const TAB_IDS = new Set<TabType>(TABS.map((t) => t.id));
+export type TabType = typeof TABS[number][0];
 
 export function isValidTab(value: string | null): value is TabType {
-  return value !== null && TAB_IDS.has(value as TabType);
+  return TABS.some(([id]) => id === value);
 }
 
-interface ProfileTabsNavProps {
-  activeTab: TabType;
-  onTabChange: (tab: TabType) => void;
-}
+export default function ProfileTabsNav({ activeTab }: { activeTab: TabType }) {
+  const t = useTranslations('profile.tabs');
+  const nav = useTranslations('nav.sections');
+  const pathname = usePathname();
+  const search = useSearchParams();
+  const selected = useRef<HTMLAnchorElement>(null);
 
-export default function ProfileTabsNav({ activeTab, onTabChange }: ProfileTabsNavProps) {
-  const t = useTranslations('profile');
+  useEffect(() => {
+    const link = selected.current;
+    const strip = link?.parentElement;
+    if (!link || !strip) return;
+    const { left, right } = link.getBoundingClientRect();
+    const bounds = strip.getBoundingClientRect();
+    if (left < bounds.left) strip.scrollLeft += left - bounds.left;
+    if (right > bounds.right) strip.scrollLeft += right - bounds.right;
+  }, [activeTab]);
 
   return (
-    <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top,0px))] z-10 border-b border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
-      <div className="mx-auto max-w-5xl min-w-0 px-3 sm:px-6 lg:px-8">
-        <nav className="-mb-px flex gap-2 overflow-x-auto pb-px sm:gap-4 md:justify-between">
-          {TABS.map((tab) => {
-            const Icon = tab.icon;
-            const isActive = activeTab === tab.id;
+    <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top,0px))] z-10 border-b border-gray-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
+      <nav
+        aria-label={nav('perfil')}
+        className="mx-auto flex max-w-5xl gap-6 overflow-x-auto overscroll-x-contain px-4 [scrollbar-width:none] sm:gap-8 sm:px-6"
+      >
+        {TABS.map(([id, key]) => {
+          const current = id === activeTab;
+          const params = new URLSearchParams(search);
+          params.delete('edit');
+          if (id === 'publicaciones') params.delete('tab');
+          else params.set('tab', id);
+          const href = params.size ? `${pathname}?${params}` : pathname;
 
-            return (
-              <button
-                key={tab.id}
-                onClick={() => onTabChange(tab.id)}
-                className={`group inline-flex shrink-0 items-center gap-1.5 border-b-2 px-1.5 py-3.5 text-sm font-medium whitespace-nowrap transition-colors hover:cursor-pointer sm:gap-2 sm:px-2 ${
-                  isActive
-                    ? 'border-emerald-500 text-emerald-600 dark:text-emerald-400'
-                    : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300'
-                }`}
-              >
-                <Icon
-                  className={`h-5 w-5 shrink-0 ${isActive ? 'text-emerald-500' : 'text-gray-400 group-hover:text-gray-500 dark:group-hover:text-gray-300'}`}
-                />
-                <span>{t(`tabs.${tab.labelKey}`)}</span>
-              </button>
-            );
-          })}
-        </nav>
-      </div>
+          return (
+            <Link
+              key={id}
+              href={href as Route}
+              prefetch={false}
+              ref={current ? selected : undefined}
+              aria-current={current ? 'page' : undefined}
+              onNavigate={(event) => {
+                event.preventDefault();
+                if (current) return;
+                window.history.pushState(null, '', href);
+                const panel = document.getElementById('profile-content');
+                if (panel && panel.getBoundingClientRect().top < 0) panel.scrollIntoView();
+              }}
+              className={cn(
+                'inline-flex min-h-12 shrink-0 items-center border-b-[3px] pt-0.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-green-700',
+                current
+                  ? 'border-green-700 text-green-800 dark:border-green-400 dark:text-green-300'
+                  : 'border-transparent text-gray-600 hover:text-gray-950 dark:text-neutral-300 dark:hover:text-white',
+              )}
+            >
+              {t(key)}
+            </Link>
+          );
+        })}
+      </nav>
     </div>
   );
 }

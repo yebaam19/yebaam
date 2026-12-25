@@ -39,9 +39,9 @@ function DetailRow({ icon: Icon, label, value }: DetailRowProps) {
   return (
     <div className="flex items-start gap-3 text-sm">
       <Icon className="mt-0.5 h-5 w-5 shrink-0 text-gray-500 dark:text-gray-400" />
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5 wrap-break-word">
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5 wrap-anywhere">
         <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{label}</span>
-        <span className="font-medium text-gray-800 wrap-break-word dark:text-gray-100">{value}</span>
+        <span className="font-medium text-gray-800 dark:text-gray-100">{value}</span>
       </div>
     </div>
   )
@@ -68,7 +68,7 @@ export default function UserDetails({ user }: UserDetailsProps) {
   const tSections = useTranslations('profile.sections')
   const locale = useLocale()
   // Usar el perfil actualizado del store si existe, sino usar el de props
-  const { currentProfile } = useProfileStore()
+  const currentProfile = useProfileStore((state) => state.currentProfile)
   const displayUser = currentProfile && currentProfile.userId === user.userId ? currentProfile : user
   const websiteHref = safeExternalHref(displayUser.websiteUrl)
 
@@ -98,11 +98,11 @@ export default function UserDetails({ user }: UserDetailsProps) {
   const occupationValid = occupation && occupation !== '—' ? occupation : null
 
   return (
-    <div className="h-auto w-full rounded-2xl bg-white p-5 shadow-sm dark:bg-gray-800">
-      <h2 className="mb-5 text-lg font-bold text-gray-900 dark:text-white">{tSidebar('details')}</h2>
+    <section className="w-full rounded-2xl bg-white p-5 dark:bg-neutral-900">
+      <h2 className="mb-4 font-semibold text-gray-900 dark:text-white">{tSidebar('details')}</h2>
 
       {/* Details List */}
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-3">
         {/* Birthdate */}
         {displayUser.birthDate && (
           <DetailRow icon={CakeIcon} label={t('birthday')} value={formatLongDate(displayUser.birthDate, locale)} />
@@ -162,8 +162,8 @@ export default function UserDetails({ user }: UserDetailsProps) {
             icon={BriefcaseIcon}
             label={t('workPlace')}
             value={
-              <span className="inline-flex flex-wrap items-center gap-1.5">
-                {employment}
+              <span className="flex flex-wrap items-center gap-1.5">
+                <span className="min-w-0 wrap-anywhere">{employment}</span>
                 {workVerified && (
                   <span
                     className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300"
@@ -210,10 +210,11 @@ export default function UserDetails({ user }: UserDetailsProps) {
 
       <Link
         href={`/${displayUser.username}?tab=acerca-de` as Route}
-        className="mt-5 block w-full rounded-lg bg-gray-100 px-4 py-3 text-center text-sm font-semibold text-gray-800 transition-colors hover:bg-gray-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 dark:bg-gray-700 dark:text-gray-100 dark:hover:bg-gray-600 dark:focus-visible:ring-offset-gray-800"
+        prefetch={false}
+        className="mt-4 inline-block text-sm font-medium text-green-800 hover:underline dark:text-green-400"
       >
         {tSidebar('viewAllInfo')}
       </Link>
-    </div>
+    </section>
   )
 }

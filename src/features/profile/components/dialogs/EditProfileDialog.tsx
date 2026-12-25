@@ -1,11 +1,11 @@
 'use client'
 
-import coverPlaceholder from '@/images/cover-placeholder.png'
+import coverPlaceholder from '@/images/brand/Background-1.png'
 import Avatar from '@/ui/Avatar'
 import ButtonPrimary from '@/ui/ButtonPrimary'
 import ButtonSecondary from '@/ui/ButtonSecondary'
 import Input from '@/ui/Input'
-import { Dialog, DialogPanel, Transition, TransitionChild } from '@headlessui/react'
+import { Dialog, DialogPanel, DialogTitle, Transition, TransitionChild } from '@headlessui/react'
 import { ArrowsPointingOutIcon, CameraIcon, XMarkIcon } from '@/components/icons/heroicons-shim'
 import Image from 'next/image'
 import { Fragment } from 'react'
@@ -23,6 +23,7 @@ interface EditProfileDialogProps {
 
 export default function EditProfileDialog({ user, open, onOpenChange }: EditProfileDialogProps) {
   const t = useTranslations('profile.dialogs.editProfile')
+  const common = useTranslations('common')
   const {
     firstName, setFirstName, secondName, setSecondName, lastName, setLastName, secondLastName, setSecondLastName,
     avatarPreview, coverPreview, coverOffsetX, setCoverOffsetX, coverOffsetY, setCoverOffsetY, coverZoom, setCoverZoom,
@@ -54,13 +55,15 @@ export default function EditProfileDialog({ user, open, onOpenChange }: EditProf
             leaveFrom="opacity-100 scale-100"
             leaveTo="opacity-0 scale-95"
           >
-            <DialogPanel className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl dark:bg-neutral-900">
+            <DialogPanel className="max-h-[90dvh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-4 shadow-xl sm:p-6 dark:bg-neutral-900">
               {/* Header */}
               <div className="mb-6 flex items-center justify-between">
-                <h2 className="text-2xl font-bold">{t('title')}</h2>
+                <DialogTitle className="text-xl font-semibold">{t('title')}</DialogTitle>
                 <button
+                  type="button"
+                  aria-label={common('close')}
                   onClick={() => onOpenChange(false)}
-                  className="text-muted-foreground hover:text-foreground cursor-pointer"
+                  className="grid size-10 place-items-center rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800"
                 >
                   <XMarkIcon className="h-6 w-6" />
                 </button>
@@ -70,7 +73,7 @@ export default function EditProfileDialog({ user, open, onOpenChange }: EditProf
                 <div className="flex flex-col gap-6 lg:flex-row">
                   {/* Avatar Section */}
                   <div className="w-full space-y-3 lg:w-1/3">
-                    <label className="text-sm font-medium">{t('avatarLabel')}</label>
+                    <span className="text-sm font-medium">{t('avatarLabel')}</span>
                     <div className="relative">
                       <div className="relative mx-auto h-40 w-40">
                         <Avatar
@@ -87,6 +90,7 @@ export default function EditProfileDialog({ user, open, onOpenChange }: EditProf
                       </div>
                       <button
                         type="button"
+                        aria-label={t('avatarLabel')}
                         onClick={() => avatarInputRef.current?.click()}
                         className="bg-primary hover:bg-primary/90 absolute right-1/2 bottom-2 translate-x-1/2 rounded-full p-2 text-white shadow-lg"
                       >
@@ -105,7 +109,7 @@ export default function EditProfileDialog({ user, open, onOpenChange }: EditProf
                   {/* Cover Section */}
                   <div className="w-full space-y-3 lg:w-2/3">
                     <div className="flex items-center justify-between">
-                      <label className="text-sm font-medium">{t('coverLabel')}</label>
+                      <span className="text-sm font-medium">{t('coverLabel')}</span>
                       {(coverPreview || user.coverPhotoUrl || user.coverUrl) && (
                         <button
                           type="button"
@@ -120,7 +124,9 @@ export default function EditProfileDialog({ user, open, onOpenChange }: EditProf
                     <div className="relative">
                       {isRepositioning ? (
                         <CoverRepositionEditor
-                          src={(coverPreview || user.coverPhotoUrl || user.coverUrl || (coverPlaceholder as unknown as string)) as string}
+                          src={coverPreview || user.coverPhotoUrl || user.coverUrl || coverPlaceholder.src}
+                          alt={t('coverLabel')}
+                          className="aspect-[16/5] h-auto!"
                           offsetX={coverOffsetX}
                           offsetY={coverOffsetY}
                           zoom={coverZoom}
@@ -136,10 +142,10 @@ export default function EditProfileDialog({ user, open, onOpenChange }: EditProf
                           }}
                         />
                       ) : (
-                        <div className="relative h-48 w-full overflow-hidden rounded-xl">
+                        <div className="relative aspect-[16/5] w-full overflow-hidden rounded-xl">
                           <Image
                             src={coverPreview || user.coverPhotoUrl || user.coverUrl || coverPlaceholder}
-                            alt="Cover"
+                            alt={t('coverLabel')}
                             fill
                             sizes="(max-width: 1024px) 100vw, 600px"
                             className="object-cover"
@@ -154,6 +160,7 @@ export default function EditProfileDialog({ user, open, onOpenChange }: EditProf
                       )}
                       <button
                         type="button"
+                        aria-label={t('coverUploadTitle')}
                         onClick={() => coverInputRef.current?.click()}
                         className="bg-primary hover:bg-primary/90 absolute right-3 bottom-3 rounded-full p-2 text-white shadow-lg"
                         title={t('coverUploadTitle')}
@@ -174,8 +181,9 @@ export default function EditProfileDialog({ user, open, onOpenChange }: EditProf
                 {/* Names Section */}
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                   <div>
-                    <label className="mb-2 block text-sm font-medium">{t('firstNameLabel')}</label>
+                    <label htmlFor="profile-firstName" className="mb-2 block text-sm font-medium">{t('firstNameLabel')}</label>
                     <Input
+                      id="profile-firstName"
                       type="text"
                       value={firstName}
                       onChange={(e) => setFirstName(e.target.value)}
@@ -184,8 +192,9 @@ export default function EditProfileDialog({ user, open, onOpenChange }: EditProf
                     />
                   </div>
                   <div>
-                    <label className="mb-2 block text-sm font-medium">{t('secondNameLabel')}</label>
+                    <label htmlFor="profile-secondName" className="mb-2 block text-sm font-medium">{t('secondNameLabel')}</label>
                     <Input
+                      id="profile-secondName"
                       type="text"
                       value={secondName}
                       onChange={(e) => setSecondName(e.target.value)}
@@ -193,8 +202,9 @@ export default function EditProfileDialog({ user, open, onOpenChange }: EditProf
                     />
                   </div>
                   <div>
-                    <label className="mb-2 block text-sm font-medium">{t('lastNameLabel')}</label>
+                    <label htmlFor="profile-lastName" className="mb-2 block text-sm font-medium">{t('lastNameLabel')}</label>
                     <Input
+                      id="profile-lastName"
                       type="text"
                       value={lastName}
                       onChange={(e) => setLastName(e.target.value)}
@@ -203,8 +213,9 @@ export default function EditProfileDialog({ user, open, onOpenChange }: EditProf
                     />
                   </div>
                   <div>
-                    <label className="mb-2 block text-sm font-medium">{t('secondLastNameLabel')}</label>
+                    <label htmlFor="profile-secondLastName" className="mb-2 block text-sm font-medium">{t('secondLastNameLabel')}</label>
                     <Input
+                      id="profile-secondLastName"
                       type="text"
                       value={secondLastName}
                       onChange={(e) => setSecondLastName(e.target.value)}
@@ -214,7 +225,7 @@ export default function EditProfileDialog({ user, open, onOpenChange }: EditProf
                 </div>
 
                 {/* Footer Buttons */}
-                <div className="flex justify-end gap-3 pt-4">
+                <div className="flex flex-wrap justify-end gap-3 pt-4">
                   <ButtonSecondary type="button" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
                     {t('cancel')}
                   </ButtonSecondary>

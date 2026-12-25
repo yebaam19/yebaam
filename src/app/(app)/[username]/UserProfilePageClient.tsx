@@ -1,11 +1,5 @@
 'use client';
 
-/**
- * User Profile Page client UI
- *
- * Página principal del perfil de usuario con layout idéntico a páginas
- */
-
 import { useFriendshipsStore } from '@/features/friendships/store/friendships.store';
 import { useAuth } from '@/features/auth/context/auth-context';
 import { usePostStore } from '@/app/(app)/feed/post/stores/post.store';
@@ -17,9 +11,9 @@ import { useFetch } from '@/lib/hooks/useFetch';
 import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import ProfileTabPanels from './_components/ProfileTabPanels';
-import ProfileTabsNav, { isValidTab, type TabType } from './_components/ProfileTabsNav';
+import ProfileTabsNav, { isValidTab } from './_components/ProfileTabsNav';
 
 // Composer modals cargados bajo demanda para sacarlos del JS inicial del perfil.
 const CreatePostModal = dynamic(() => import('@/app/(app)/feed/post/components/CreatePostModal'), {
@@ -42,12 +36,8 @@ export default function UserProfilePageClient({ username }: UserProfilePageClien
   const isCreateModalOpen = usePostStore((s) => s.isCreateModalOpen);
   const isEditModalOpen = usePostStore((s) => s.isEditModalOpen);
 
-  const tab = searchParams?.get('tab');
-  const initialTab = isValidTab(tab) ? tab : 'publicaciones';
-  const [selection, setSelection] = useState<{ source: string; tab: TabType }>({ source: initialTab, tab: initialTab });
-  if (selection.source !== initialTab) setSelection({ source: initialTab, tab: initialTab });
-  const activeTab = selection.tab;
-  const setActiveTab = (next: TabType) => setSelection({ source: initialTab, tab: next });
+  const tab = searchParams.get('tab');
+  const activeTab = isValidTab(tab) ? tab : 'publicaciones';
 
   // Lista de rutas reservadas que no son usernames
   const RESERVED_ROUTES = ['notifications', 'feed', 'settings', 'messages', 'search', 'explore'];
@@ -132,8 +122,8 @@ export default function UserProfilePageClient({ username }: UserProfilePageClien
 
   return (
     <>
-      {/* Header with cover and avatar */}
       <UserProfileComponent
+        key={user.userId}
         user={user}
         loggedInUserId={currentUser?.id || ''}
         friendshipInfo={{
@@ -144,21 +134,17 @@ export default function UserProfilePageClient({ username }: UserProfilePageClien
         professionalProfileExists={professionalProfileExists}
       />
 
-      {/* Reminder banner for own profile - Pitnik-style "complete your authentication". */}
+      <ProfileTabsNav activeTab={activeTab} />
+
       {isOwnProfile && currentUser?.id && (
         <CompleteAuthenticationBanner ownerUserId={currentUser.id} />
       )}
 
-      {/* Tabs Navigation */}
-      <ProfileTabsNav activeTab={activeTab} onTabChange={setActiveTab} />
-
-      {/* Content Area with Sidebar Layout */}
       <ProfileTabPanels
-        key={user.userId}
+        key={`panels-${user.userId}`}
         user={user}
         loggedInUserId={currentUser?.id || ''}
         isOwnProfile={isOwnProfile}
-        hasCurrentUser={Boolean(currentUser)}
         activeTab={activeTab}
         onCreatePost={() => openCreateModal()}
       />
