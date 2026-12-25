@@ -8,6 +8,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { readConfig } from '../config.mjs';
 import { aggregate } from './aggregate.mjs';
+import { runFeedTraffic } from './feed-traffic.mjs';
 
 function integer(name, fallback, min, max) {
   const value = Number(process.env[name] ?? fallback);
@@ -28,6 +29,7 @@ if (maxShard % 2) throw Error('LOCAL_SHARD_USERS must be even');
 const joinRate = integer('LOCAL_JOIN_RATE', 25, 1, 100);
 const rate = integer('LOCAL_MESSAGE_RATE', config.messagesPerSecond ?? 10, 1, 500);
 const seconds = integer('LOCAL_HOLD_SECONDS', config.holdSeconds ?? 60, 1, 600);
+const feedRate = integer('LOCAL_FEED_RPS', 0, 0, 200);
 const p95 = integer('LOCAL_DELIVERY_P95_MS', config.deliveryP95Ms ?? 2000, 1, 60000);
 const maxGenerators = 32;
 if (stages.some(n => Math.ceil(n/maxShard) > maxGenerators || rate < Math.ceil(n/maxShard) ||
@@ -53,6 +55,7 @@ async function runStage(users) {
   const results = [];
   let stop = false;
   let failed = false;
+  let feed;
   let nextPair = 0;
   let permits = Promise.resolve();
   let lastPermit = -Infinity;
@@ -60,7 +63,8 @@ async function runStage(users) {
   for (let index = 0; index < shards; index++) {
     const count = Math.floor(users / 2 / shards) + Number(index < (users / 2) % shards);
     const pairs = config.pairs.slice(nextPair, nextPair + count).map(pair => ({
-      conversation: pair.conversation, accounts: pair.accounts.map(({id, cookie}) => ({id, cookie})),
+      conversation: pair.conversation,
+      accounts: pair.accounts.map(({id, cookie, otherConversations}) => ({id, cookie, otherConversations})),
     }));
     nextPair += count;
     const path = join(dir, 'stage-' + users + '-shard-' + index + '.json');
@@ -92,6 +96,7 @@ async function runStage(users) {
         ready.push({child, id: msg.id});
         if (ready.length === shards) {
           const startAt = Date.now() + 1000;
+          if (feedRate) feed = runFeedTraffic(config, users, startAt, seconds, feedRate, () => failed || interrupted);
           for (const peer of ready) if (peer.child.connected) peer.child.send({ id: peer.id, startAt });
         }
       }
@@ -118,6 +123,10 @@ async function runStage(users) {
     return { timestamp: new Date().toISOString(), users, ok: false, shardResults: results };
   }
   const summary = aggregate(results, users);
+  if (feed) {
+    summary.feed = await feed;
+    if (!summary.feed.ok) summary.ok = false;
+  }
   if (failed) summary.ok = false;
   return summary;
 }

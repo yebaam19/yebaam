@@ -106,6 +106,7 @@ dist/
 !supabase/migrations/*.sql
 !scripts/perf/chat-history.sql
 !scripts/perf/local/schema.sql
+!scripts/perf/local/feed-scale.sql
 !supabase/tests/communities/articles.sql
 
 # MCP config (contains API keys)

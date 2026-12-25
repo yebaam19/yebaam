@@ -27,6 +27,15 @@ let phase = 'join';
 const eventLoop = monitorEventLoopDelay({ resolution: 10 });
 eventLoop.enable();
 const bucketBoundsMs = [10, 25, 50, 100, 200, 300, 500, 750, 1000, 1500, 2000, 3000, 5000, 7500, 10000];
+function histogram(values) {
+  const counts = Array(bucketBoundsMs.length + 1).fill(0);
+  for (const value of values) {
+    const i = bucketBoundsMs.findIndex(bound => value <= bound);
+    counts[i === -1 ? bucketBoundsMs.length : i]++;
+  }
+  return counts;
+}
+
 try {
   for (const users of stages) {
     phase = 'join';
@@ -48,6 +57,7 @@ try {
     const rampMs = Math.round(performance.now() - start);
     phase = 'hold';
     const latencies = [];
+    const confirmations = [];
     const pending = new Set();
     let failed = 0;
     let timeouts = 0;
@@ -69,14 +79,14 @@ try {
       const id = randomUUID();
       const t0 = performance.now();
       attempted++;
-      const operation = Promise.all([
-        pair.sockets[1 - sender].expect(id),
-        requestJson(config, '/api/conversations/' + pair.conversation + '/messages', account,
-          { clientMessageId: id, content: 'YEBAAM-perf-' + id }),
-      ]).then(([arrival, response]) => {
-        if (arrival.sender !== account.id || response.data?.id !== id || response.data.senderId !== account.id) {
-          throw new Error('Delivery mismatch');
-        }
+      const delivery = pair.sockets[1 - sender].expect(id);
+      const post = requestJson(config, '/api/conversations/' + pair.conversation + '/messages', account,
+        { clientMessageId: id, content: 'YEBAAM-perf-' + id }).then(response => {
+        if (response.data?.id !== id || response.data.senderId !== account.id) throw new Error('Invalid confirmation');
+        confirmations.push(Math.round(performance.now() - t0));
+      });
+      const operation = Promise.all([delivery, post]).then(([arrival]) => {
+        if (arrival.sender !== account.id) throw new Error('Delivery mismatch');
         latencies.push(Math.round(arrival.at - t0));
       }).catch(err => {
         failed++;
@@ -90,11 +100,6 @@ try {
     latencies.sort((a,b) => a-b);
     const percentile = n => latencies[Math.ceil(n * latencies.length)-1] ?? null;
     const ok = !disconnects && !failed && !late && latencies.length === seconds * rate && percentile(.95) <= p95;
-    const bucketCounts = Array(bucketBoundsMs.length + 1).fill(0);
-    for (const value of latencies) {
-      const i = bucketBoundsMs.findIndex(bound => value <= bound);
-      bucketCounts[i === -1 ? bucketBoundsMs.length : i]++;
-    }
     const cpu = process.cpuUsage(cpuStart);
     const generator = { rssMiB: Math.round(process.memoryUsage().rss / 1048576), eventLoopP99Ms: Math.round(eventLoop.percentile(99) / 1e6),
       cpuMs: Math.round((cpu.user + cpu.system) / 1000) };
@@ -102,7 +107,8 @@ try {
       ...(synchronized && { window: { scheduledStart: synchronized.startAt, actualStart: synchronized.actualStartAt, heldUntil } }),
       messagesPerSecond: rate,
       delivered: latencies.length, failed, timeouts, disconnects, skippedSlots: late, p50Ms: percentile(.5), p95Ms: percentile(.95),
-      p99Ms: percentile(.99), bucketBoundsMs, bucketCounts, generator, ok }));
+      p99Ms: percentile(.99), bucketBoundsMs, bucketCounts: histogram(latencies),
+      confirmed: confirmations.length, httpBucketCounts: histogram(confirmations), generator, ok }));
     if (!ok) { process.exitCode = 1; break; }
   }
 } catch (e) {

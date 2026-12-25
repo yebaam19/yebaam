@@ -17,6 +17,11 @@ if (prior && (prior.projectOrigin !== origin || prior.origin !== app || prior.pu
 }
 const pairs = prior?.pairs ?? [];
 const users = Number(process.env.LOCAL_USERS ?? (pairs.length * 2 || 204));
+const inboxSize = Number(process.env.LOCAL_INBOX_SIZE ?? (1 + (pairs[0]?.accounts[0].otherConversations?.length ?? 0)));
+if (!Number.isInteger(inboxSize) || inboxSize < 1 || inboxSize > 100 ||
+    pairs.some(pair => pair.accounts.some(a => (a.otherConversations?.length ?? 0) !== inboxSize - 1))) {
+  throw Error('Use LOCAL_INBOX_SIZE from 1 to 100 and keep it fixed when resuming');
+}
 const concurrency = Number(process.env.LOCAL_SEED_CONCURRENCY ?? 8);
 if (!Number.isInteger(users) || users < pairs.length*2 || users < 2 || users > 10000 || users % 2 ||
     !Number.isInteger(concurrency) || concurrency < 1 || concurrency > 32) {
@@ -93,8 +98,20 @@ while (pairs.length * 2 < users) {
   });
   const added = [];
   for (let i = 0; i < size; i += 2) added.push({ conversation: stableId('room-' + (first+i)), accounts: accounts.slice(i, i+2) });
-  const rooms = added.map(p => "('" + p.conversation + "')");
-  const members = added.flatMap(p => p.accounts.map(a => "('" + p.conversation + "','" + a.id + "')"));
+  const rooms = [];
+  const members = [];
+  // Only the first room in each pair receives traffic. Rotate the other participants within this checkpoint.
+  for (const [index, pair] of added.entries()) {
+    for (let offset = 0; offset < inboxSize; offset++) {
+      const id = offset === 0 ? pair.conversation : stableId(pair.conversation + '-' + offset);
+      const peer = added[(index + offset) % added.length].accounts[1];
+      rooms.push("('" + id + "')");
+      for (const account of [pair.accounts[0], peer]) {
+        members.push("('" + id + "','" + account.id + "')");
+        if (offset) (account.otherConversations ??= []).push(id);
+      }
+    }
+  }
   const sql = 'begin; insert into public.conversations(id) values ' + rooms.join(',') + ' on conflict do nothing;' +
     'insert into public.conversation_participants(conversation_id,user_id) values ' + members.join(',') + ' on conflict do nothing; commit;';
   execFileSync('docker', ['exec', '-i', container, 'psql', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1'], {input: sql});
@@ -120,4 +137,4 @@ for (let offset = 0; offset < flat.length; offset += chunkUsers) {
   });
   if (changed) save();
 }
-console.log('Local accounts:', users, 'private conversations:', pairs.length);
+console.log('Local accounts:', users, 'private conversations:', pairs.length * inboxSize, 'per inbox:', inboxSize);

@@ -18,6 +18,8 @@ const runner = fileURLToPath(new URL('cluster.mjs', import.meta.url));
 test('coordinator admits disjoint shards, overlaps holds, merges latencies and stops on a failed join', async () => {
   const members = new Map();
   const listeners = new Map();
+  const inboxes = new Map();
+  const clears = [];
   const arrivals = [];
   let rejectRoom;
   const server = createServer(async (req, res) => {
@@ -47,10 +49,15 @@ test('coordinator admits disjoint shards, overlaps holds, merges latencies and s
       const payload = { status: 'ok' };
       if (frame.event === 'phx_join') {
         const bindings = frame.payload.config.postgres_changes;
-        if (frame.topic.startsWith('realtime:chat:conv:')) {
-          const room = bindings[0].filter.split('eq.')[1];
+        if (bindings.some(row => row.table === 'messages' && row.event === 'INSERT')) {
+          const room = inboxes.get(bindings[0].filter);
+          assert.ok(room);
           listeners.set(ws, { room, topic: frame.topic });
           if (room === rejectRoom) payload.status = 'error';
+        }
+        if (bindings[0].table === 'conversation_clears') {
+          assert.deepEqual(bindings.map(row => row.event).sort(), ['INSERT', 'UPDATE']);
+          clears.push(bindings[0].filter);
         }
         payload.response = { postgres_changes: bindings };
       }
@@ -73,7 +80,9 @@ test('coordinator admits disjoint shards, overlaps holds, merges latencies and s
         const token = 'fixture.' + Buffer.from(JSON.stringify(claims)).toString('base64url') + '.fixture';
         const cookie = 'sb-127-auth-token=base64-' + Buffer.from(JSON.stringify({ access_token: token })).toString('base64url');
         members.set(cookie, { user, token, room });
-        return { id: user, cookie };
+        const otherConversations = [randomUUID(), randomUUID()];
+        inboxes.set('conversation_id=in.(' + [room, ...otherConversations].sort().join(',') + ')', room);
+        return { id: user, cookie, otherConversations };
       });
       return { conversation: room, accounts };
     });
@@ -86,9 +95,13 @@ test('coordinator admits disjoint shards, overlaps holds, merges latencies and s
     assert.deepEqual(rows.map(row => row.users), [2,4]);
     const last = rows[1];
     assert.equal(last.ok, true);
-    assert.equal(last.channels, 12);
+    assert.equal(last.channels, 16);
+    assert.deepEqual(new Set(clears), new Set([...members.values()].map(({user}) => 'user_id=eq.' + user)));
     assert.equal(last.generators, 2);
     assert.equal(last.delivered, 4);
+    assert.equal(last.confirmed, 4);
+    assert.equal(last.httpBucketCounts.reduce((n,x) => n+x), last.confirmed);
+    assert.ok(last.httpUpperBoundP95Ms > 0);
     assert.ok(last.overlapMs >= 900);
     assert.equal(last.bucketCounts.reduce((n,x) => n+x), last.delivered);
     assert.equal(last.generatorHealth.length, 2);

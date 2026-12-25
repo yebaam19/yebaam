@@ -18,6 +18,9 @@ export async function readConfig(path) {
     seenThreads.add(pair.conversation);
     for (const account of pair.accounts) {
       if (!uuid.test(account.id) || seenUsers.has(account.id) || !account.cookie) throw new Error('Invalid or repeated account');
+      const others = account.otherConversations ?? [];
+      if (!Array.isArray(others) || others.length >= 100 || others.some(id => typeof id !== 'string' || !uuid.test(id)) ||
+          new Set([pair.conversation, ...others]).size !== others.length + 1) throw new Error('Invalid inbox filter');
       account.cookies = sessionCookies(config, account);
       account.cookie = account.cookies.map(({ name, value }) => name + '=' + value).join('; ');
       seenUsers.add(account.id);

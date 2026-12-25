@@ -13,13 +13,18 @@ export async function join(config, account, conversation, onFailure) {
   const socket = new WebSocket(endpoint);
   const topic = 'realtime:chat:conv:' + conversation + ':' + randomUUID();
   const inbox = 'realtime:chat:user:' + account.id;
+  const inserts = inbox + ':messages:' + randomUUID();
   const roomFilter = 'conversation_id=eq.' + conversation;
+  const rooms = [conversation, ...(account.otherConversations ?? [])].sort();
+  const userChanges = table => ['UPDATE', 'INSERT'].map(event => ({
+    schema: 'public', table, event, filter: 'user_id=eq.' + account.id,
+  }));
   const channels = [
-    { topic, changes: ['INSERT', 'UPDATE'].map(event => ({ schema: 'public', table: 'messages', event, filter: roomFilter })) },
-    { topic: inbox + ':messages:' + randomUUID(), changes: [{ schema: 'public', table: 'messages', event: 'INSERT',
-      filter: 'conversation_id=in.(' + conversation + ')' }] },
-    { topic: inbox + ':reads:' + randomUUID(), changes: ['UPDATE', 'INSERT'].map(event => ({
-      schema: 'public', table: 'conversation_participants', event, filter: 'user_id=eq.' + account.id })) },
+    { topic, changes: [{ schema: 'public', table: 'messages', event: 'UPDATE', filter: roomFilter }] },
+    { topic: inserts, changes: [{ schema: 'public', table: 'messages', event: 'INSERT',
+      filter: 'conversation_id=in.(' + rooms.join(',') + ')' }] },
+    { topic: inbox + ':reads:' + randomUUID(), changes: userChanges('conversation_participants') },
+    { topic: inbox + ':clears:' + randomUUID(), changes: userChanges('conversation_clears') },
   ];
   const joining = new Map();
   const awaitingReplication = new Set(channels.map(channel => channel.topic));
@@ -84,7 +89,7 @@ export async function join(config, account, conversation, onFailure) {
       } else if (msg.event === 'phx_error' || msg.event === 'phx_close' ||
           (msg.event === 'system' && payload.status !== 'ok')) {
         fail();
-      } else if (msg.topic === topic && msg.event === 'postgres_changes' && payload.data.type === 'INSERT') {
+      } else if (msg.topic === inserts && msg.event === 'postgres_changes' && payload.data.type === 'INSERT') {
         const row = payload.data.record;
         if (row.conversation_id === conversation) pending.get(row.id)?.resolve({ sender: row.sender_id, at: performance.now() });
       }

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Disposable chat-only Next build and Supabase stack. Never sources the app's .env.local.
+# Disposable Next routes and Supabase stack. Never sources the app's .env.local.
 set -euo pipefail
 umask 077
 root="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -30,6 +30,8 @@ trap cleanup EXIT
 "$cli" start -x storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor >"$lab/start.log" 2>&1
 "$cli" status -o env >"$lab/status.env"
 docker exec -i "$db" psql -U postgres -v ON_ERROR_STOP=1 <"$root/scripts/perf/local/schema.sql" >/dev/null
+docker exec -i "$db" psql -U postgres -v ON_ERROR_STOP=1 \
+  <"$root/supabase/migrations/20261212213049_clear_my_conversation.sql" >/dev/null
 quota_sql="$(node "$root/scripts/perf/local/lab-config.mjs" tenant)"
 if [[ -n "$quota_sql" ]]; then
   # Before opening sockets, show the quotas actually applied to the disposable tenant.
@@ -45,11 +47,24 @@ if [[ "${LOCAL_SOCKET_LIMIT:-0}" -gt 7000 ]]; then
 fi
 cd "$lab"
 node --env-file=status.env "$root/scripts/perf/local/seed.mjs" "$db"
+if [[ "${LOCAL_FEED_RPS:-0}" -gt 0 ]]; then
+  node "$root/scripts/perf/local/seed-feed.mjs"
+fi
 cd "$lab/app"
 for path in package.json tsconfig.json src/app/api/auth/me/route.ts 'src/app/api/conversations/[id]/messages/route.ts' src/features/chat/constants.ts src/lib/server/{chat-crypto,chat-attachment-access}.ts src/utils/supabase/{server,claims,cookie-options}.ts; do
   mkdir -p "$(dirname "$path")"
   cp "$root/$path" "$path"
 done
+if [[ "${LOCAL_FEED_RPS:-0}" -gt 0 ]]; then
+  mkdir -p src/app/api/posts/timeline
+  cp "$root/src/app/api/posts/route.ts" src/app/api/posts/
+  cp "$root/src/app/api/posts/timeline/route.ts" src/app/api/posts/timeline/
+  ln -s "$root/src" source
+  ln -s "$root/messages" messages
+  node -e 'const t = require("./tsconfig.json"); t.compilerOptions.paths["@/*"] = ["./source/*"];
+    t.include = ["src/**/*.ts", "next-env.d.ts", ".next/types/**/*.ts"];
+    require("node:fs").writeFileSync("tsconfig.json", JSON.stringify(t))'
+fi
 ln -s "$root/node_modules" node_modules
 source "$lab/status.env"
 export NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321

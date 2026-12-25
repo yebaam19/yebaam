@@ -90,7 +90,9 @@ wsServer.on('connection', ws => {
     const payload = { status: 'ok' };
     if (frame.event === 'phx_join') {
       const topics = sockets.get(ws) ?? [];
-      if (frame.payload.config.postgres_changes.some(change => change.event === 'INSERT')) topics.push(frame.topic);
+      if (frame.payload.config.postgres_changes.some(change => change.table === 'messages' && change.event === 'INSERT')) {
+        topics.push(frame.topic);
+      }
       sockets.set(ws, topics);
       payload.response = { postgres_changes: frame.payload.config.postgres_changes.filter(row => !omitRoomUpdates || row.table !== 'messages' || row.event !== 'UPDATE') };
     }
@@ -125,7 +127,7 @@ try {
     assert.equal(row.ok, true);
     assert.equal(row.delivered ?? row.summary.chatDelivered.samples, row.rounds ?? 4);
     if (name === 'realtime-capacity') {
-      assert.equal(row.channels, 6);
+      assert.equal(row.channels, 8);
       omitRoomUpdates = true;
       await assert.rejects(run, { code: 1 });
       omitRoomUpdates = false;
