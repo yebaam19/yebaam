@@ -40,6 +40,7 @@ export function retainInboxRealtime(userId: string) {
     }>({
       channel: `chat:user:${userId}:clears`,
       table: 'conversation_clears',
+      waitForSession: true,
       filter: `user_id=eq.${userId}`,
       events: ['INSERT', 'UPDATE'],
       onChange: ({ new: row }) => {

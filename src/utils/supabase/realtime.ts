@@ -8,10 +8,31 @@ import { createClient } from './client';
  */
 
 let browserClient: ReturnType<typeof createClient> | null = null;
+let waitingForSession: Set<RealtimeChannel> | undefined;
 
 function getClient() {
   if (!browserClient) browserClient = createClient();
   return browserClient;
+}
+
+// On a cold start the SDK can acknowledge an anonymous join, then rejoin with
+// the session token. Resolve it once for the whole group before sending joins.
+function subscribeWithSession(channel: RealtimeChannel) {
+  if (waitingForSession) {
+    waitingForSession.add(channel);
+    return;
+  }
+  const group = new Set([channel]);
+  waitingForSession = group;
+  void getClient().realtime.setAuth().then(() => {
+    if (waitingForSession !== group) return;
+    waitingForSession = undefined;
+    for (const member of group) member.subscribe();
+  }, () => {
+    if (waitingForSession !== group) return;
+    waitingForSession = undefined;
+    for (const member of group) unsubscribe(member);
+  });
 }
 
 export interface TableChangePayload<T = Record<string, unknown>> {
@@ -29,6 +50,7 @@ export interface SubscribeToTableOptions<T> {
   table: string;
   /** Optional PostgREST filter, e.g. `conversation_id=eq.<uuid>`. */
   filter?: string | string[];
+  waitForSession?: boolean;
   /** Replication is listening after a join or reconnect (later than the socket join ACK). */
   onReplicationReady?: () => void;
   /** Which events to listen for. Defaults to all. */
@@ -71,7 +93,8 @@ export function subscribeToTable<T = Record<string, unknown>>(
       if (payload.extension === 'postgres_changes' && payload.status === 'ok') opts.onReplicationReady?.();
     });
   }
-  channel.subscribe();
+  if (opts.waitForSession) subscribeWithSession(channel);
+  else channel.subscribe();
   return channel;
 }
 
@@ -80,6 +103,7 @@ export function subscribeToTable<T = Record<string, unknown>>(
  */
 export function unsubscribe(channel: RealtimeChannel | null | undefined): void {
   if (!channel) return;
+  waitingForSession?.delete(channel);
   try {
     void getClient().removeChannel(channel);
   } catch {
@@ -194,6 +218,7 @@ export async function ensureRealtimeConnected(): Promise<boolean> {
  * "disconnect everything" call is disconnectAllChannels on the client.
  */
 export async function disconnectRealtime(): Promise<void> {
+  waitingForSession = undefined;
   try {
     const client = getClient();
     client.removeAllChannels();
