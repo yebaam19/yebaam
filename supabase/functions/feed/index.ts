@@ -4,8 +4,8 @@
 // private) naturally filters what they can see. The cursor is the
 // created_at timestamp of the oldest visible row from the previous page.
 
-import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
-import { createClient } from 'jsr:@supabase/supabase-js@2';
+import 'jsr:@supabase/functions-js@2.121.0/edge-runtime.d.ts';
+import { createClient } from 'jsr:@supabase/supabase-js@2.121.0';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',

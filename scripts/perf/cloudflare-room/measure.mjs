@@ -7,7 +7,7 @@ const members = 8
 const rounds = 16
 const workerName = 'local-presence-test'
 const roomClass = 'PresenceRoom'
-const compatibilityDate = '2026-10-01' // Matches the installed workerd.
+const compatibilityDate = '2026-10-01' // Keep runs comparable across workerd upgrades.
 const mf = new Miniflare(
   convertV4MiniflareOptions({
     host: '127.0.0.1',

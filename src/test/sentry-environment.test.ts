@@ -3,9 +3,10 @@ import { PHASE_PRODUCTION_SERVER } from 'next/constants';
 import { resolveSentryEnvironment } from '@/lib/sentry-environment';
 
 const sentry = vi.hoisted(() => ({ init: vi.fn() }));
+vi.mock('@sentry/nextjs/config', () => ({ withSentryConfig: (config: unknown) => config }));
 vi.mock('@sentry/nextjs', () => ({
   init: sentry.init,
-  withSentryConfig: (config: unknown) => config,
+  serveTunnelIntegration: (options: { path: string }) => ({ name: 'ServeTunnel', ...options }),
   captureRouterTransitionStart: vi.fn(),
 }));
 vi.mock('next-intl/plugin', () => ({ default: () => (config: unknown) => config }));
@@ -44,7 +45,18 @@ it.each(['', 'preview', 'production'])('embeds one shared label for all SDKs wit
   await import('@/sentry.edge.config');
   await import('@/instrumentation-client');
   expect(sentry.init).toHaveBeenCalledTimes(3);
-  for (const [options] of sentry.init.mock.calls) expect(options.environment).toBe(label);
+  for (const [options] of sentry.init.mock.calls) {
+    expect(options.environment).toBe(label);
+    expect(options.dataCollection).toMatchObject({
+      userInfo: false, cookies: false, httpHeaders: false, httpBodies: [], urlQueryParams: false,
+      stackFrameVariables: false, databaseQueryData: false,
+      genAI: { inputs: false, outputs: false }, mcp: { inputs: false, outputs: false },
+      graphQL: { document: false, variables: false }, queues: false,
+    });
+  }
+  const [[server], , [browser]] = sentry.init.mock.calls;
+  expect(browser.tunnel).toEqual({ path: '/monitoring' });
+  expect(server.integrations).toContainEqual({ name: 'ServeTunnel', path: browser.tunnel.path });
 });
 
 it('drops only the known extension rejection and preserves application errors', async () => {

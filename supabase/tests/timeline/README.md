@@ -13,13 +13,21 @@ independent test package. The test runner itself does not install software.
 The Node test files use `*.checks.mjs` names so the application's root Vitest
 discovery does not try to run this separate SQL suite.
 
-This package pins official `@electric-sql/pglite` releases and their registry
-integrities in its own lockfile. The alias `pglite-pg17` is the same official
-package at version 0.4.6, providing PostgreSQL 17.5. Version 0.5.8 provides
-PostgreSQL 18.3. Neither is an application dependency.
+This package pins three official `@electric-sql/pglite` releases and their registry
+integrities in its own lockfile. All three are test-only dependencies.
+
+| Package | PGlite | PostgreSQL |
+| --- | --- | --- |
+| `pglite-pg17` | 0.4.6 | 17.5 |
+| `pglite-pg18` | 0.5.17 | 18.7 |
+| `@electric-sql/pglite` | 0.6.4 | 19.0 |
+
+`pnpm outdated` compares both aliases with the newest PGlite release. Keep
+each alias on its PostgreSQL major and update the primary package separately.
+The runner verifies the server version before loading fixtures.
 
 The runner executes the original 20 tests, three migration tests and five
-cursor and suggestion tests once per runtime (56 checks total). Every database is an
+cursor and suggestion tests once per runtime (84 checks total). Every database is an
 ephemeral in-memory PGlite instance. There are no credentials, connection URLs,
 production data, network database connections, Supabase project modifications,
 or persistent database files. Never apply `schema.sql` to an existing database.

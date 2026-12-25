@@ -73,12 +73,8 @@ export const createClient = (request: NextRequest) => {
 };
 
 /**
- * Build a redirect that carries forward any refreshed `sb-*` cookies Supabase
- * SSR wrote onto the session response during `getUser()`. A bare
- * `NextResponse.redirect()` returns a fresh response with no Set-Cookie
- * headers, so a token rotation that happened on this request would be dropped
- * and never reach the browser — the classic Supabase-middleware footgun. Use
- * this for every redirect in the proxy instead of `NextResponse.redirect`.
+ * Preserve cookies rotated during getClaims() and the associated cache headers.
+ * A new NextResponse.redirect() would otherwise drop both.
  */
 export const redirectWithCookies = (
   url: URL,

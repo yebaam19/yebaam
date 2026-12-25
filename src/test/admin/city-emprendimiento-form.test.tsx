@@ -21,7 +21,7 @@ describe('admin emprendimiento form', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Puedes volver a intentarlo')
     expect(close).not.toHaveBeenCalled()
     expect(screen.getByLabelText('Nombre del emprendimiento')).toHaveValue('Mi panadería')
-    fireEvent.click(screen.getByRole('button', { name: 'Guardar emprendimiento' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Guardar emprendimiento' }))
     await waitFor(() => expect(close).toHaveBeenCalledOnce())
     expect(mocks.save.mock.calls[0][0].id).toBe(mocks.save.mock.calls[1][0].id)
     expect(mocks.refresh).toHaveBeenCalledOnce()

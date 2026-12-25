@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-for (const major of ['17', '18']) {
+for (const major of ['17', '18', '19']) {
   console.log(`\nRunning synthetic timeline SQL tests on PostgreSQL ${major}`);
   const result = spawnSync(process.execPath,
     ['--test', 'authorization.checks.mjs', 'contract.checks.mjs', 'migration.checks.mjs', 'feed-page.checks.mjs'], {

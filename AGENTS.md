@@ -47,7 +47,7 @@ Use `.maybeSingle()` when a row may legitimately be missing — `.single()` retu
 Next.js 16 renamed `middleware.ts` to **`proxy.ts`** at the project root. This repo uses [`src/proxy.ts`](src/proxy.ts) — it is the canonical place for session refresh, redirect rules, and admin gating. Do **not** create a `middleware.ts`; the runtime expects `proxy.ts` and would silently ignore the old name.
 
 What it does:
-- Calls `supabase.auth.getUser()` on every matched request, which refreshes the `sb-*` cookies if the access token is near expiry.
+- Uses [`getAuthClaimsUser()`](src/utils/supabase/claims.ts) to verify the access token with `auth.getClaims()`. Supabase SSR writes refreshed `sb-*` cookies when the session rotates.
 - Clears stale auth cookies on `invalid_refresh_token` / `refresh_token_not_found`.
 - Redirects unauthenticated users away from non-public routes and routes platform admins to `/admin/foros`.
 - Returns `client.supabaseResponse` so refreshed cookies are written back.
@@ -259,12 +259,18 @@ When you extract, names should carry "what" and "how"; comment only the **Why** 
 - Before implementing a TypeSafe integration, follow the skill and read the relevant live TypeSafe API/SDK, primitive, confidence, and cookbook documentation. Do not invent version-dependent API details.
 - Keep deterministic rules, authorization, calculations, exact lookups, workflow execution, and policy enforcement in application code. Keep TypeSafe credentials server-only and validate model behavior against representative product cases.
 
+## TypeScript edits
+
+- Before writing app or music-cache Worker `.ts` / `.tsx` changes, pipe the proposed contents to `pnpm typecheck:preview <relative-path>`. For coordinated edits, pipe one JSON object of paths to full source strings, using `null` for deletions, to `pnpm typecheck:preview`. See [examples](README.md#type-checks).
+- Check the whole proposal including consumers, correct newly introduced diagnostics in memory, then apply the validated changes. `--files-only` is for quick feedback during iteration. Preserve concurrent edits and recheck if the input changes.
+- The app, Next.js build and music-cache Worker use the root TypeScript 7 compiler. Run `pnpm typecheck:fast` during iteration and `pnpm typecheck` to regenerate Next.js route types. TypeScript 6 is private to ESLint and Prettier compatibility dependencies.
+
 ## Stack and conventions
 
 - **Package manager**: `pnpm` (use it for every install, never npm/yarn).
 - **Tailwind**: 4.x via `@tailwindcss/postcss`. Keep `src/styles/tailwind.css` on Tailwind 4 syntax (`@theme`, `@utility`, and `@custom-variant`); do not introduce a Tailwind 3 config or directives.
 - **State**: Zustand for client stores. TanStack Query is in the codebase but Devtools were removed — don't re-add the floating devtools.
-- **Tests**: Vitest + Testing Library. Run the relevant tests for changed behavior. UI changes must also be hand-verified in a browser; the full gating signals are `pnpm test`, `pnpm lint`, `pnpm exec tsc --noEmit`, then `pnpm build`.
+- **Tests**: Vitest + Testing Library. Run the relevant tests for changed behavior. Hand-verify UI changes in a browser. The full checks are `pnpm test`, `pnpm lint`, `pnpm typecheck` (includes `tsc --noEmit`), then `pnpm build`.
 - **Email**: `RESEND_API_KEY` is server-only — never prefix it `NEXT_PUBLIC_*`. Mirror in `.env.example` with a placeholder.
 
 ## Layout

@@ -52,7 +52,7 @@ Cada escalón abre un Chrome nuevo, espera a que todos los usuarios abran el cha
 node scripts/perf/realtime-capacity.mjs /ruta/privada/staging.json > realtime.jsonl
 ```
 
-Requiere Node 24. Conserva los sockets al subir de escalón. Comprueba la identidad de cada cuenta con Next, verifica que el emisor del token corresponde a `projectOrigin` y exige que Supabase confirme los seis filtros de cambios del chat. Cada cliente conserva un WebSocket con heartbeat. Las escrituras usan la ruta de mensajes de Next, el token y RLS del usuario se aplican en la entrega y cada muestra enlaza el UUID de la escritura con su recepción en la otra cuenta. El p95 cubre desde el inicio del POST hasta el evento de fila observado. La sonda comprueba también la confirmación HTTP y el remitente. El escenario contabiliza desconexiones, mensajes perdidos y envíos que la máquina generadora no alcanzó a programar. Un fallo detiene la escalada. [Protocolo Realtime](https://supabase.com/docs/guides/realtime/protocol)
+Usa la versión de Node indicada en [`.nvmrc`](../../.nvmrc). Conserva los sockets al subir de escalón. Comprueba la identidad de cada cuenta con Next, verifica que el emisor del token corresponde a `projectOrigin` y exige que Supabase confirme los seis filtros de cambios del chat. Cada cliente conserva un WebSocket con heartbeat. Las escrituras usan la ruta de mensajes de Next, el token y RLS del usuario se aplican en la entrega y cada muestra enlaza el UUID de la escritura con su recepción en la otra cuenta. El p95 cubre desde el inicio del POST hasta el evento de fila observado. La sonda comprueba también la confirmación HTTP y el remitente. El escenario contabiliza desconexiones, mensajes perdidos y envíos que la máquina generadora no alcanzó a programar. Un fallo detiene la escalada. [Protocolo Realtime](https://supabase.com/docs/guides/realtime/protocol)
 
 Cada cuenta admite en `otherConversations` hasta 99 UUID de otras conversaciones del mismo usuario. Se incluyen en el filtro de la bandeja. Solo se envían mensajes a la conversación principal de cada pareja.
 
@@ -66,11 +66,11 @@ Para validar un objetivo mayor, repartir cuentas y conversaciones **disjuntas** 
 
 ## Comprobación local de las sondas
 
-Con Node 24, las dependencias del repositorio y `CHROME_BIN` configurado, ejecutar `node scripts/perf/local-smoke.mjs`. Arranca un servicio efímero en loopback, ejercita la imagen, la reproducción y la entrega en dos sesiones, y comprueba el rechazo de una identidad incorrecta y de un token emitido por otro proyecto. Los tiempos de esta corrida sólo describen el servidor de prueba local.
+Con la versión de Node indicada en [`.nvmrc`](../../.nvmrc), las dependencias del repositorio y `CHROME_BIN` configurado, ejecutar `node scripts/perf/local-smoke.mjs`. Arranca un servicio efímero en loopback, ejercita la imagen, la reproducción y la entrega en dos sesiones, y comprueba el rechazo de una identidad incorrecta y de un token emitido por otro proyecto. Los tiempos de esta corrida sólo describen el servidor de prueba local.
 
 ## Laboratorio local de chat y feed
 
-Con Docker Desktop en ejecución, Node 24, pnpm y la CLI de Supabase 3.4.0, ejecutar desde la raíz del proyecto. Si la CLI se instaló como binario independiente, definir `SUPABASE_CLI` con su ruta absoluta. La primera ejecución descarga las imágenes del stack.
+Con Docker Desktop en ejecución, la versión de Node indicada en [`.nvmrc`](../../.nvmrc), pnpm y la CLI de Supabase 3.4.0, ejecutar desde la raíz del proyecto. Si la CLI se instaló como binario independiente, definir `SUPABASE_CLI` con su ruta absoluta. La primera ejecución descarga las imágenes del stack.
 
 ~~~sh
 LOCAL_USERS=24 bash scripts/perf/local/run.sh

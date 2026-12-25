@@ -1,7 +1,7 @@
 'use client';
 
 import { create } from 'zustand';
-import { persist, createJSONStorage } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 import { useHydrated } from '@/hooks/useHydrated';
 
 interface SidebarExpandedState {
@@ -17,10 +17,7 @@ const useSidebarExpandedStore = create<SidebarExpandedState>()(
       setIsExpanded: (expanded) => set({ isExpanded: expanded }),
       toggleExpanded: () => set((state) => ({ isExpanded: !state.isExpanded })),
     }),
-    {
-      name: 'sidebar-expanded-storage',
-      storage: createJSONStorage(() => localStorage),
-    }
+    { name: 'sidebar-expanded-storage' }
   )
 );
 
@@ -31,7 +28,6 @@ const useSidebarExpandedStore = create<SidebarExpandedState>()(
 export function useSidebarExpanded() {
   const isHydrated = useHydrated();
   const store = useSidebarExpandedStore();
-
 
   return {
     isExpanded: isHydrated ? store.isExpanded : false,

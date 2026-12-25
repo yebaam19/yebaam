@@ -17,6 +17,9 @@ vi.mock('next/cache', () => ({
 
 import { getMusicGenreBySlug, listMusicGenres, MUSIC_GENRES_CACHE_TAG } from './genres.server';
 
+// Vitest clears mock calls before the first test, after the module registers its cache.
+const [cacheRegistration] = cached.mock.calls;
+
 const genre = (name: string, sort_order = 999) => ({
   id: name, slug: name.toLowerCase(), name, sort_order, description: null, image_cf_id: null,
 });
@@ -33,9 +36,11 @@ beforeEach(() => {
 
 describe('shared public music taxonomy', () => {
   it('keeps the stable taxonomy for an hour with explicit invalidation', () => {
-    expect(cached).toHaveBeenCalledWith(expect.any(Function), ['public-music-genres-v1'], {
-      revalidate: 3600, tags: [MUSIC_GENRES_CACHE_TAG],
-    });
+    expect(cacheRegistration).toEqual([
+      expect.any(Function),
+      ['public-music-genres-v1'],
+      { revalidate: 3600, tags: [MUSIC_GENRES_CACHE_TAG] },
+    ]);
   });
 
   it('uses only the anonymous client and projects taxonomy fields', async () => {

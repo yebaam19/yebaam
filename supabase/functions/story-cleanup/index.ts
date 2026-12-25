@@ -1,30 +1,14 @@
-// Cron-triggered hard cleanup of expired stories.
-// Auth: X-Cron-Secret header must match CRON_SECRET env var (constant-time compared).
+// The cron caller authenticates with CRON_SECRET in X-Cron-Secret.
+// cleanup_expired_stories() deletes rows as SECURITY DEFINER and returns
+// each asset for best-effort cleanup in Cloudflare Images or Stream.
+// Only relative paths containing a slash belong to the legacy stories bucket.
+// Unrecognized rows from older RPC versions count as skipped.
 //
-// Delete is performed via the SECURITY DEFINER function
-// public.cleanup_expired_stories(), which bypasses RLS and returns the
-// removed rows. Media assets are then best-effort removed per row:
-//   - cloudflare_stream_uid  → DELETE Cloudflare Stream video
-//   - cloudflare_image_id    → DELETE Cloudflare Images image
-//   - legacy storage path    → storage.from('stories').remove (pre-Cloudflare rows;
-//                              a key counts as a storage path only if it contains '/'
-//                              and is not a full http(s) URL — new rows store the CF
-//                              delivery URL in media_url, which must NOT hit storage)
-//
-// Tolerates the pre-migration RPC shape (no deleted_image_id / deleted_stream_uid
-// columns): those rows fall through to the media-key branch and, if unclassifiable,
-// are counted as skipped rather than aborting the batch.
-//
-// Env (Supabase function secrets):
-//   CRON_SECRET                       — shared secret with the cron caller
-//   SUPABASE_URL / SERVICE_ROLE_KEY   — injected by the platform
-//   CLOUDFLARE_ACCOUNT_ID             — CF account for Images/Stream deletes
-//   CLOUDFLARE_API_TOKEN              — CF API token with Images+Stream edit perms
-// If the Cloudflare pair is missing, rows are still deleted from the DB but CF
-// asset cleanup is skipped (logged loudly — assets orphan until secrets are set).
+// Supabase supplies the URL and service-role key. Missing CLOUDFLARE_ACCOUNT_ID
+// or CLOUDFLARE_API_TOKEN skips media cleanup after the database deletion.
 
-import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
-import { createClient } from 'jsr:@supabase/supabase-js@2';
+import 'jsr:@supabase/functions-js@2.121.0/edge-runtime.d.ts';
+import { createClient } from 'jsr:@supabase/supabase-js@2.121.0';
 
 type DeletedRow = {
   deleted_id: string;

@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFile, readdir, realpath } from 'node:fs/promises';
-import { createRequire } from 'node:module';
+import { findPackageJSON } from 'node:module';
 import path from 'node:path';
 
 // Run after pnpm build: verify the deployment artifact, not just the config.
-const require = createRequire(import.meta.url);
-const chromiumRoot = path.resolve(path.dirname(require.resolve('@sparticuz/chromium')), '../..');
-const binaryDirectory = path.join(chromiumRoot, 'bin');
+const manifest = findPackageJSON('@sparticuz/chromium', import.meta.url);
+const binaryDirectory = path.join(path.dirname(manifest), 'bin');
 const tracePath = path.resolve('.next/server/app/api/verification/certificate/[code]/pdf/route.js.nft.json');
 const trace = JSON.parse(await readFile(tracePath, 'utf8'));
 const tracedFiles = new Set(await Promise.all(trace.files.map(async (file) => {

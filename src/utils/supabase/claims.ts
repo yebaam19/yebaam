@@ -1,50 +1,19 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 /**
- * Local JWT verification instead of a GoTrue round-trip.
+ * The proxy and getCachedAuthUser() use getClaims() to verify ES256 access
+ * tokens locally. In @supabase/auth-js 2.121.0, GoTrueClient caches signing
+ * keys for ten minutes per storage key. When local verification is unavailable
+ * (for example, a symmetric signing key), it calls getUser(token).
  *
- * This project signs access tokens with an **asymmetric ES256 (EC P-256) key**
- * — `GET $NEXT_PUBLIC_SUPABASE_URL/auth/v1/.well-known/jwks.json` returns
- * `{"alg":"ES256","kty":"EC","crv":"P-256"}`. That means `auth.getClaims()`
- * verifies the token signature with WebCrypto in-process and never asks the
- * Auth server who the user is, while `auth.getUser()` is always a network
- * round-trip. On the two hottest auth paths (the proxy, which runs on every
- * page/RSC request, and `getCachedAuthUser()`, which every RSC render hits)
- * that round-trip is pure latency.
+ * Calling getClaims() without a token loads the session and refreshes it when
+ * less than 90 seconds remain. @supabase/ssr handles TOKEN_REFRESHED and
+ * persists the rotated cookies through setAll.
  *
- * Three properties of `getClaims()` make this a safe swap — all verified
- * against the installed `@supabase/auth-js@2.103.0` source:
- *
- * 1. **Cookies still refresh.** With no `jwt` argument, `getClaims()` starts
- *    with `await this.getSession()` → `_useSession` → `__loadSession()`, which
- *    is the *same* code path `getUser()` uses. `__loadSession()` calls
- *    `_callRefreshToken(currentSession.refresh_token)` when the access token is
- *    within `EXPIRY_MARGIN_MS` (90 s) of expiry; that saves the new session to
- *    storage and emits `TOKEN_REFRESHED`, which is exactly the event
- *    `@supabase/ssr`'s `createServerClient` listens for to run `applyServerStorage`
- *    → our `setAll` cookie writer. No extra refresh call is needed here.
- *
- * 2. **The JWKS is cached process-wide, not per client.** `GoTrueClient`
- *    stores it in a module-scoped `GLOBAL_JWKS[storageKey]` behind a 10-minute
- *    TTL (`JWKS_TTL`), so creating a fresh cookie-bound client per request —
- *    which we must do — does not re-fetch the key set on every request.
- *
- * 3. **It degrades to `getUser()` on its own.** If the project ever moves to a
- *    symmetric (HS*) signing key, or WebCrypto is unavailable, `getClaims()`
- *    internally falls back to `getUser(token)` and only trusts the claims if
- *    that succeeds. Nothing here has to change for that to keep working.
- *
- * **Security trade-off, stated plainly:** `getUser()` asks the Auth server on
- * every call, so a user who is deleted, banned, or signed out globally is
- * rejected on their very next request. `getClaims()` trusts a
- * cryptographically valid, unexpired token, so such a user stays "signed in"
- * until their current access token expires (the project's JWT TTL — Supabase's
- * default is 1 hour). Authorization is unaffected: RLS and every role lookup
- * (`platform_admins`, `forum_global_roles`, …) still run against the live DB
- * with the user's token, so revoking a *permission* takes effect immediately.
- * Only revoking the *identity itself* is delayed by up to one token lifetime.
- * Keep flows that must observe a revocation instantly (account deletion,
- * ban enforcement, admin-only mutations) on `getUser()`.
+ * Local verification can accept an already issued token until it expires.
+ * Keep getUser() for operations that require a current Auth record, including
+ * account deletion and admin mutations. Enforce permissions through RLS and
+ * live role lookups.
  */
 
 /**

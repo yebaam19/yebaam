@@ -1,7 +1,7 @@
 {
   "imports": {
-    "supabase-js": "jsr:@supabase/supabase-js@2.45.4",
-    "edge-runtime": "jsr:@supabase/functions-js/edge-runtime.d.ts"
+    "supabase-js": "jsr:@supabase/supabase-js@2.121.0",
+    "edge-runtime": "jsr:@supabase/functions-js@2.121.0/edge-runtime.d.ts"
   },
   "lock": true,
   "compilerOptions": {

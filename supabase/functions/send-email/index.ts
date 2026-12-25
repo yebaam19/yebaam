@@ -4,7 +4,7 @@
 // Request body: { to: string, template: 'welcome' | 'friend_request', vars: Record<string,string> }
 // The frontend must NEVER call this directly — there is no CORS, and browsers will fail closed.
 
-import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
+import 'jsr:@supabase/functions-js@2.121.0/edge-runtime.d.ts';
 
 const DEFAULT_FROM = 'Yeebaam <noreply@yeebaam.com>';
 const emailRx = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

@@ -17,12 +17,12 @@
 // Invoked from the createTrack server action via after() (best-effort, never
 // blocks the response to the user).
 
-import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
-import { createClient } from 'jsr:@supabase/supabase-js@2';
+import 'jsr:@supabase/functions-js@2.121.0/edge-runtime.d.ts';
+import { createClient } from 'jsr:@supabase/supabase-js@2.121.0';
 import {
   S3Client,
   HeadObjectCommand,
-} from 'npm:@aws-sdk/client-s3@3.1045.0';
+} from 'npm:@aws-sdk/client-s3@3.1197.0';
 
 function timingSafeEqual(a: string, b: string): boolean {
   if (a.length !== b.length) return false;

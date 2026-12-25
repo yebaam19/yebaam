@@ -1,10 +1,26 @@
 allowBuilds:
   '@parcel/watcher': true
-  '@sentry/cli': true
   '@swc/core': true
   esbuild: true
   sharp: true
   unrs-resolver: true
   workerd: true
-minimumReleaseAgeExclude:
-  - '@cloudflare/workers-types@5.20261003.1'
+
+# These tools use the TypeScript 6 JS API. The app and Worker run TypeScript 7.
+packageExtensions:
+  'eslint-config-next@16.5.3':
+    dependencies:
+      typescript: 6.0.3
+  'prettier-plugin-organize-imports@4.3.0':
+    dependencies:
+      typescript: 6.0.3
+
+overrides:
+  'eslint-config-next@16.5.3>typescript:peer': '-'
+  'prettier-plugin-organize-imports@4.3.0>typescript:peer': '-'
+  # Typography pins the older parser. Keep its patched 6.x API.
+  '@tailwindcss/typography@0.5.20>postcss-selector-parser': 6.1.6
+  # Next's flat config supports ESLint 10. These plugin releases still declare 9 as their maximum.
+  'eslint-plugin-import@2.32.0>eslint:peer': '^9 || 10.17.0'
+  'eslint-plugin-jsx-a11y@6.10.2>eslint:peer': '^9 || 10.17.0'
+  'eslint-plugin-react@7.37.5>eslint:peer': '^9.7 || 10.17.0'

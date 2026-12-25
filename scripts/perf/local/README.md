@@ -1,6 +1,6 @@
 # Laboratorio local del feed y el chat
 
-Usar Node 24, Docker y las dependencias ya instaladas con pnpm. Las pruebas con sesiones también requieren la CLI de Supabase. El entorno desechable ejecuta GoTrue, Postgres, Realtime, PostgREST y los manejadores de Next compilados en modo producción. Aplica el esquema reducido de chat y la migración de borrado de historial por participante.
+Usar la versión de Node indicada en [`.nvmrc`](../../../.nvmrc), Docker y las dependencias ya instaladas con pnpm. Las pruebas con sesiones también requieren la CLI de Supabase. El entorno desechable ejecuta GoTrue, Postgres, Realtime, PostgREST y los manejadores de Next compilados en modo producción. Aplica el esquema reducido de chat y la migración de borrado de historial por participante.
 
 ## Comparar el SQL con 100.000 perfiles
 

@@ -6,7 +6,7 @@ import { namespacesForPath } from '@/i18n/route-namespaces';
 import { getMenuForUser } from '@/config/menuConfig';
 import configureNext from '../../../next.config';
 
-vi.mock('@sentry/nextjs', () => ({ withSentryConfig: (config: NextConfig) => config }));
+vi.mock('@sentry/nextjs/config', () => ({ withSentryConfig: (config: NextConfig) => config }));
 vi.mock('next-intl/plugin', () => ({ default: () => (config: NextConfig) => config }));
 
 const nextConfig = configureNext(PHASE_PRODUCTION_SERVER);

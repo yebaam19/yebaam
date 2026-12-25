@@ -1,7 +1,7 @@
 'use client';
 
 import { create } from 'zustand';
-import { persist, createJSONStorage } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 import { useHydrated } from '@/hooks/useHydrated';
 
 interface SidebarState {
@@ -17,10 +17,7 @@ const useSidebarStore = create<SidebarState>()(
       setIsCollapsed: (collapsed) => set({ isCollapsed: collapsed }),
       toggleCollapsed: () => set((state) => ({ isCollapsed: !state.isCollapsed })),
     }),
-    {
-      name: 'sidebar-storage',
-      storage: createJSONStorage(() => localStorage),
-    }
+    { name: 'sidebar-storage' }
   )
 );
 
@@ -31,7 +28,6 @@ const useSidebarStore = create<SidebarState>()(
 export function useSidebar() {
   const isHydrated = useHydrated();
   const store = useSidebarStore();
-
 
   return {
     isCollapsed: isHydrated ? store.isCollapsed : false,

@@ -22,7 +22,7 @@ it('starts private and reuses its identifier after a failed save', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Guardar ficha' }))
   expect(await screen.findByRole('alert')).toBeInTheDocument()
   const first = save.mock.calls[0][0]
-  fireEvent.click(screen.getByRole('button', { name: 'Guardar ficha' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Guardar ficha' }))
   await waitFor(() => expect(refresh).toHaveBeenCalledOnce())
   expect(save.mock.calls[1][0].id).toBe(first.id)
   expect(screen.getByLabelText('Nombre')).toHaveValue('')

@@ -9,8 +9,8 @@
 //   5. Always inserts a row in family_invitation_audit recording the outcome.
 // Internal-only (no CORS), invoked from the inviteToFamilyByUsername server action.
 
-import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
-import { createClient } from 'jsr:@supabase/supabase-js@2';
+import 'jsr:@supabase/functions-js@2.121.0/edge-runtime.d.ts';
+import { createClient } from 'jsr:@supabase/supabase-js@2.121.0';
 
 const RATE_LIMIT_PER_HOUR = 20;
 

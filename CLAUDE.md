@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 See [AGENTS.md](AGENTS.md) for the full project conventions (package manager, stack, layout, Next.js 16 features, code style, Supabase client wrappers, realtime patterns, storage RLS). This file exists so Claude Code picks up the same rules as other AI tools — keep them in sync by editing `AGENTS.md` only.
 
-> Note: [README.md](README.md) is **outdated** — it still describes Next.js 14 + InsForge + Socket.IO. The real stack is Next.js 16 (App Router, Turbopack) + Supabase. Trust AGENTS.md and this file over the README.
+Follow the [TypeScript editing workflow](AGENTS.md#typescript-edits) before writing app or music-cache Worker changes. See the [command examples](README.md#type-checks).
 
 ## **!IMPORTANT: Claude is not authorized to commit or push**
 
@@ -37,7 +37,9 @@ If you find existing `worktree-agent-*` branches or `.claude/worktrees/agent-*` 
 - `pnpm build` — production build via Turbopack. This is one of the gating checks for any change.
 - `pnpm start` — serve the production build.
 - `pnpm lint` — ESLint (config in `eslint.config.mjs`, extends `eslint-config-next`).
-- `npx tsc --noEmit` — typecheck. **There is no test runner configured**, so typecheck + `pnpm build` + manual browser verification are the gating signals for UI changes.
+- `pnpm typecheck:preview <relative-path>` — pipe the proposed file contents before editing. Omit the path for a JSON batch of related changes. Resolve new diagnostics including callers before applying the proposal.
+- `pnpm typecheck:fast` — check the app and Worker with the root TypeScript 7 compiler and existing route types.
+- Run `pnpm test` (Vitest), `pnpm lint`, `pnpm typecheck` (regenerates Next.js route types), then `pnpm build`. Verify UI changes in the browser.
 - Always use `pnpm` (never `npm` / `yarn`) for installs.
 
 ## Refactor discipline — DRY at the right moment, not the wrong one (TL;DR)
@@ -99,7 +101,7 @@ For schema changes, ad-hoc SQL, edge-function deploys, and log inspection, use t
 
 ## Proxy (Next.js 16) — `src/proxy.ts`
 
-Next.js 16 renamed `middleware.ts` to **`proxy.ts`**. This repo's session-refresh + redirect logic lives in [`src/proxy.ts`](src/proxy.ts) — do **not** create a `middleware.ts` (the runtime would ignore it). The proxy calls `supabase.auth.getUser()` on every matched request to refresh `sb-*` cookies, redirects anonymous users away from non-public routes, and gates admin routes.
+Next.js 16 uses [`src/proxy.ts`](src/proxy.ts) for session refresh and redirects. Do **not** create a `middleware.ts`. The proxy verifies the access token through [`getAuthClaimsUser()`](src/utils/supabase/claims.ts) and `auth.getClaims()`, redirects anonymous users away from non-public routes and gates admin routes. Supabase SSR writes refreshed `sb-*` cookies when the session rotates.
 
 Its matcher **excludes `/api/**`**, so route handlers do not get session refresh from the proxy. Each `/api/**/route.ts` must build its own session-bound client via `getServerClient()` and handle 401s itself. A 401 from a route handler while the client UI thinks it's signed in usually means the cookies are missing/expired, not a logic bug in the handler.
 

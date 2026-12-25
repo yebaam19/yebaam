@@ -1,7 +1,8 @@
 import { readFile } from 'node:fs/promises';
 
-const { PGlite } = process.env.TIMELINE_TEST_PG === '17'
-  ? await import('pglite-pg17') : await import('@electric-sql/pglite');
+const runtimes = { 17: 'pglite-pg17', 18: 'pglite-pg18', 19: '@electric-sql/pglite' };
+const major = process.env.TIMELINE_TEST_PG ?? '19';
+const { PGlite } = await import(runtimes[major]);
 
 export const uid = (n) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
 export const users = { a: uid(1), b: uid(2), c: uid(3), d: uid(4), e: uid(5), f: uid(6) };
@@ -14,6 +15,11 @@ export const functionName = 'public.get_timeline_posts(uuid,integer,integer)';
 export async function createFixture() {
   // No URL, credentials, file path, sockets, or production database connection.
   const db = new PGlite();
+  const { rows } = await db.query('SHOW server_version');
+  if (rows[0].server_version.split('.')[0] !== major) {
+    await db.close();
+    throw new Error(`Expected PostgreSQL ${major}, got ${rows[0].server_version}`);
+  }
   await db.exec(await readFile(new URL('schema.sql', import.meta.url), 'utf8'));
   await db.exec(`${original};`);
   await db.exec(`GRANT EXECUTE ON FUNCTION ${functionName} TO anon, authenticated, service_role`);

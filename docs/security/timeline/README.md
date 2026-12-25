@@ -133,10 +133,11 @@ role-based ownership checks. An invoker redesign is a separate, reviewed change.
 
 ## Local verification results
 
-The isolated package at `supabase/tests/timeline` executes real PostgreSQL via
-PGlite against synthetic data. It runs **20 tests on PostgreSQL 17.5** and the
-same **20 tests on PostgreSQL 18.3**. The production catalog reports PostgreSQL
-17.6; these are useful local SQL/runtime checks, not an exact production replica.
+The isolated package at `supabase/tests/timeline` runs **28 tests on each of
+PostgreSQL 17.5, 18.7 and 19.0** via PGlite with synthetic data (84 checks).
+The catalog captured for this review reported PostgreSQL 17.6 in production.
+These local checks cover SQL behavior across versions. Deployment verification
+still requires a separate environment.
 
 Covered behavior:
 
