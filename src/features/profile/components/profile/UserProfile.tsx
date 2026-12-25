@@ -22,6 +22,7 @@ import { PendingBadgeBanner } from './PendingBadgeBanner';
 import ProfessionalProfileButton from './ProfessionalProfileButton';
 import ProfileActionsMenu from './ProfileActionsMenu';
 import { ProfileHeaderLayout } from './ProfileLayout';
+import { ProfilePicture } from './ProfilePhotoGallery';
 import ProfileSocialLinks from './ProfileSocialLinks';
 
 interface UserProfileProps {
@@ -111,25 +112,29 @@ export default function UserProfile({
       {isOwner && <PendingBadgeBanner pending={user.pendingBadges ?? []} />}
       <ProfileHeaderLayout
         cover={
-          <Image
-            src={cover || defaultCover}
-            alt={cover ? t('dialogs.editProfile.coverLabel') : ''}
-            fill
-            className="object-cover"
-            style={cover ? coverTransformStyle({
-              offsetX: user.coverOffsetX ?? 50,
-              offsetY: user.coverOffsetY ?? 50,
-              zoom: user.coverZoom ?? 100,
-            }) : undefined}
-            sizes="(max-width: 1184px) 100vw, 1144px"
-            unoptimized={Boolean(cover)}
-            priority
-          />
+          <ProfilePicture src={cover} label={t('editProfile.generalTab.coverPhotoLabel')}>
+            <Image
+              src={cover || defaultCover}
+              alt={cover ? t('dialogs.editProfile.coverLabel') : ''}
+              fill
+              className="object-cover"
+              style={cover ? coverTransformStyle({
+                offsetX: user.coverOffsetX ?? 50,
+                offsetY: user.coverOffsetY ?? 50,
+                zoom: user.coverZoom ?? 100,
+              }) : undefined}
+              sizes="(max-width: 1184px) 100vw, 1144px"
+              unoptimized={Boolean(cover)}
+              priority
+            />
+          </ProfilePicture>
         }
         coverAction={isOwner && !customActions && <EditCoverButton user={user} />}
         avatar={
           <>
-            <Avatar src={user.avatarUrl} alt={name} initials={getUserInitials(name)} className="size-full" />
+            <ProfilePicture src={user.avatarUrl} label={t('editProfile.generalTab.profilePhotoLabel')} round>
+              <Avatar src={user.avatarUrl} alt={name} initials={getUserInitials(name)} className="size-full" />
+            </ProfilePicture>
             <AvatarMedallion badge={findPioneerInsignia(user.insignias)} />
           </>
         }

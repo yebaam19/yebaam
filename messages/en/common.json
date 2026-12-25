@@ -42,6 +42,13 @@
   "add": "Add",
   "remove": "Remove",
   "loadingMore": "Loading more…",
+  "photoViewer": {
+    "open": "View photo {current} of {total}",
+    "position": "Photo {current} of {total}",
+    "previous": "Previous photo",
+    "next": "Next photo",
+    "failed": "This photo could not be loaded."
+  },
   "pagination": {
     "navAria": "Page navigation",
     "previous": "Previous",

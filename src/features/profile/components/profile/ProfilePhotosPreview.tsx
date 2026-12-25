@@ -1,13 +1,12 @@
 'use client';
 
 import { useAuth } from '@/features/auth/context/auth-context';
-import { withImageVariant } from '@/lib/media/urls';
-import Image from 'next/image';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useEffect } from 'react';
 import { useUserPhotos } from '../../hooks/useProfile';
 import { useProfileMediaStore } from '../../store/profile-media.store';
+import { ProfilePhotoGallery } from './ProfilePhotoGallery';
 
 interface ProfilePhotosPreviewProps {
   userId: string;
@@ -42,25 +41,7 @@ export default function ProfilePhotosPreview({ userId, username }: ProfilePhotos
           {t('viewAllPhotos')}
         </Link>
       </div>
-      <div className="grid grid-cols-3 gap-1 overflow-hidden rounded-lg">
-        {photos.map((photo) => (
-          <Link
-            key={photo.id}
-            href={`/${username}?tab=fotos`}
-            prefetch={false}
-            className="relative aspect-square bg-neutral-100 hover:opacity-90 dark:bg-neutral-800"
-          >
-            <Image
-              src={withImageVariant(photo.url, 'thumbnail')}
-              alt={('caption' in photo && photo.caption) || t('photos')}
-              fill
-              className="object-cover"
-              sizes="(max-width: 1024px) 33vw, 120px"
-              unoptimized
-            />
-          </Link>
-        ))}
-      </div>
+      <ProfilePhotoGallery photos={photos} preview />
     </section>
   );
 }

@@ -1,11 +1,5 @@
 'use client'
 
-/**
- * UserMedia Component
- *
- * Muestra fotos y videos del usuario
- */
-
 import { ProfilePanelSkeleton } from '@/features/profile/components/skeletons/ProfilePanelSkeleton'
 import { PlusIcon } from '@/components/icons/heroicons-shim'
 import { withImageVariant } from '@/lib/media/urls'
@@ -17,6 +11,7 @@ import { useAuth } from '@/features/auth/context/auth-context'
 import UploadPhotoDialog from '../dialogs/UploadPhotoDialog'
 import CreateAlbumDialog from '../dialogs/CreateAlbumDialog'
 import { useProfileMediaStore } from '../../store/profile-media.store'
+import { ProfilePhotoGallery } from './ProfilePhotoGallery'
 
 interface UserMediaProps {
   userId: string
@@ -29,23 +24,14 @@ export function UserPhotos({ userId }: UserMediaProps) {
   const [createAlbumOpen, setCreateAlbumOpen] = useState(false)
   const [selectedAlbumId, setSelectedAlbumId] = useState<string | null>(null)
   const { fetchMyAlbums, albums, fetchMyPhotos, photos: myPhotos, isLoadingPhotos } = useProfileMediaStore()
-  
+
   const isOwnProfile = user?.id === userId
   const { photos: profilePhotos, isLoading: isLoadingProfile } = useUserPhotos(isOwnProfile ? undefined : userId)
-  
-  // Usar las fotos del media store si es perfil propio, sino usar las del profile store
+
   const allPhotos = isOwnProfile ? myPhotos : profilePhotos
   const isLoading = isOwnProfile ? isLoadingPhotos : isLoadingProfile
-  
-  // Filtrar fotos por álbum si hay uno seleccionado
-  const photos = selectedAlbumId 
-    ? allPhotos.filter(photo => photo.albumId === selectedAlbumId)
-    : allPhotos
-  
-  // Obtener álbum seleccionado
-  const selectedAlbum = selectedAlbumId 
-    ? albums.find(album => album.id === selectedAlbumId)
-    : null
+  const selectedAlbum = selectedAlbumId ? albums.find(album => album.id === selectedAlbumId) : null
+  const photos = allPhotos.filter(photo => photo.url && (!selectedAlbum || photo.albumId === selectedAlbum.id))
 
   useEffect(() => {
     if (isOwnProfile && !useProfileMediaStore.getState().isLoadingPhotos) void fetchMyPhotos()
@@ -61,7 +47,7 @@ export function UserPhotos({ userId }: UserMediaProps) {
     return <ProfilePanelSkeleton grid />
   }
 
-  if (!photos || photos.length === 0) {
+  if (!photos.length && !selectedAlbum) {
     return (
       <div className="py-12 text-center">
         <p className="text-muted-foreground mb-4">
@@ -84,7 +70,7 @@ export function UserPhotos({ userId }: UserMediaProps) {
             </button>
           </div>
         )}
-        
+
         {/* Modals */}
         {isOwnProfile && (
           <>
@@ -184,18 +170,13 @@ export function UserPhotos({ userId }: UserMediaProps) {
         <h3 className="text-lg font-semibold text-neutral-900 dark:text-white">
           {t('sectionWithCount', { label: selectedAlbum ? t('photosInAlbum', { name: selectedAlbum.name }) : t('allPhotos'), count: photos.length })}
         </h3>
-        <div className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-4">
-          {photos.map((photo, index) => (
-            <div
-              key={photo.id || index}
-              className="relative aspect-square overflow-hidden rounded-lg bg-neutral-100 dark:bg-neutral-800"
-            >
-              {photo.url && <Image src={withImageVariant(photo.url, 'thumbnail')} alt={`Photo ${index + 1}`} fill sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw" className="object-cover object-center" unoptimized />}
-            </div>
-          ))}
-        </div>
+        {photos.length ? (
+          <ProfilePhotoGallery photos={photos} />
+        ) : (
+          <p className="text-sm text-neutral-500">{t('noPhotos')}</p>
+        )}
       </div>
-      
+
       {/* Modals */}
       {isOwnProfile && (
         <>
