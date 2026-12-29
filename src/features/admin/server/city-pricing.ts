@@ -7,21 +7,21 @@ import { template } from '../components/cities/pricing/catalog'
 
 const text = z.string().max(500)
 const required = text.regex(/\S/)
-const amount = z.string().regex(/^\d{1,12}(\.\d{1,2})?$/)
+const amount = z.union([z.literal(''), z.string().regex(/^\d{1,12}(\.\d{1,2})?$/)])
 const unique = (rows: { id: string }[]) => new Set(rows.map(row => row.id)).size === rows.length
 
 export const pricingSchema = z.object({
   title: required,
   plans: z.array(z.object({
     name: required, description: text, monthly: amount, annual: amount,
-    badge: text, currency: z.string().regex(/^[A-Za-z]{3}$/), action: required,
-  })).length(4),
+    badge: text, currency: z.union([z.literal(''), z.string().regex(/^[A-Za-z]{3}$/)]), action: required,
+  }).refine(plan => (!plan.monthly && !plan.annual) || !!plan.currency, { path: ['currency'] })).length(4),
   benefits: z.array(z.object({
     id: required, name: required, included: z.array(z.boolean()).length(4),
   })).max(100).refine(unique),
   services: z.array(z.object({
     id: required, name: required, audience: text, description: text, items: z.string().max(3000),
-    action: required, institution: text.optional(), price: required, visible: z.boolean(),
+    action: required, institution: text.optional(), price: text.trim(), visible: z.boolean(),
     icon: z.enum(['education', 'award', 'business', 'ads']),
   })).max(100).refine(unique),
 })

@@ -26,6 +26,11 @@ const request = z.object({
   institution: z.string().nullable(), certificates: z.number().nullable(), created_at: z.string(),
   kind: z.enum(['monthly', 'annual', 'service', 'institution']),
   status: z.enum(['new', 'read', 'resolved']),
+}).transform(row => {
+  if (row.kind === 'service' || row.kind === 'institution') return row
+  // The stored plan snapshot joins amount and currency, even when the amount is empty.
+  const [amount] = row.price.split(' ')
+  return { ...row, price: amount ? row.price : '' }
 })
 
 export async function pricingRequests(cityId: string, inbox: boolean, cursor?: string) {

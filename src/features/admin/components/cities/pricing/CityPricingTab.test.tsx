@@ -15,29 +15,36 @@ it('updates the annual preview without changing the template for another city', 
   fireEvent.change(screen.getAllByLabelText('Precio anual')[1], { target: { value: '0' } })
   fireEvent.click(screen.getAllByLabelText('Mostrar en la vista previa')[1])
   fireEvent.click(screen.getByText('Agregar servicio adicional'))
+  const service = screen.getByText('Servicio sin nombre').closest('details')!
+  fireEvent.change(within(service).getByLabelText('Nombre'), { target: { value: 'Nuevo servicio' } })
   fireEvent.click(screen.getByText('Ver vista previa'))
   expect(screen.queryByText('Autenticación de negocios')).toBeNull()
   expect(screen.getByText('Nuevo servicio')).toBeVisible()
-  expect(screen.getAllByText('Gratis')).toHaveLength(1)
+  expect(screen.queryByText('Gratis')).toBeNull()
   fireEvent.click(screen.getByText('Anual'))
-  expect(screen.getAllByText('Gratis')).toHaveLength(2)
+  expect(screen.getByText('Gratis')).toBeVisible()
   expect(screen.getByText('Solicitar convenio institucional')).toBeDisabled()
   rerender(<CityPricingTab initial={initial} cityId="city" key="b" cityName="Cali" />)
   expect(screen.getByText('Autenticación de negocios')).toBeVisible()
   expect(screen.queryByText('Nuevo servicio')).toBeNull()
   fireEvent.click(screen.getByText('Anual'))
-  expect(screen.getAllByText('Gratis')).toHaveLength(1)
+  expect(screen.queryByText('Gratis')).toBeNull()
 })
 
 it('keeps plan assignments when benefits move', () => {
   render(<CityPricingTab initial={initial} cityId="city" cityName="Cali" />)
   fireEvent.click(screen.getByText('Editar tarifas'))
-  const row = within(screen.getByRole('group', { name: 'Ficha en el directorio' }))
+  for (const [index, name] of ['Primero', 'Segundo'].entries()) {
+    fireEvent.click(screen.getByText('Agregar beneficio'))
+    fireEvent.change(screen.getAllByLabelText('Beneficio')[index], { target: { value: name } })
+  }
+  const row = within(screen.getByRole('group', { name: 'Segundo' }))
   fireEvent.click(row.getByLabelText('Básico'))
   fireEvent.click(row.getByText('Subir'))
   fireEvent.click(screen.getByText('Ver vista previa'))
   const basic = within(screen.getAllByRole('article')[0])
-  expect(basic.getAllByRole('listitem')[0]).toHaveTextContent('Incluido: Ficha en el directorio')
+  const first = basic.getAllByText(/incluido/i)[0]
+  expect(first.parentElement).toHaveTextContent('Incluido: Segundo')
 })
 
 it('saves once and preserves edits on a revision conflict', async () => {

@@ -83,3 +83,12 @@ it('requires institutional details and a verified account before submitting', as
   }))
   expect(await requestPricing(complete)).toContain('solicitud abierta')
 })
+
+it('allows unpriced drafts but validates explicit prices and requires their currency', async () => {
+  const plans = template.plans.map(plan => ({ ...plan, monthly: '0' }))
+  expect(await savePricing({ ...input, catalog: { ...template, plans } })).toHaveProperty('error')
+  const priced = plans.map(plan => ({ ...plan, currency: 'COP', annual: '120' }))
+  result.mockResolvedValueOnce({ data: { revision: 1 } })
+  expect(await savePricing({ ...input, catalog: { ...template, plans: priced } })).toEqual({ revision: 1 })
+  expect(query.insert).toHaveBeenCalledWith({ city_id: cityId, catalog: { ...template, plans: priced } })
+})

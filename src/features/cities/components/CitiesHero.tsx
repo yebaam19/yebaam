@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import Image from 'next/image'
 import { getTranslations } from 'next-intl/server'
 
@@ -15,20 +16,9 @@ interface CitiesHeroProps {
   backgroundImageAlt?: string
 }
 
-/**
- * Image-forward hero for `/cities`. RSC.
- *
- * Full-bleed cover photo behind a darkening gradient, with the campaign
- * headline and tagline anchored bottom-left. Mirrors the reference in
- * `docs/cities-reference/cities.png`: bold left-aligned title, soft subtitle,
- * generous vertical padding so the banner reads as a postcard, not a thin bar.
- */
-export async function CitiesHero({
-  backgroundImageUrl,
-  backgroundImageAlt,
-}: CitiesHeroProps) {
-  const t = await getTranslations('cities')
-
+export function CityCover({
+  backgroundImageUrl, backgroundImageAlt, children,
+}: CitiesHeroProps & { children: ReactNode }) {
   return (
     <section className="relative isolate overflow-hidden rounded-3xl bg-neutral-900 shadow-[0_8px_30px_-12px_rgba(0,0,0,0.35)] ring-1 ring-black/5 dark:ring-white/5">
       {backgroundImageUrl ? (
@@ -50,6 +40,15 @@ export async function CitiesHero({
       <div className="absolute inset-0 bg-gradient-to-r from-black/75 via-black/45 to-black/10" />
       <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />
 
+      {children}
+    </section>
+  )
+}
+
+export async function CitiesHero(props: CitiesHeroProps) {
+  const t = await getTranslations('cities')
+  return (
+    <CityCover {...props}>
       <div className="relative z-10 flex min-h-[260px] flex-col justify-end px-6 py-8 text-white sm:min-h-[300px] sm:px-10 sm:py-10 lg:min-h-[340px] lg:px-14 lg:py-12">
         <h1 className="max-w-2xl text-3xl font-extrabold leading-[1.05] tracking-tight drop-shadow-[0_2px_8px_rgba(0,0,0,0.4)] sm:text-4xl lg:text-[3.25rem]">
           {t('hero.title')}
@@ -58,6 +57,6 @@ export async function CitiesHero({
           {t('hero.subtitle')}
         </p>
       </div>
-    </section>
+    </CityCover>
   )
 }

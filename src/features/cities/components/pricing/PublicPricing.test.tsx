@@ -26,3 +26,20 @@ it('still requires sign-in for a real publication', () => {
   )
   expect(screen.queryByLabelText('Correo de contacto')).toBeNull()
 })
+
+it('starts without prices, marketing claims or assigned benefits', () => {
+  expect(template.benefits).toEqual([])
+  for (const plan of template.plans) {
+    expect(plan).toMatchObject({ monthly: '', annual: '', currency: '', description: '', badge: '' })
+  }
+  for (const service of template.services) expect(service.price).toBe('')
+})
+
+it('does not advertise prices or a free tier in the demo', () => {
+  render(<PublicPricing demo catalog={template} />)
+  const comparison = screen.getByRole('region', { name: 'Comparación de planes' })
+  expect(comparison).not.toHaveTextContent(/Gratis|\bCOP\b|\d|Por definir/i)
+  fireEvent.click(screen.getByRole('button', { name: 'Anual' }))
+  expect(comparison).not.toHaveTextContent(/Gratis|\bCOP\b|\d|Por definir/i)
+  expect(screen.queryByText('Cotizar')).toBeNull()
+})

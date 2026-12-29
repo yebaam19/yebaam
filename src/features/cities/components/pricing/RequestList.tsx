@@ -29,7 +29,7 @@ export async function RequestList({ params, searchParams, inbox }: RequestPagePr
       {result.rows.map(row => (
         <article key={row.id} className="space-y-2 border-t border-neutral-300 py-4 text-sm [overflow-wrap:anywhere]">
           <p>{new Date(row.created_at).toLocaleDateString('es-CO')} · {states[row.status]}</p>
-          <h2 className="text-lg font-semibold">{offerLabels[row.kind]} · {row.name} · {row.price}</h2>
+          <h2 className="text-lg font-semibold">{offerLabels[row.kind]} · {row.name}{row.price && ' · ' + row.price}</h2>
           {row.institution && <p>{row.institution} · {row.certificates} certificados</p>}
           <p className="whitespace-pre-wrap">{row.message}</p>
           <p>{row.email}</p>

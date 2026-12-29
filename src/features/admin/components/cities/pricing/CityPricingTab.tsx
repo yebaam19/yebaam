@@ -132,6 +132,9 @@ export function CityPricingTab({ cityId, cityName, initial, publishedRevision = 
       ) : (
         <div className="space-y-4">
           <h3 className="text-lg font-semibold">Planes</h3>
+          <p className="text-sm text-neutral-600 dark:text-neutral-300">
+            Deja los precios en blanco si aún no están definidos. Escribe 0 solo para indicar que un plan es gratis.
+          </p>
           {tiers.rows.map((plan, i) => (
             <details key={i} className="rounded-xl border border-neutral-300 p-4">
               <summary className="cursor-pointer font-medium">{plan.name || 'Plan sin nombre'}</summary>
@@ -141,7 +144,7 @@ export function CityPricingTab({ cityId, cityName, initial, publishedRevision = 
                 {field('Distintivo', plan.badge, badge => tiers.patch(i, { badge }))}
                 {field('Precio mensual', plan.monthly, monthly => tiers.patch(i, { monthly }), true)}
                 {field('Precio anual', plan.annual, annual => tiers.patch(i, { annual }), true)}
-                {field('Moneda', plan.currency, currency => tiers.patch(i, { currency }))}
+                {field('Moneda (código de tres letras)', plan.currency, currency => tiers.patch(i, { currency }))}
                 {field('Texto del botón', plan.action, action => tiers.patch(i, { action }))}
               </div>
             </details>
@@ -165,7 +168,7 @@ export function CityPricingTab({ cityId, cityName, initial, publishedRevision = 
             </fieldset>
           ))}
           <button className={button} onClick={() => features.add({
-            id: crypto.randomUUID(), name: 'Nuevo beneficio', included: tiers.rows.map(() => false),
+            id: crypto.randomUUID(), name: '', included: tiers.rows.map(() => false),
           })}>Agregar beneficio</button>
           <h3 className="pt-4 text-lg font-semibold">Servicios independientes</h3>
           {field('Título de la sección', title, setTitle)}
@@ -200,8 +203,8 @@ export function CityPricingTab({ cityId, cityName, initial, publishedRevision = 
             </details>
           ))}
           <button className={button} onClick={() => extras.add({
-            id: crypto.randomUUID(), name: 'Nuevo servicio', visible: true, audience: '', description: '',
-            items: '', price: 'Cotizar', action: 'Solicitar servicio', icon: 'business',
+            id: crypto.randomUUID(), name: '', visible: true, audience: '', description: '',
+            items: '', price: '', action: 'Solicitar servicio', icon: 'business',
           })}>Agregar servicio adicional</button>
         </div>
       )}
