@@ -1,55 +1,67 @@
 import Link from 'next/link'
-import type { Route } from 'next'
-import { MessageCircle, PlayCircle, ThumbsUp } from 'lucide-react'
+import { ArrowRight, MessageCircle, PlayCircle, ThumbsUp } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { scopeLabels } from '../lib/scope-labels'
 import { newsCoverUrl } from '../server/news.server'
 import type { NewsArticle } from '../types'
 
-const scopeLabels: Record<NewsArticle['scope'], string> = {
-  local: 'Local',
-  regional: 'Regional',
-  national: 'Nacional',
-  international: 'Internacional',
-}
-
-function relativeDate(value: string) {
-  const minutes = Math.max(0, Math.round((Date.now() - new Date(value).getTime()) / 60_000))
-  if (minutes < 60) return `Hace ${minutes || 1} min`
-  if (minutes < 1_440) return `Hace ${Math.round(minutes / 60)} h`
-  return new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium' }).format(new Date(value))
-}
+const publicationDate = new Intl.DateTimeFormat('es-CO', {
+  day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
+})
 
 export function NewsCard({ article, priority = false }: { article: NewsArticle; priority?: boolean }) {
-  const coverUrl = newsCoverUrl(article.coverCfImageId)
-  const href = `/noticias/${article.slug}` as Route
+  const cover = newsCoverUrl(article.coverCfImageId)
+  const href = `/noticias/${article.slug}` as const
+
   return (
-    <article className={cn('group overflow-hidden rounded-2xl border border-neutral-200 bg-white transition-colors hover:border-primary-300 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-primary-700', priority && 'sm:grid sm:grid-cols-[minmax(0,1.15fr)_minmax(17rem,0.85fr)]')}>
-      {coverUrl ? (
-        <Link href={href} className={cn('relative block aspect-[16/9] overflow-hidden bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500 dark:bg-neutral-800', priority && 'sm:aspect-auto sm:min-h-72')}>
-          <img src={coverUrl} alt={article.title} className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.025]" loading={priority ? 'eager' : 'lazy'} />
-          {article.videoStreamUid && <span className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-lg bg-neutral-950/80 px-2.5 py-1.5 text-xs font-semibold text-white"><PlayCircle className="size-4" aria-hidden="true" /> Video</span>}
-        </Link>
-      ) : (
-        <Link href={href} aria-label={`Leer ${article.title}`} className={cn('flex aspect-[16/9] items-end bg-primary-900 p-5 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-400', priority && 'sm:aspect-auto sm:min-h-72')}>
-          <span className="text-sm font-bold tracking-wide">Yebaam <span className="font-normal text-primary-200">Noticias</span></span>
-        </Link>
-      )}
-      <div className={cn('p-5', priority && 'sm:flex sm:flex-col sm:justify-center sm:p-7')}>
-        <div className="mb-3 flex flex-wrap items-center gap-2 text-xs font-medium">
-          <span className="rounded-md bg-primary-50 px-2.5 py-1 text-primary-800 dark:bg-primary-900/30 dark:text-primary-300">{article.section.name}</span>
-          <span className="text-neutral-500">{scopeLabels[article.scope]}</span>
-          {article.isSponsored && <span className="rounded-md bg-secondary-50 px-2.5 py-1 text-secondary-900 dark:bg-secondary-900/30 dark:text-secondary-200">Publicidad</span>}
+    <article className="@container min-w-0">
+      <Link href={href} aria-label={article.isSponsored ? `#Publicidad · ${article.title}` : article.title}
+        className={cn('group grid items-center gap-4 rounded-xl wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary-800 dark:focus-visible:outline-primary-300',
+          priority && cover && '@3xl:grid-cols-[1.45fr_1fr] @3xl:gap-8 @5xl:gap-10')}>
+        {cover && (
+          <div className={cn('overflow-hidden rounded-2xl bg-neutral-100 dark:bg-neutral-800',
+            priority ? 'aspect-3/2' : 'aspect-video')}>
+            <img src={cover} alt="" loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : 'auto'}
+              className="size-full object-cover motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-[1.02]" />
+          </div>
+        )}
+        <div className="min-w-0">
+          <h2 className={cn('text-balance font-bold tracking-tight text-neutral-950 group-hover:text-primary-800 dark:text-white dark:group-hover:text-primary-300',
+            priority ? 'text-3xl/9 @4xl:text-4xl/10 @5xl:text-[2.5rem]/[1.12]' : 'text-xl leading-tight')}>
+            {article.title}
+          </h2>
+          <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs leading-5 text-neutral-600 dark:text-neutral-300">
+            <span className="font-semibold text-primary-800 dark:text-primary-300">{article.section.name}</span>
+            <span>{scopeLabels[article.scope]}</span>
+            {article.videoStreamUid && <span className="inline-flex items-center gap-1"><PlayCircle size={15} aria-hidden /> Video</span>}
+            {article.isSponsored && <strong className="text-secondary-900 dark:text-secondary-200">#Publicidad</strong>}
+          </p>
+          {article.excerpt && (
+            <p className={cn('max-w-prose text-pretty text-neutral-700 dark:text-neutral-300',
+              priority ? 'mt-4 line-clamp-4 text-base/7 @4xl:text-lg/7' : 'mt-2 line-clamp-3 text-sm/6')}>
+              {article.excerpt}
+            </p>
+          )}
+          <div className={cn('text-sm leading-6 text-neutral-600 dark:text-neutral-400', priority ? 'mt-5' : 'mt-3')}>
+            <p>Por <span className="font-medium text-neutral-900 dark:text-neutral-100">{article.author.name}</span></p>
+            <p className="text-xs">{article.source.name} · <time dateTime={article.publishedAt}>{publicationDate.format(new Date(article.publishedAt))}</time></p>
+          </div>
+          <div className={cn('flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-neutral-600 dark:text-neutral-300',
+            priority ? 'mt-6 border-t border-neutral-200 pt-4 dark:border-neutral-800' : 'mt-3')}>
+            {priority && (
+              <span className="mr-auto flex items-center gap-2 font-semibold text-primary-800 group-hover:underline dark:text-primary-300">
+                Leer noticia <ArrowRight size={17} aria-hidden />
+              </span>
+            )}
+            <span className="inline-flex items-center gap-1.5">
+              <ThumbsUp size={16} aria-hidden /> {article.reactionCount}<span className="sr-only"> reacciones</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <MessageCircle size={16} aria-hidden /> {article.commentCount}<span className="sr-only"> comentarios</span>
+            </span>
+          </div>
         </div>
-        <Link href={href} className="block rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-neutral-900">
-          <h2 className={cn('font-bold leading-snug text-neutral-900 group-hover:text-primary-700 dark:text-white dark:group-hover:text-primary-400', priority ? 'text-2xl tracking-[-0.025em]' : 'text-lg')}>{article.title}</h2>
-          <p className="mt-2 line-clamp-3 text-sm leading-6 text-neutral-600 dark:text-neutral-300">{article.excerpt}</p>
-        </Link>
-        <p className="mt-4 text-xs leading-5 text-neutral-500 dark:text-neutral-400">Por {article.author.name}<br />{article.source.name} · {relativeDate(article.publishedAt)}</p>
-        <div className="mt-4 flex gap-4 border-t border-neutral-100 pt-3 text-xs text-neutral-500 dark:border-neutral-800 dark:text-neutral-400">
-          <span className="inline-flex items-center gap-1"><ThumbsUp className="size-3.5" /> {article.reactionCount}</span>
-          <span className="inline-flex items-center gap-1"><MessageCircle className="size-3.5" /> {article.commentCount}</span>
-        </div>
-      </div>
+      </Link>
     </article>
   )
 }

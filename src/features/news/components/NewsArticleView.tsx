@@ -3,6 +3,7 @@ import { sanitizeRichText } from '@/lib/html/sanitize-rich-text'
 import { ArrowLeft } from 'lucide-react'
 import type { Route } from 'next'
 import Link from 'next/link'
+import { scopeLabels } from '../lib/scope-labels'
 import { newsCoverUrl } from '../server/news.server'
 import type { NewsArticle,NewsComment,NewsReplica,NewsReplicaEntity } from '../types'
 import { NewsInteractions } from './NewsInteractions'
@@ -13,13 +14,6 @@ const replicaLabels: Record<NewsReplica['entityType'], string> = {
   professional_profile: 'Perfil profesional',
   page: 'Página',
   organization: 'Organización',
-}
-
-const scopeLabels: Record<NewsArticle['scope'], string> = {
-  local: 'Local',
-  regional: 'Regional',
-  national: 'Nacional',
-  international: 'Internacional',
 }
 
 export function NewsArticleView({ article, comments, replicas = [], replicaEntities = [], videosEnabled = true }: { article: NewsArticle; comments: NewsComment[]; replicas?: NewsReplica[]; replicaEntities?: NewsReplicaEntity[]; videosEnabled?: boolean }) {

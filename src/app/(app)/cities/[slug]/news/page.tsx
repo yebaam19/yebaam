@@ -26,5 +26,9 @@ export default async function NewsPage({ params, searchParams }: Props) {
   ])
   if (!settings.newsEnabled) notFound()
   const basePath = `/cities/${slug}/news`
-  return <NewsPortal settings={settings} sections={sections} articles={articles} activeSection={query.seccion} activeScope={scope} availableScopes={['local', 'regional']} basePath={basePath} title={`Noticias de ${city.name}`} description={`Historias locales y regionales publicadas desde ${city.name} por fuentes autorizadas.`} manageHref={canManage ? `${basePath}/admin` : undefined} />
+  return (
+    <NewsPortal settings={settings} sections={sections} articles={articles} activeSection={query.seccion}
+      activeScope={scope} availableScopes={['local', 'regional']} basePath={basePath}
+      cityName={city.name} manageHref={canManage ? `${basePath}/admin` : undefined} />
+  )
 }
