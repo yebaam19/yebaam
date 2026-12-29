@@ -1,4 +1,4 @@
-import type { OwnerType } from '@/features/foro/types'
+import type { ForoSpace, OwnerType } from '@/features/foro/types'
 
 // Brand metadata per owner type: consistent label, accent hue, and a short fallback
 // icon glyph. Hues reference the existing `--color-feature-*` tokens defined in
@@ -41,4 +41,9 @@ export function initialsFrom(name: string): string {
   if (words.length === 0) return '?'
   if (words.length === 1) return words[0].slice(0, 2).toUpperCase()
   return (words[0][0] + words[words.length - 1][0]).toUpperCase()
+}
+
+export function hasDefaultCityDescription(space: ForoSpace) {
+  return space.ownerType === 'city' && space.visibility === 'public'
+    && space.description === `Foros públicos de ${space.name}`
 }

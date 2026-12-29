@@ -8,7 +8,7 @@ import SpaceBoard from '@/features/foro/components/SpaceBoard'
 import Link from 'next/link'
 import { ArrowLeft, MapPin } from 'lucide-react'
 import { CityCover } from '@/features/cities/components/CitiesHero'
-import { getOwnerMeta } from '@/features/foro/utils/owner'
+import { getOwnerMeta, hasDefaultCityDescription } from '@/features/foro/utils/owner'
 import { Badge } from '@/ui/Badge'
 import { Button } from '@/ui/Button'
 
@@ -29,8 +29,7 @@ export default async function SpacePage({ params }: PageProps) {
   ])
   const city = space.ownerType === 'city'
   const owner = getOwnerMeta(space.ownerType)
-  const defaultDescription = city && space.visibility === 'public'
-    && space.description === `Foros públicos de ${space.name}`
+  const defaultDescription = hasDefaultCityDescription(space)
   const heading = (
     <header className={city ? 'relative flex min-h-40 flex-col items-start justify-end gap-2 px-5 py-6 text-white sm:min-h-48 sm:px-8 sm:py-7' : 'space-y-2'}>
       <div className="flex flex-wrap items-center gap-2 text-sm font-medium">

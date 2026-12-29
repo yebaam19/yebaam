@@ -54,6 +54,8 @@
     "retry": "Try again"
   },
   "card": {
+    "oneMember": "member",
+    "onePost": "post",
     "members": "members",
     "posts": "posts",
     "processing": "Processing...",

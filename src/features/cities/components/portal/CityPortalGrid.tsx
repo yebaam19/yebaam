@@ -14,7 +14,7 @@ interface CityPortalGridProps {
 /**
  * Picture-card grid over the available city destinations for the "Explora <city>" section.
  * Cloudflare cover image when the section has one, otherwise a
- * brand-gradient + icon fallback.
+ * icon fallback.
  *
  * Server component — translations and thumbnails are fetched in parallel;
  * `getDiscoveryThumbnails()` is `react.cache()`-wrapped so repeated reads

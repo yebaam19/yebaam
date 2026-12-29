@@ -54,8 +54,10 @@
     "retry": "Reintentar"
   },
   "card": {
+    "oneMember": "miembro",
+    "onePost": "publicación",
     "members": "miembros",
-    "posts": "posts",
+    "posts": "publicaciones",
     "processing": "Procesando...",
     "member": "Miembro",
     "requestAccess": "Solicitar Acceso",

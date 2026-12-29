@@ -4,10 +4,20 @@
   },
   "discovery": {
     "title": "Yebaam Forums",
-    "subtitle": "Community, debate and support. Explore the spaces for clubs, groups, pages, blogs and the community.",
     "emptyDiscovery": "There are no forums available yet.",
-    "spaceDescriptionFallback": "Enter to see categories and topics.",
-    "enterSpace": "Enter forum →"
+    "search": "Search forums",
+    "noResults": "No matching forums.",
+    "cities": "Cities",
+    "spaces": "Other forums",
+    "owners": {
+      "club": "Club",
+      "group": "Group",
+      "blog": "Blog",
+      "page": "Page",
+      "profile": "Profile",
+      "community": "Community",
+      "portal": "Community"
+    }
   },
   "crumbs": {
     "foros": "Forums"
@@ -29,6 +39,7 @@
     "noMessages": "No messages"
   },
   "forum": {
+    "signInToPost": "Sign in to start a topic",
     "newTopic": "New topic",
     "topicOne": "topic",
     "topicOther": "topics",

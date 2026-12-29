@@ -24,6 +24,6 @@ export function CityPortalGridSkeleton() {
 
 function SkeletonTile() {
   return (
-    <div className="aspect-[4/3] animate-pulse rounded-2xl bg-neutral-200 dark:bg-neutral-800" />
+    <div className="h-12 animate-pulse sm:aspect-[4/3] sm:h-auto rounded-2xl bg-neutral-200 dark:bg-neutral-800" />
   );
 }

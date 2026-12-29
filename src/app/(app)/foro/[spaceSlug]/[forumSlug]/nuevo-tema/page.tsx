@@ -32,7 +32,7 @@ export default async function NewTopicPage({ params }: PageProps) {
         title={t('newTopic.title')}
         subtitle={t('newTopic.subtitle', { forumName: forum.name })}
         crumbs={[
-          ...(ownerBack ? [{ href: ownerBack.href, label: `← ${ownerBack.label}` }] : []),
+          ...(ownerBack ? [{ href: ownerBack.href, label: `← ${space.ownerType === 'city' ? t('space.viewCity') : ownerBack.label}` }] : []),
           { href: '/foro', label: t('crumbs.foros') },
           { href: `/foro/${space.slug}`, label: space.name },
           { href: `/foro/${space.slug}/${forum.slug}`, label: forum.name },

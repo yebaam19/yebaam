@@ -54,29 +54,28 @@ export default async function ForumPage({ params, searchParams }: PageProps) {
       className="w-full sm:w-auto"
     >
       <PlusIcon data-slot="icon" />
-      {viewer ? t('forum.newTopic') : 'Inicia sesión para crear tema'}
+      {viewer ? t('forum.newTopic') : t('forum.signInToPost')}
     </Button>
   )
 
   return (
-    <div className="container mx-auto max-w-6xl space-y-4 px-4 py-4 sm:py-6">
+    <div className="container mx-auto max-w-5xl space-y-6 px-4 py-4 sm:py-6">
       <ForoHeader
         title={forum.name}
         subtitle={forum.description ?? undefined}
         crumbs={[
-          ...(ownerBack ? [{ href: ownerBack.href, label: `← ${ownerBack.label}` }] : []),
+          ...(ownerBack ? [{ href: ownerBack.href, label: `← ${space.ownerType === 'city' ? t('space.viewCity') : ownerBack.label}` }] : []),
           { href: '/foro', label: t('crumbs.foros') },
           { href: `/foro/${space.slug}`, label: space.name },
         ]}
         action={newTopicButton}
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-3 px-1">
-        <ForoPagination page={page} pageSize={PAGE_SIZE} total={total} buildHref={buildHref} />
-        <span className="text-xs text-neutral-500 dark:text-neutral-400">
-          <strong>{totalWithStickies}</strong> {totalLabel} {t('forum.totalSuffix')}
-        </span>
-      </div>
+      {totalWithStickies > 0 && (
+        <p className="text-sm text-neutral-600 dark:text-neutral-400">
+          {totalWithStickies} {totalLabel} {t('forum.totalSuffix')}
+        </p>
+      )}
 
       <ForumTopicList
         spaceSlug={space.slug}
@@ -85,23 +84,22 @@ export default async function ForumPage({ params, searchParams }: PageProps) {
         topics={regular}
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-neutral-200 pt-4 dark:border-neutral-800">
-        {newTopicButton}
+      {total > PAGE_SIZE && (
         <ForoPagination page={page} pageSize={PAGE_SIZE} total={total} buildHref={buildHref} />
-      </div>
+      )}
 
       {viewer && (
-        <section className="rounded-2xl border border-neutral-200 bg-neutral-50/70 p-4 text-[11px] text-neutral-500 dark:border-neutral-800 dark:bg-neutral-900/50 dark:text-neutral-400">
-          <p className="font-semibold text-neutral-600 dark:text-neutral-300">
+        <details className="text-sm text-neutral-600 dark:text-neutral-400">
+          <summary className="cursor-pointer font-medium">
             {t('forum.permissionsTitle')}
-          </p>
+          </summary>
           <ul className="mt-1 grid grid-cols-1 gap-y-0.5 sm:grid-cols-2">
             <li>✓ {t('forum.permissions.post')}</li>
             <li>✓ {t('forum.permissions.reply')}</li>
             <li>✓ {t('forum.permissions.editOwn')}</li>
             <li>✓ {t('forum.permissions.deleteOwn')}</li>
           </ul>
-        </section>
+        </details>
       )}
     </div>
   )
