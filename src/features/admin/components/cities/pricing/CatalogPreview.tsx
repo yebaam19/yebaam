@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { Award, Check, GraduationCap, Megaphone, Store, X } from 'lucide-react'
-import type { Benefit, Plan, Service } from './catalog'
+import type { Benefit, Offer, Plan, Service } from './catalog'
 
 const icons = new Map([
   ['education', GraduationCap], ['award', Award], ['business', Store], ['ads', Megaphone],
 ])
 
-function OfferButton({ label }: { label: string }) {
+function OfferButton({ label, onClick }: { label: string; onClick?: () => void }) {
   return (
-    <button disabled className="w-full rounded-lg bg-primary-900 px-3 py-2 text-sm font-medium text-white">
+    <button disabled={!onClick} onClick={onClick} className="w-full rounded-lg bg-primary-900 px-3 py-2 text-sm font-medium text-white">
       {label}
     </button>
   )
@@ -29,10 +29,12 @@ interface Props {
   benefits: Benefit[]
   services: Service[]
   title: string
+  onRequest?: (offer: Offer) => void
 }
 
-export function CatalogPreview({ plans, benefits, services, title }: Props) {
+export function CatalogPreview({ plans, benefits, services, title, onRequest }: Props) {
   const [annual, setAnnual] = useState(false)
+  const request = (offer: Offer) => onRequest ? () => onRequest(offer) : undefined
   const visible = services.filter(service => service.visible)
   return (
     <div className="@container text-sm [overflow-wrap:anywhere]">
@@ -68,7 +70,9 @@ export function CatalogPreview({ plans, benefits, services, title }: Props) {
               <ul className="space-y-2 border-t border-neutral-300/60 pt-4">
                 {benefits.map(row => <Feature key={row.id} name={row.name} included={row.included[index]} />)}
               </ul>
-              <OfferButton label={plan.action} />
+              <OfferButton label={plan.action} onClick={request({
+                kind: annual ? 'annual' : 'monthly', id: String(index), name: plan.name,
+              })} />
             </article>
           )
         })}
@@ -95,8 +99,14 @@ export function CatalogPreview({ plans, benefits, services, title }: Props) {
                   </ul>
                   <strong className="mt-auto">{service.price}</strong>
                   <div className="flex flex-wrap items-start gap-2">
-                    <OfferButton label={service.action} />
-                    {service.institution && <OfferButton label={service.institution} />}
+                    <OfferButton label={service.action} onClick={request({
+                      kind: 'service', id: service.id, name: service.name,
+                    })} />
+                    {service.id === 'education' && service.institution?.trim() && (
+                      <OfferButton label={service.institution} onClick={request({
+                        kind: 'institution', id: service.id, name: service.name,
+                      })} />
+                    )}
                   </div>
                 </article>
               )

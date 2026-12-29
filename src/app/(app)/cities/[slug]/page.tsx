@@ -1,3 +1,4 @@
+import { publishedRevision } from '@/features/cities/server/pricing.server'
 import Link from 'next/link'
 import { pricingAccess } from '@/features/admin/server/city-pricing'
 import { Suspense } from 'react'
@@ -72,16 +73,25 @@ export default async function CityPortalPage({ params }: Props) {
         <section className="space-y-4 lg:col-span-2">
           <CityAboutCard cityName={city.name} description={city.description} />
 
-          <header className="flex items-baseline justify-between gap-3">
+          <header className="flex flex-wrap items-baseline justify-between gap-3">
             <h2 className="text-xl font-bold text-neutral-900 sm:text-2xl dark:text-neutral-100">
               {t('discoverHeading', { city: city.name })}
             </h2>
+            <Suspense fallback={null}>
+              <PublicPricingLink city={city} />
+            </Suspense>
             {user && !user.isAnonymous && (
               <Suspense fallback={null}>
                 <PricingLink city={city} />
               </Suspense>
             )}
           </header>
+
+          {user && !user.isAnonymous && (
+            <Link className="text-sm underline" href={{ pathname: `/cities/${city.slug}/planes/solicitudes` }}>
+              Mis solicitudes de planes y servicios
+            </Link>
+          )}
 
           <Suspense fallback={<CityPortalGridSkeleton />} key={city.id}>
             <CityPortalGrid citySlug={slug} />
@@ -102,6 +112,15 @@ async function PricingLink({ city }: { city: { id: string; slug: string } }) {
   return (
     <Link className="text-sm font-medium underline" href={{ pathname: `/cities/${city.slug}/tarifas` }}>
       Administrar tarifas
+    </Link>
+  )
+}
+
+async function PublicPricingLink({ city }: { city: { id: string; slug: string } }) {
+  if (!await publishedRevision(city.id).catch(() => 0)) return null
+  return (
+    <Link className="text-sm font-medium underline" href={{ pathname: `/cities/${city.slug}/planes` }}>
+      Planes y servicios
     </Link>
   )
 }

@@ -45,3 +45,8 @@ export type Service = typeof services[number]
 
 export const template = { title: 'Servicios adicionales y verificaciones', plans, benefits, services }
 export type Catalog = typeof template
+
+export type Offer = { kind: 'monthly' | 'annual' | 'service' | 'institution'; id: string; name: string }
+export const offerLabels = {
+  monthly: 'Plan mensual', annual: 'Plan anual', service: 'Servicio', institution: 'Convenio institucional',
+}

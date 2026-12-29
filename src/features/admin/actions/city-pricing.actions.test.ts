@@ -1,7 +1,8 @@
 import { beforeEach, expect, it, vi } from 'vitest'
+import { requestPricing } from '@/features/cities/actions/pricing.actions'
 import { template } from '../components/cities/pricing/catalog'
 import { readPricing } from '../server/city-pricing'
-import { savePricing } from './city-pricing.actions'
+import { publishPricing, savePricing } from './city-pricing.actions'
 
 const { getUser, rpc, from, result } = vi.hoisted(() => ({
   getUser: vi.fn(), rpc: vi.fn(), from: vi.fn(), result: vi.fn(),
@@ -53,4 +54,32 @@ it('loads defaults only for absent rows and saves against the expected revision'
   expect(query.eq).toHaveBeenCalledWith('revision', 1)
   result.mockResolvedValueOnce({ data: { catalog: { ...template, title: 'Cali' }, revision: 2 } })
   expect(await readPricing(cityId)).toMatchObject({ catalog: { title: 'Cali' }, revision: 2 })
+})
+
+it('publishes only a saved, current city revision', async () => {
+  result.mockResolvedValue({ data: { revision: 2, catalog: template } })
+  expect(await publishPricing(cityId, 1, true)).toBe(false)
+  expect(rpc).not.toHaveBeenCalledWith('publish_city_pricing', expect.anything())
+  expect(await publishPricing(cityId, 2, true)).toBe(true)
+  expect(rpc).toHaveBeenLastCalledWith('publish_city_pricing', {
+    p_city: cityId, p_revision: 2, p_publish: true,
+  })
+})
+
+it('requires institutional details and a verified account before submitting', async () => {
+  const offer = {
+    id: cityId, cityId, revision: 1, kind: 'institution', offer: 'education',
+    email: 'contact@example.org', message: 'Verificar diplomados',
+  }
+  expect(await requestPricing(offer)).toBeTruthy()
+  const complete = { ...offer, institution: 'Universidad', certificates: 25 }
+  getUser.mockResolvedValueOnce({ data: { user: null } })
+  expect(await requestPricing(complete)).toContain('Inicia sesión')
+  expect(rpc).not.toHaveBeenCalled()
+  rpc.mockResolvedValueOnce({ data: 'sent' }).mockResolvedValueOnce({ data: 'duplicate' })
+  expect(await requestPricing(complete)).toBeNull()
+  expect(rpc).toHaveBeenCalledWith('request_city_pricing', expect.objectContaining({
+    p_kind: 'institution', p_institution: 'Universidad', p_certificates: 25,
+  }))
+  expect(await requestPricing(complete)).toContain('solicitud abierta')
 })

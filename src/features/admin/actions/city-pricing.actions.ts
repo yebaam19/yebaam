@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
-import { pricingAccess, pricingSchema } from '../server/city-pricing'
+import { pricingAccess, pricingSchema, readPricing } from '../server/city-pricing'
 
 const inputSchema = z.object({
   cityId: z.uuid(),
@@ -31,4 +31,22 @@ export async function savePricing(input: unknown): Promise<{ revision: number } 
   revalidatePath('/admin/ciudades/[slug]', 'page')
   revalidatePath('/cities/[slug]/tarifas', 'page')
   return { revision: Number(data.revision) }
+}
+
+export async function publishPricing(cityId: string, revision: number, publish: boolean) {
+  if (!z.uuid().safeParse(cityId).success || !Number.isSafeInteger(revision) || revision < 1 ||
+    typeof publish !== 'boolean') return false
+  const client = await pricingAccess(cityId)
+  if (!client) return false
+  const draft = await readPricing(cityId)
+  if (draft?.revision !== revision) return false
+  const { data, error } = await client.rpc('publish_city_pricing', {
+    p_city: cityId, p_revision: revision, p_publish: publish,
+  })
+  if (error || data !== true) return false
+  revalidatePath('/cities/[slug]', 'page')
+  revalidatePath('/cities/[slug]/planes', 'page')
+  revalidatePath('/cities/[slug]/tarifas', 'page')
+  revalidatePath('/admin/ciudades/[slug]', 'page')
+  return true
 }

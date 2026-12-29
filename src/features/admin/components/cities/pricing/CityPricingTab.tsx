@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import type { Catalog } from './catalog'
-import { savePricing } from '@/features/admin/actions/city-pricing.actions'
+import { publishPricing, savePricing } from '@/features/admin/actions/city-pricing.actions'
 import { CatalogPreview } from './CatalogPreview'
 
 const control = 'mt-1 block w-full rounded-lg border-neutral-300 text-sm dark:border-neutral-600 dark:bg-neutral-900'
@@ -46,10 +46,12 @@ function useRows<T>(initial: T[]) {
 interface Props {
   cityId: string
   cityName: string
+  publishedRevision?: number
   initial: { catalog: Catalog; revision: number }
 }
 
-export function CityPricingTab({ cityId, cityName, initial }: Props) {
+export function CityPricingTab({ cityId, cityName, initial, publishedRevision = 0 }: Props) {
+  const [published, setPublished] = useState(publishedRevision)
   const [saved, setSaved] = useState(initial)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -62,6 +64,26 @@ export function CityPricingTab({ cityId, cityName, initial }: Props) {
   const catalog = { title, plans: tiers.rows, benefits: features.rows, services: extras.rows }
   const dirty = title !== saved.catalog.title || tiers.rows !== saved.catalog.plans ||
     features.rows !== saved.catalog.benefits || extras.rows !== saved.catalog.services
+
+  async function changePublication(publish: boolean) {
+    const question = publish
+      ? '¿Publicar los planes y servicios visibles de ' + cityName + ' para todos los visitantes?'
+      : '¿Retirar las tarifas públicas de ' + cityName + '? Se conservarán el borrador y las solicitudes.'
+    if (!window.confirm(question)) return
+    setSaving(true)
+    setError('')
+    try {
+      if (!await publishPricing(cityId, saved.revision, publish)) {
+        setError('No se pudo cambiar la publicación. Recarga y verifica la versión y tus permisos.')
+        return
+      }
+      setPublished(publish ? saved.revision : 0)
+    } catch {
+      setError('Comprueba tu conexión y recarga para verificar la publicación.')
+    } finally {
+      setSaving(false)
+    }
+  }
 
   async function save() {
     setSaving(true)
@@ -82,7 +104,7 @@ export function CityPricingTab({ cityId, cityName, initial }: Props) {
       <header className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-neutral-100 p-4 dark:bg-neutral-800">
         <div>
           <h2 className="font-semibold">Tarifas de {cityName}</h2>
-          <p className="text-sm">Borrador privado. La publicación y la contratación estarán disponibles próximamente.</p>
+          <p className="text-sm">{published ? 'Versión pública ' + published : 'Sin publicar'}. Guardar el borrador no cambia lo que ven los visitantes.</p>
         </div>
         <p role="status" className="text-sm">
           {saving ? 'Guardando…' : dirty ? 'Cambios sin guardar' : saved.revision ? 'Borrador guardado' : 'Plantilla de ejemplo'}
@@ -94,6 +116,16 @@ export function CityPricingTab({ cityId, cityName, initial }: Props) {
           {editing ? 'Ver vista previa' : 'Editar tarifas'}
         </button>
       </header>
+      <div className="flex flex-wrap items-center gap-3" aria-live="polite">
+        <button className={button} disabled={saving || dirty || !saved.revision || saved.revision === published}
+          onClick={() => changePublication(true)}>
+          {published ? 'Actualizar publicación' : 'Publicar tarifas'}
+        </button>
+        {published > 0 && (
+          <button className={button} disabled={saving} onClick={() => changePublication(false)}>Retirar publicación</button>
+        )}
+        {(!saved.revision || dirty) && <p className="text-sm">Guarda los cambios antes de publicar.</p>}
+      </div>
       {error && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{error}</p>}
       {!editing ? (
         <CatalogPreview {...catalog} />

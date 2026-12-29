@@ -3,9 +3,9 @@ import { expect, it, vi } from 'vitest'
 import { CityPricingTab } from './CityPricingTab'
 
 import { template } from './catalog'
-import { savePricing } from '@/features/admin/actions/city-pricing.actions'
+import { publishPricing, savePricing } from '@/features/admin/actions/city-pricing.actions'
 
-vi.mock('@/features/admin/actions/city-pricing.actions', () => ({ savePricing: vi.fn() }))
+vi.mock('@/features/admin/actions/city-pricing.actions', () => ({ savePricing: vi.fn(), publishPricing: vi.fn() }))
 
 const initial = { revision: 0, catalog: template }
 
@@ -53,4 +53,21 @@ it('saves once and preserves edits on a revision conflict', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('Conflicto')
   expect(savePricing).toHaveBeenLastCalledWith({ cityId: 'city', revision: 1, catalog: { ...template, title: 'Opciones' } })
   expect(screen.getByDisplayValue('Opciones')).toBeVisible()
+})
+
+it('requires a saved revision and explicit confirmation before publishing', async () => {
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+  vi.mocked(publishPricing).mockResolvedValue(true)
+  try {
+    render(<CityPricingTab initial={{ ...initial, revision: 2 }} cityId="city" cityName="Bogotá" />)
+    const publish = screen.getByText('Publicar tarifas')
+    fireEvent.click(publish)
+    expect(publishPricing).not.toHaveBeenCalled()
+    fireEvent.click(publish)
+    expect(await screen.findByText('Retirar publicación')).toBeVisible()
+    expect(publishPricing).toHaveBeenCalledWith('city', 2, true)
+    expect(screen.getByText('Actualizar publicación')).toBeDisabled()
+  } finally {
+    confirm.mockRestore()
+  }
 })
