@@ -1,3 +1,4 @@
+import { CityPricingEditor } from './pricing/CityPricingEditor'
 import Link from 'next/link'
 import type { Route } from 'next'
 import { getTranslations } from 'next-intl/server'
@@ -62,6 +63,7 @@ export async function CityEditView({ city, admins, activeTab, statusFilter, page
         })}
       </nav>
 
+      {activeTab === 'pricing' && <CityPricingEditor city={city} />}
       {(activeTab === 'businesses' || activeTab === 'services') && <CityCommercialTab city={city} kind={activeTab} page={page} />}
       {activeTab === 'forum' && <CityCommunicationTab city={city} mode="forum" />}
       {activeTab === 'chat' && <CityCommunicationTab city={city} mode="chat" />}

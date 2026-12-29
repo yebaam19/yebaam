@@ -3,6 +3,7 @@ export const CITY_EDITOR_TABS = [
   { id: 'directory', labelKey: 'tabDirectory' },
   { id: 'businesses', label: 'Negocios' },
   { id: 'services', label: 'Servicios profesionales' },
+  { id: 'pricing', label: 'Planes y servicios' },
   { id: 'forum', label: 'Foro' },
   { id: 'chat', label: 'Chat público' },
   { id: 'events', label: 'Eventos' },

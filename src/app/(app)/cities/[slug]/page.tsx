@@ -1,3 +1,5 @@
+import Link from 'next/link'
+import { pricingAccess } from '@/features/admin/server/city-pricing'
 import { Suspense } from 'react'
 import { Metadata } from 'next'
 import { notFound } from 'next/navigation'
@@ -74,6 +76,11 @@ export default async function CityPortalPage({ params }: Props) {
             <h2 className="text-xl font-bold text-neutral-900 sm:text-2xl dark:text-neutral-100">
               {t('discoverHeading', { city: city.name })}
             </h2>
+            {user && !user.isAnonymous && (
+              <Suspense fallback={null}>
+                <PricingLink city={city} />
+              </Suspense>
+            )}
           </header>
 
           <Suspense fallback={<CityPortalGridSkeleton />} key={city.id}>
@@ -86,5 +93,15 @@ export default async function CityPortalPage({ params }: Props) {
         </Suspense>
       </div>
     </div>
+  )
+}
+
+async function PricingLink({ city }: { city: { id: string; slug: string } }) {
+  const manager = await pricingAccess(city.id).catch(() => null)
+  if (!manager) return null
+  return (
+    <Link className="text-sm font-medium underline" href={{ pathname: `/cities/${city.slug}/tarifas` }}>
+      Administrar tarifas
+    </Link>
   )
 }

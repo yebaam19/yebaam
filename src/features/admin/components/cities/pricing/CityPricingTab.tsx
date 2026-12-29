@@ -1,0 +1,178 @@
+'use client'
+
+import { useState } from 'react'
+import type { Catalog } from './catalog'
+import { savePricing } from '@/features/admin/actions/city-pricing.actions'
+import { CatalogPreview } from './CatalogPreview'
+
+const control = 'mt-1 block w-full rounded-lg border-neutral-300 text-sm dark:border-neutral-600 dark:bg-neutral-900'
+const button = 'rounded-lg border border-neutral-300 px-3 py-2 text-sm font-medium disabled:opacity-40 dark:border-neutral-600'
+const grid = 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3'
+
+function field(label: string, value: string, change: (value: string) => void, numeric = false) {
+  return (
+    <label className="block text-sm">{label}
+      <input className={control} type={numeric ? 'number' : 'text'} min={numeric ? 0 : undefined}
+        step={numeric ? '0.01' : undefined} value={value}
+        onChange={event => {
+          if (!numeric || event.target.validity.valid) change(event.target.value)
+        }} />
+    </label>
+  )
+}
+
+function useRows<T>(initial: T[]) {
+  const [rows, setRows] = useState(initial)
+  function patch(index: number, changes: Partial<T>) {
+    setRows(current => current.map((row, i) => i === index ? { ...row, ...changes } : row))
+  }
+  function move(index: number, offset: number) {
+    const next = rows.slice()
+    next.splice(index + offset, 0, ...next.splice(index, 1))
+    setRows(next)
+  }
+  function controls(index: number) {
+    return (
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button className={button} disabled={!index} onClick={() => move(index, -1)}>Subir</button>
+        <button className={button} disabled={index === rows.length - 1} onClick={() => move(index, 1)}>Bajar</button>
+        <button className={button} onClick={() => setRows(rows.filter((_, i) => i !== index))}>Eliminar</button>
+      </div>
+    )
+  }
+  return { rows, patch, controls, add: (row: T) => setRows([...rows, row]) }
+}
+
+interface Props {
+  cityId: string
+  cityName: string
+  initial: { catalog: Catalog; revision: number }
+}
+
+export function CityPricingTab({ cityId, cityName, initial }: Props) {
+  const [saved, setSaved] = useState(initial)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const { plans, benefits, services } = initial.catalog
+  const [editing, setEditing] = useState(false)
+  const [title, setTitle] = useState(initial.catalog.title)
+  const tiers = useRows(plans)
+  const features = useRows(benefits)
+  const extras = useRows(services)
+  const catalog = { title, plans: tiers.rows, benefits: features.rows, services: extras.rows }
+  const dirty = title !== saved.catalog.title || tiers.rows !== saved.catalog.plans ||
+    features.rows !== saved.catalog.benefits || extras.rows !== saved.catalog.services
+
+  async function save() {
+    setSaving(true)
+    setError('')
+    try {
+      const result = await savePricing({ cityId, revision: saved.revision, catalog })
+      if ('error' in result) setError(result.error)
+      else setSaved({ revision: result.revision, catalog })
+    } catch {
+      setError('No se pudo confirmar el guardado. Comprueba tu conexión e inténtalo de nuevo.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <section className="space-y-6">
+      <header className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-neutral-100 p-4 dark:bg-neutral-800">
+        <div>
+          <h2 className="font-semibold">Tarifas de {cityName}</h2>
+          <p className="text-sm">Borrador privado. La publicación y la contratación estarán disponibles próximamente.</p>
+        </div>
+        <p role="status" className="text-sm">
+          {saving ? 'Guardando…' : dirty ? 'Cambios sin guardar' : saved.revision ? 'Borrador guardado' : 'Plantilla de ejemplo'}
+        </p>
+        <button className={button} disabled={saving || (!dirty && saved.revision > 0)} onClick={save}>
+          Guardar borrador
+        </button>
+        <button className="rounded-lg bg-primary-900 px-4 py-2 text-sm font-medium text-white" onClick={() => setEditing(!editing)}>
+          {editing ? 'Ver vista previa' : 'Editar tarifas'}
+        </button>
+      </header>
+      {error && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{error}</p>}
+      {!editing ? (
+        <CatalogPreview {...catalog} />
+      ) : (
+        <div className="space-y-4">
+          <h3 className="text-lg font-semibold">Planes</h3>
+          {tiers.rows.map((plan, i) => (
+            <details key={i} className="rounded-xl border border-neutral-300 p-4">
+              <summary className="cursor-pointer font-medium">{plan.name || 'Plan sin nombre'}</summary>
+              <div className={grid + ' mt-4'}>
+                {field('Nombre', plan.name, name => tiers.patch(i, { name }))}
+                {field('Descripción', plan.description, description => tiers.patch(i, { description }))}
+                {field('Distintivo', plan.badge, badge => tiers.patch(i, { badge }))}
+                {field('Precio mensual', plan.monthly, monthly => tiers.patch(i, { monthly }), true)}
+                {field('Precio anual', plan.annual, annual => tiers.patch(i, { annual }), true)}
+                {field('Moneda', plan.currency, currency => tiers.patch(i, { currency }))}
+                {field('Texto del botón', plan.action, action => tiers.patch(i, { action }))}
+              </div>
+            </details>
+          ))}
+          <h3 className="pt-4 text-lg font-semibold">Beneficios</h3>
+          {features.rows.map((row, i) => (
+            <fieldset key={row.id} className="border-t border-neutral-300 py-3">
+              <legend className="sr-only">{row.name}</legend>
+              {field('Beneficio', row.name, name => features.patch(i, { name }))}
+              <div className="mt-3 flex flex-wrap gap-5">
+                {tiers.rows.map((plan, j) => (
+                  <label key={j} className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked={row.included[j]} onChange={() => features.patch(i, {
+                      included: row.included.map((value, k) => k === j ? !value : value),
+                    })} />
+                    {plan.name || 'Plan ' + (j + 1)}
+                  </label>
+                ))}
+              </div>
+              {features.controls(i)}
+            </fieldset>
+          ))}
+          <button className={button} onClick={() => features.add({
+            id: crypto.randomUUID(), name: 'Nuevo beneficio', included: tiers.rows.map(() => false),
+          })}>Agregar beneficio</button>
+          <h3 className="pt-4 text-lg font-semibold">Servicios independientes</h3>
+          {field('Título de la sección', title, setTitle)}
+          {extras.rows.map((service, i) => (
+            <details key={service.id} className="rounded-xl border border-neutral-300 p-4">
+              <summary className="cursor-pointer font-medium">{service.name || 'Servicio sin nombre'}{!service.visible && ' · Oculto'}</summary>
+              <label className="my-4 flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={service.visible} onChange={() => extras.patch(i, { visible: !service.visible })} />
+                Mostrar en la vista previa
+              </label>
+              <div className={grid}>
+                {field('Nombre', service.name, name => extras.patch(i, { name }))}
+                {field('Público', service.audience, audience => extras.patch(i, { audience }))}
+                {field('Descripción', service.description, description => extras.patch(i, { description }))}
+                {field('Precio, moneda y modalidad', service.price, price => extras.patch(i, { price }))}
+                {field('Texto del botón', service.action, action => extras.patch(i, { action }))}
+                {service.id === 'education' && field('Botón para instituciones', service.institution ?? '',
+                  institution => extras.patch(i, { institution }))}
+                <label className="text-sm">Icono
+                  <select className={control} value={service.icon} onChange={event => extras.patch(i, { icon: event.target.value })}>
+                    <option value="education">Educación</option>
+                    <option value="business">Negocio</option>
+                    <option value="award">Insignia</option>
+                    <option value="ads">Publicidad</option>
+                  </select>
+                </label>
+                <label className="text-sm sm:col-span-2">Entregables (uno por línea)
+                  <textarea className={control} rows={3} value={service.items} onChange={event => extras.patch(i, { items: event.target.value })} />
+                </label>
+              </div>
+              {extras.controls(i)}
+            </details>
+          ))}
+          <button className={button} onClick={() => extras.add({
+            id: crypto.randomUUID(), name: 'Nuevo servicio', visible: true, audience: '', description: '',
+            items: '', price: 'Cotizar', action: 'Solicitar servicio', icon: 'business',
+          })}>Agregar servicio adicional</button>
+        </div>
+      )}
+    </section>
+  )
+}

@@ -1,0 +1,56 @@
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { expect, it, vi } from 'vitest'
+import { CityPricingTab } from './CityPricingTab'
+
+import { template } from './catalog'
+import { savePricing } from '@/features/admin/actions/city-pricing.actions'
+
+vi.mock('@/features/admin/actions/city-pricing.actions', () => ({ savePricing: vi.fn() }))
+
+const initial = { revision: 0, catalog: template }
+
+it('updates the annual preview without changing the template for another city', () => {
+  const { rerender } = render(<CityPricingTab initial={initial} cityId="city" key="a" cityName="Bogotá" />)
+  fireEvent.click(screen.getByText('Editar tarifas'))
+  fireEvent.change(screen.getAllByLabelText('Precio anual')[1], { target: { value: '0' } })
+  fireEvent.click(screen.getAllByLabelText('Mostrar en la vista previa')[1])
+  fireEvent.click(screen.getByText('Agregar servicio adicional'))
+  fireEvent.click(screen.getByText('Ver vista previa'))
+  expect(screen.queryByText('Autenticación de negocios')).toBeNull()
+  expect(screen.getByText('Nuevo servicio')).toBeVisible()
+  expect(screen.getAllByText('Gratis')).toHaveLength(1)
+  fireEvent.click(screen.getByText('Anual'))
+  expect(screen.getAllByText('Gratis')).toHaveLength(2)
+  expect(screen.getByText('Solicitar convenio institucional')).toBeDisabled()
+  rerender(<CityPricingTab initial={initial} cityId="city" key="b" cityName="Cali" />)
+  expect(screen.getByText('Autenticación de negocios')).toBeVisible()
+  expect(screen.queryByText('Nuevo servicio')).toBeNull()
+  fireEvent.click(screen.getByText('Anual'))
+  expect(screen.getAllByText('Gratis')).toHaveLength(1)
+})
+
+it('keeps plan assignments when benefits move', () => {
+  render(<CityPricingTab initial={initial} cityId="city" cityName="Cali" />)
+  fireEvent.click(screen.getByText('Editar tarifas'))
+  const row = within(screen.getByRole('group', { name: 'Ficha en el directorio' }))
+  fireEvent.click(row.getByLabelText('Básico'))
+  fireEvent.click(row.getByText('Subir'))
+  fireEvent.click(screen.getByText('Ver vista previa'))
+  const basic = within(screen.getAllByRole('article')[0])
+  expect(basic.getAllByRole('listitem')[0]).toHaveTextContent('Incluido: Ficha en el directorio')
+})
+
+it('saves once and preserves edits on a revision conflict', async () => {
+  vi.mocked(savePricing).mockResolvedValueOnce({ revision: 1 }).mockResolvedValueOnce({ error: 'Conflicto' })
+  render(<CityPricingTab initial={initial} cityId="city" cityName="Cali" />)
+  const save = screen.getByText('Guardar borrador')
+  fireEvent.click(save)
+  expect(await screen.findByText('Borrador guardado')).toBeVisible()
+  expect(save).toBeDisabled()
+  fireEvent.click(screen.getByText('Editar tarifas'))
+  fireEvent.change(screen.getByLabelText('Título de la sección'), { target: { value: 'Opciones' } })
+  fireEvent.click(save)
+  expect(await screen.findByRole('alert')).toHaveTextContent('Conflicto')
+  expect(savePricing).toHaveBeenLastCalledWith({ cityId: 'city', revision: 1, catalog: { ...template, title: 'Opciones' } })
+  expect(screen.getByDisplayValue('Opciones')).toBeVisible()
+})
