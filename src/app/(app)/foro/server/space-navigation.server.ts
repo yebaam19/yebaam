@@ -2,15 +2,21 @@ import 'server-only'
 import { getServerClient } from '@/utils/supabase/server'
 import type { ForoSpace, ForoForum } from '@/features/foro/types'
 import type { ForumRow } from './spaces.server'
+import { cfImageUrl } from '@/features/cities/server/cf'
 
-/**
- * Returns the public-facing URL of the resource that owns this forum space, so
- * forum pages can render a "Back to <owner>" breadcrumb. Currently wired for
- * communities; add other resource types here as their forum integrations land.
- */
 export async function getSpaceOwnerBackLink(
   space: ForoSpace,
-): Promise<{ href: string; label: string } | null> {
+): Promise<{ href: string; label: string; cover?: string } | null> {
+  if (space.ownerType === 'city') {
+    const client = await getServerClient()
+    const { data } = await client
+      .from('cities')
+      .select('slug, name, cover_cf_image_id')
+      .eq('id', space.ownerId)
+      .maybeSingle()
+    if (!data) return null
+    return { href: `/cities/${data.slug}`, label: data.name, cover: cfImageUrl(data.cover_cf_image_id) }
+  }
   if (space.ownerType === 'community') {
     const client = await getServerClient()
     const { data } = await client

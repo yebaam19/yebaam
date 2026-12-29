@@ -1,10 +1,9 @@
 import Link from 'next/link'
 import type { Route } from 'next'
-import { getTranslations } from 'next-intl/server'
-import { ChatBubbleLeftRightIcon } from '@/components/icons/heroicons-shim'
+import { useTranslations } from 'next-intl'
+import { ChevronRight, Landmark, MessagesSquare, Trophy, Users, Utensils } from 'lucide-react'
 import type { ForoCategory, ForoForum, ForoSpace } from '@/features/foro/types'
 import { formatRelativeDate } from '@/features/foro/utils/format'
-import { Badge } from '@/ui/Badge'
 import UserAvatar from './UserAvatar'
 
 interface Props {
@@ -12,160 +11,117 @@ interface Props {
   categories: ForoCategory[]
 }
 
-type ForumRowStrings = {
-  subforumsLabel: string
-  topicOne: string
-  topicOther: string
-  messageOne: string
-  messageOther: string
-  byAuthor: string
-  noMessages: string
+function categoryIcon(name: string) {
+  switch (name.trim().toLowerCase()) {
+    case 'gastronomía':
+    case 'gastronomia':
+      return Utensils
+    case 'política':
+    case 'politica':
+      return Landmark
+    case 'deportes':
+      return Trophy
+    case 'sociales':
+      return Users
+    default:
+      return MessagesSquare
+  }
 }
 
-function ForumRow({
-  space,
-  forum,
-  strings,
-}: {
-  space: ForoSpace
-  forum: ForoForum
-  strings: ForumRowStrings
-}) {
+function ForumRow({ base, forum }: { base: string; forum: ForoForum }) {
+  const t = useTranslations('foro.space')
+  const href = `${base}/${forum.slug}`
+  const { topicCount, postCount, lastPostAt, lastPostAuthor, lastTopicSlug, lastTopicTitle } = forum
+
   return (
-    <li className="grid grid-cols-12 items-start gap-3 px-4 py-4 transition-colors hover:bg-primary-50/40 sm:items-center sm:gap-4 dark:hover:bg-primary-900/10">
-      <div className="col-span-12 flex items-start gap-3 sm:col-span-6">
-        <span
-          aria-hidden
-          className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-100 text-primary-700 dark:bg-primary-900/40 dark:text-primary-300"
-        >
-          <ChatBubbleLeftRightIcon className="h-5 w-5" />
-        </span>
-        <div className="min-w-0">
+    <li className="group relative flex items-center gap-3 py-4 sm:gap-6">
+      <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center sm:gap-6">
+        <div className="min-w-0 flex-1 wrap-anywhere">
           <Link
-            href={`/foro/${space.slug}/${forum.slug}` as Route}
-            className="block truncate text-base font-semibold text-neutral-900 hover:text-primary-700 dark:text-neutral-100 dark:hover:text-primary-400"
+            href={href as Route}
+            className="font-semibold text-neutral-900 after:absolute after:inset-0 group-hover:text-primary-800 focus-visible:after:outline-2 focus-visible:after:outline-primary-700 dark:text-neutral-50 dark:group-hover:text-primary-300"
           >
             {forum.name}
           </Link>
           {forum.description && (
-            <p className="mt-0.5 line-clamp-2 text-sm text-neutral-500 dark:text-neutral-400">
+            <p className="mt-1 text-sm leading-relaxed text-neutral-600 dark:text-neutral-400">
               {forum.description}
             </p>
           )}
           {forum.subforums.length > 0 && (
-            <p className="mt-1.5 flex flex-wrap gap-x-2 gap-y-1 text-xs text-neutral-500">
-              <span className="font-medium text-neutral-600 dark:text-neutral-300">
-                {strings.subforumsLabel}
-              </span>
-              {forum.subforums.map((sf) => (
+            <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-sm">
+              {t('subforumsLabel')}
+              {forum.subforums.map((sub) => (
                 <Link
-                  key={sf.id}
-                  href={`/foro/${space.slug}/${sf.slug}` as Route}
-                  className="text-primary-700 hover:underline dark:text-primary-400"
+                  key={sub.id}
+                  href={`${base}/${sub.slug}` as Route}
+                  className="relative text-primary-800 hover:underline dark:text-primary-300"
                 >
-                  {sf.name}
+                  {sub.name}
                 </Link>
               ))}
             </p>
           )}
+          {(topicCount > 0 || postCount > 0) && (
+            <p className="mt-1 text-xs text-neutral-600 dark:text-neutral-400">
+              {topicCount} {t(topicCount === 1 ? 'topicOne' : 'topicOther')}
+              {' · '}{postCount} {t(postCount === 1 ? 'messageOne' : 'messageOther')}
+            </p>
+          )}
         </div>
-      </div>
-      <div className="col-span-6 flex items-center gap-3 text-xs sm:col-span-2 sm:flex-col sm:items-center sm:gap-0.5 sm:text-center">
-        <span className="font-semibold text-neutral-900 dark:text-neutral-100">
-          {forum.topicCount}
-        </span>
-        <span className="text-neutral-500 dark:text-neutral-400">
-          {forum.topicCount === 1 ? strings.topicOne : strings.topicOther}
-        </span>
-        <span className="mx-1 hidden sm:hidden">·</span>
-        <span className="font-semibold text-neutral-900 sm:mt-1 dark:text-neutral-100">
-          {forum.postCount}
-        </span>
-        <span className="text-neutral-500 dark:text-neutral-400">
-          {forum.postCount === 1 ? strings.messageOne : strings.messageOther}
-        </span>
-      </div>
-      <div className="col-span-12 sm:col-span-4 sm:text-right">
-        {forum.lastPostAt && forum.lastTopicTitle && forum.lastTopicSlug ? (
-          <div className="flex items-start gap-2 sm:justify-end">
-            {forum.lastPostAuthor && (
-              <UserAvatar
-                author={forum.lastPostAuthor}
-                className="h-8 w-8 shrink-0 sm:order-last"
-              />
-            )}
-            <div className="min-w-0 text-xs text-neutral-500 dark:text-neutral-400">
+        {lastPostAt && lastTopicTitle && lastTopicSlug && (
+          <div className="flex min-w-0 items-center gap-2 sm:w-2/5">
+            {lastPostAuthor && <UserAvatar author={lastPostAuthor} className="size-8 shrink-0" />}
+            <div className="min-w-0 text-xs text-neutral-600 dark:text-neutral-400">
               <Link
-                href={`/foro/${space.slug}/${forum.slug}/${forum.lastTopicSlug}` as Route}
-                className="block truncate font-medium text-neutral-800 hover:text-primary-700 dark:text-neutral-200 dark:hover:text-primary-400"
+                href={`${href}/${lastTopicSlug}` as Route}
+                className="relative block truncate text-sm font-medium text-neutral-800 hover:underline dark:text-neutral-200"
               >
-                {forum.lastTopicTitle}
+                {lastTopicTitle}
               </Link>
-              <div className="mt-0.5 truncate">
-                {forum.lastPostAuthor ? (
-                  <>
-                    {strings.byAuthor}{' '}
-                    <span className="font-medium text-neutral-700 dark:text-neutral-300">
-                      {forum.lastPostAuthor.displayName}
-                    </span>{' '}
-                    ·{' '}
-                  </>
-                ) : null}
-                {formatRelativeDate(forum.lastPostAt)}
-              </div>
+              <p className="truncate">
+                {lastPostAuthor && `${t('byAuthor')} ${lastPostAuthor.displayName} · `}
+                {formatRelativeDate(lastPostAt)}
+              </p>
             </div>
           </div>
-        ) : (
-          <Badge color="zinc">{strings.noMessages}</Badge>
         )}
       </div>
+      <ChevronRight aria-hidden size={18} className="pointer-events-none text-neutral-400 group-hover:text-primary-700" />
     </li>
   )
 }
 
-export default async function SpaceBoard({ space, categories }: Props) {
-  const t = await getTranslations('foro')
-  const strings: ForumRowStrings = {
-    subforumsLabel: t('space.subforumsLabel'),
-    topicOne: t('space.topicOne'),
-    topicOther: t('space.topicOther'),
-    messageOne: t('space.messageOne'),
-    messageOther: t('space.messageOther'),
-    byAuthor: t('space.byAuthor'),
-    noMessages: t('space.noMessages'),
-  }
-
-  if (categories.length === 0) {
-    return (
-      <div className="rounded-2xl border border-dashed border-neutral-300 bg-white p-10 text-center text-neutral-500 dark:border-neutral-700 dark:bg-neutral-900">
-        {t('space.emptyCategories')}
-      </div>
-    )
-  }
-
+export default function SpaceBoard({ space, categories }: Props) {
+  const t = useTranslations('foro.space')
   return (
-    <div className="space-y-4">
-      {categories.map((cat) => (
-        <section
-          key={cat.id}
-          className="overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm dark:border-neutral-800 dark:bg-neutral-900"
-        >
-          <header className="border-b border-neutral-200 bg-primary-600/10 px-4 py-2.5 dark:border-neutral-800 dark:bg-primary-900/20">
-            <h2 className="text-xs font-bold tracking-wide text-primary-800 uppercase dark:text-primary-300">
-              {cat.name}
-            </h2>
-          </header>
-          {cat.forums.length === 0 ? (
-            <p className="px-4 py-6 text-sm text-neutral-500">{t('space.emptyForums')}</p>
-          ) : (
-            <ul className="divide-y divide-neutral-100 dark:divide-neutral-800">
-              {cat.forums.map((forum) => (
-                <ForumRow key={forum.id} space={space} forum={forum} strings={strings} />
-              ))}
-            </ul>
-          )}
-        </section>
-      ))}
+    <div className="divide-y divide-neutral-200 rounded-2xl bg-white px-4 ring-1 ring-neutral-200 sm:px-6 dark:divide-neutral-800 dark:bg-neutral-900 dark:ring-neutral-800">
+      {categories.length === 0 && (
+        <p className="py-8 text-center text-sm text-neutral-600 dark:text-neutral-400">{t('emptyCategories')}</p>
+      )}
+      {categories.map(({ id, name, forums }) => {
+        const Icon = categoryIcon(name)
+        const single = forums.length === 1 && forums[0].name.trim().toLowerCase() === name.trim().toLowerCase()
+        return (
+          <section key={id} className="flex items-start gap-3 sm:gap-4">
+            <Icon aria-hidden size={21} className="mt-[18px] shrink-0 text-primary-800 dark:text-primary-300" />
+            <div className="min-w-0 flex-1">
+              <h2 className={single ? 'sr-only' : 'pt-4 text-sm font-semibold leading-6 wrap-anywhere text-primary-800 dark:text-primary-300'}>
+                {name}
+              </h2>
+              {forums.length === 0 ? (
+                <p className="pb-4 text-sm text-neutral-600 dark:text-neutral-400">{t('emptyForums')}</p>
+              ) : (
+                <ul className={single ? undefined : 'divide-y divide-neutral-100 [&>li:first-child]:pt-1 dark:divide-neutral-800'}>
+                  {forums.map((forum) => (
+                    <ForumRow key={forum.id} base={`/foro/${space.slug}`} forum={forum} />
+                  ))}
+                </ul>
+              )}
+            </div>
+          </section>
+        )
+      })}
     </div>
   )
 }

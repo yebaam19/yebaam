@@ -13,6 +13,8 @@
     "foros": "Forums"
   },
   "space": {
+    "viewCity": "View city",
+    "cityTitle": "Public forums in {name}",
     "manage": "Manage",
     "visibilityPrivate": "Private",
     "visibilitySecret": "Secret",
