@@ -11,9 +11,8 @@ const initial = { revision: 0, catalog: template }
 
 it('updates the annual preview without changing the template for another city', () => {
   const { rerender } = render(<CityPricingTab initial={initial} cityId="city" key="a" cityName="Bogotá" />)
-  fireEvent.click(screen.getByText('Editar tarifas'))
   fireEvent.change(screen.getAllByLabelText('Precio anual')[1], { target: { value: '0' } })
-  fireEvent.click(screen.getAllByLabelText('Mostrar en la vista previa')[1])
+  fireEvent.click(screen.getAllByLabelText('Mostrar en la vista previa y al publicar')[1])
   fireEvent.click(screen.getByText('Agregar servicio adicional'))
   const service = screen.getByText('Servicio sin nombre').closest('details')!
   fireEvent.change(within(service).getByLabelText('Nombre'), { target: { value: 'Nuevo servicio' } })
@@ -25,6 +24,7 @@ it('updates the annual preview without changing the template for another city', 
   expect(screen.getByText('Gratis')).toBeVisible()
   expect(screen.getByText('Solicitar convenio institucional')).toBeDisabled()
   rerender(<CityPricingTab initial={initial} cityId="city" key="b" cityName="Cali" />)
+  fireEvent.click(screen.getByText('Ver vista previa'))
   expect(screen.getByText('Autenticación de negocios')).toBeVisible()
   expect(screen.queryByText('Nuevo servicio')).toBeNull()
   fireEvent.click(screen.getByText('Anual'))
@@ -33,7 +33,6 @@ it('updates the annual preview without changing the template for another city', 
 
 it('keeps plan assignments when benefits move', () => {
   render(<CityPricingTab initial={initial} cityId="city" cityName="Cali" />)
-  fireEvent.click(screen.getByText('Editar tarifas'))
   for (const [index, name] of ['Primero', 'Segundo'].entries()) {
     fireEvent.click(screen.getByText('Agregar beneficio'))
     fireEvent.change(screen.getAllByLabelText('Beneficio')[index], { target: { value: name } })
@@ -54,7 +53,6 @@ it('saves once and preserves edits on a revision conflict', async () => {
   fireEvent.click(save)
   expect(await screen.findByText('Borrador guardado')).toBeVisible()
   expect(save).toBeDisabled()
-  fireEvent.click(screen.getByText('Editar tarifas'))
   fireEvent.change(screen.getByLabelText('Título de la sección'), { target: { value: 'Opciones' } })
   fireEvent.click(save)
   expect(await screen.findByRole('alert')).toHaveTextContent('Conflicto')
@@ -77,4 +75,15 @@ it('requires a saved revision and explicit confirmation before publishing', asyn
   } finally {
     confirm.mockRestore()
   }
+})
+
+it('opens in edit mode and previews only the configured frequency', () => {
+  render(<CityPricingTab initial={initial} cityId="city" cityName="Cali" />)
+  for (const select of screen.getAllByLabelText('Frecuencia disponible')) {
+    fireEvent.change(select, { target: { value: 'annual' } })
+  }
+  fireEvent.change(screen.getAllByLabelText('Etiqueta de ahorro anual')[0], { target: { value: 'Solo este año' } })
+  fireEvent.click(screen.getByText('Ver vista previa'))
+  expect(screen.queryByText('Mensual')).toBeNull()
+  expect(screen.getByText('Solo este año')).toBeVisible()
 })

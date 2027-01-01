@@ -16,7 +16,8 @@ function ServiceAction({ service, onRequest, institutional = false }: {
   return (
     <button type="button" disabled={!onRequest}
       className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg text-left font-semibold text-primary-800 hover:underline focus-visible:outline-primary-800 disabled:cursor-default disabled:opacity-60 dark:text-primary-300"
-      onClick={() => onRequest?.({ kind: institutional ? 'institution' : 'service', id: service.id, name: service.name })}>
+      onClick={() => onRequest?.({ kind: institutional ? 'institution' : 'service', id: service.id, name: service.name,
+        url: institutional ? service.institutionUrl : service.url })}>
       {institutional ? service.institution : service.action}
       <ArrowRight aria-hidden size={16} className="shrink-0" />
     </button>

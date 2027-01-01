@@ -111,7 +111,7 @@ async function PricingLink({ city }: { city: { id: string; slug: string } }) {
   if (!manager) return null
   return (
     <Link className="text-sm font-medium underline" href={{ pathname: `/cities/${city.slug}/tarifas` }}>
-      Administrar tarifas
+      Editar planes y servicios
     </Link>
   )
 }

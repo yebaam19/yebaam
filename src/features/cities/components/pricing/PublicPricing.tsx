@@ -72,7 +72,14 @@ export function PublicPricing(props: Props) {
           </h2>
           <ButtonClose plain aria-label="Cerrar" disabled={sending} onClick={() => dialog.current?.close()} />
         </div>
-        {!props.demo && !props.registered ? (
+        {!props.demo && offer?.url ? (
+          <div className="space-y-4">
+            <p>Vas a salir de YEBAAM. Verifica el destino antes de compartir datos o realizar un pago.</p>
+            <p className="font-semibold [overflow-wrap:anywhere]">{new URL(offer.url).host}</p>
+            <a className="inline-block rounded-lg bg-primary-900 px-4 py-2 text-white" href={offer.url}
+              target="_blank" rel="noopener noreferrer">Continuar al sitio externo</a>
+          </div>
+        ) : !props.demo && !props.registered ? (
           <Link href={{ pathname: '/login', query: { redirect: path } }} className="underline">Inicia sesión para enviar tu solicitud</Link>
         ) : sent ? (
           <div role="status">

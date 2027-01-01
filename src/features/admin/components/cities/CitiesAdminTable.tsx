@@ -102,6 +102,11 @@ function Row({
           <div className="min-w-0">
             <div className="truncate font-medium text-neutral-900 dark:text-neutral-100">{city.name}</div>
             <div className="text-xs text-neutral-500">/{city.slug}</div>
+            <Link href={{ pathname: `/admin/ciudades/${city.slug}`, query: { tab: 'pricing' } }}
+              aria-label={`Editar planes y servicios de ${city.name}`}
+              className="inline-block py-1 text-xs font-medium text-primary-800 underline dark:text-primary-300">
+              Planes y servicios
+            </Link>
           </div>
         </div>
       </td>

@@ -13,7 +13,12 @@ const inputSchema = z.object({
 export async function savePricing(input: unknown): Promise<{ revision: number } | { error: string }> {
   const parsed = inputSchema.safeParse(input)
   if (!parsed.success) {
-    const field = parsed.error.issues[0].path.join('.')
+    const path = parsed.error.issues[0].path
+    if (String(path.at(-1)).toLowerCase().endsWith('url')) {
+      const item = path[1] === 'plans' ? 'plan' : 'servicio'
+      return { error: `Revisa los enlaces del ${item} ${Number(path[2]) + 1}. Usa https:// sin credenciales o deja el campo vacío.` }
+    }
+    const field = path.join('.')
     return { error: 'Revisa los campos obligatorios, precios y monedas de tres letras (' + field + ').' }
   }
   const { cityId, revision, catalog } = parsed.data

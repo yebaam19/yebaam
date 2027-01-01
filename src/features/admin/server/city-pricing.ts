@@ -7,6 +7,10 @@ import { template } from '../components/cities/pricing/catalog'
 
 const text = z.string().max(500)
 const required = text.regex(/\S/)
+const link = z.union([z.literal(''), z.url({ protocol: /^https$/ }).max(2048).refine(value => {
+  const url = URL.parse(value)
+  return !!url && !url.username && !url.password
+})]).optional()
 const amount = z.union([z.literal(''), z.string().regex(/^\d{1,12}(\.\d{1,2})?$/)])
 const unique = (rows: { id: string }[]) => new Set(rows.map(row => row.id)).size === rows.length
 
@@ -14,6 +18,8 @@ export const pricingSchema = z.object({
   title: required,
   plans: z.array(z.object({
     name: required, description: text, monthly: amount, annual: amount,
+    frequency: z.enum(['monthly', 'annual', 'both']).optional(), annualBadge: text.optional(),
+    monthlyUrl: link, annualUrl: link,
     badge: text, currency: z.union([z.literal(''), z.string().regex(/^[A-Za-z]{3}$/)]), action: required,
   }).refine(plan => (!plan.monthly && !plan.annual) || !!plan.currency, { path: ['currency'] })).length(4),
   benefits: z.array(z.object({
@@ -21,7 +27,7 @@ export const pricingSchema = z.object({
   })).max(100).refine(unique),
   services: z.array(z.object({
     id: required, name: required, audience: text, description: text, items: z.string().max(3000),
-    action: required, institution: text.optional(), price: text.trim(), visible: z.boolean(),
+    url: link, institutionUrl: link, action: required, institution: text.optional(), price: text.trim(), visible: z.boolean(),
     icon: z.enum(['education', 'award', 'business', 'ads']),
   })).max(100).refine(unique),
 })

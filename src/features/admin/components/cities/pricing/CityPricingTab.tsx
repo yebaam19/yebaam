@@ -56,7 +56,7 @@ export function CityPricingTab({ cityId, cityName, initial, publishedRevision = 
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const { plans, benefits, services } = initial.catalog
-  const [editing, setEditing] = useState(false)
+  const [editing, setEditing] = useState(true)
   const [title, setTitle] = useState(initial.catalog.title)
   const tiers = useRows(plans)
   const features = useRows(benefits)
@@ -103,7 +103,7 @@ export function CityPricingTab({ cityId, cityName, initial, publishedRevision = 
     <section className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-neutral-100 p-4 dark:bg-neutral-800">
         <div>
-          <h2 className="font-semibold">Tarifas de {cityName}</h2>
+          <h2 className="font-semibold">Planes y servicios de {cityName}</h2>
           <p className="text-sm">{published ? 'Versión pública ' + published : 'Sin publicar'}. Guardar el borrador no cambia lo que ven los visitantes.</p>
         </div>
         <p role="status" className="text-sm">
@@ -135,6 +135,7 @@ export function CityPricingTab({ cityId, cityName, initial, publishedRevision = 
           <p className="text-sm text-neutral-600 dark:text-neutral-300">
             Deja los precios en blanco si aún no están definidos. Escribe 0 solo para indicar que un plan es gratis.
           </p>
+          <p className="text-sm">Usa enlaces HTTPS para pagos o formularios externos. Deja el enlace vacío para recibir solicitudes en el portal.</p>
           {tiers.rows.map((plan, i) => (
             <details key={i} className="rounded-xl border border-neutral-300 p-4">
               <summary className="cursor-pointer font-medium">{plan.name || 'Plan sin nombre'}</summary>
@@ -142,6 +143,19 @@ export function CityPricingTab({ cityId, cityName, initial, publishedRevision = 
                 {field('Nombre', plan.name, name => tiers.patch(i, { name }))}
                 {field('Descripción', plan.description, description => tiers.patch(i, { description }))}
                 {field('Distintivo', plan.badge, badge => tiers.patch(i, { badge }))}
+                <label className="text-sm">Frecuencia disponible
+                  <select className={control} value={plan.frequency ?? 'both'} onChange={event => {
+                    const value = event.target.value
+                    if (value === 'monthly' || value === 'annual' || value === 'both') tiers.patch(i, { frequency: value })
+                  }}>
+                    <option value="both">Mensual y anual</option>
+                    <option value="monthly">Solo mensual</option>
+                    <option value="annual">Solo anual</option>
+                  </select>
+                </label>
+                {field('Etiqueta de ahorro anual', plan.annualBadge ?? '', annualBadge => tiers.patch(i, { annualBadge }))}
+                {field('Enlace mensual', plan.monthlyUrl ?? '', monthlyUrl => tiers.patch(i, { monthlyUrl }))}
+                {field('Enlace anual', plan.annualUrl ?? '', annualUrl => tiers.patch(i, { annualUrl }))}
                 {field('Precio mensual', plan.monthly, monthly => tiers.patch(i, { monthly }), true)}
                 {field('Precio anual', plan.annual, annual => tiers.patch(i, { annual }), true)}
                 {field('Moneda (código de tres letras)', plan.currency, currency => tiers.patch(i, { currency }))}
@@ -177,7 +191,7 @@ export function CityPricingTab({ cityId, cityName, initial, publishedRevision = 
               <summary className="cursor-pointer font-medium">{service.name || 'Servicio sin nombre'}{!service.visible && ' · Oculto'}</summary>
               <label className="my-4 flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={service.visible} onChange={() => extras.patch(i, { visible: !service.visible })} />
-                Mostrar en la vista previa
+                Mostrar en la vista previa y al publicar
               </label>
               <div className={grid}>
                 {field('Nombre', service.name, name => extras.patch(i, { name }))}
@@ -185,6 +199,9 @@ export function CityPricingTab({ cityId, cityName, initial, publishedRevision = 
                 {field('Descripción', service.description, description => extras.patch(i, { description }))}
                 {field('Precio, moneda y modalidad', service.price, price => extras.patch(i, { price }))}
                 {field('Texto del botón', service.action, action => extras.patch(i, { action }))}
+                {field('Enlace del servicio', service.url ?? '', url => extras.patch(i, { url }))}
+                {service.id === 'education' && field('Enlace institucional', service.institutionUrl ?? '',
+                  institutionUrl => extras.patch(i, { institutionUrl }))}
                 {service.id === 'education' && field('Botón para instituciones', service.institution ?? '',
                   institution => extras.patch(i, { institution }))}
                 <label className="text-sm">Icono

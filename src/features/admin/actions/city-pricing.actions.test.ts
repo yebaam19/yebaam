@@ -92,3 +92,15 @@ it('allows unpriced drafts but validates explicit prices and requires their curr
   expect(await savePricing({ ...input, catalog: { ...template, plans: priced } })).toEqual({ revision: 1 })
   expect(query.insert).toHaveBeenCalledWith({ city_id: cityId, catalog: { ...template, plans: priced } })
 })
+
+it('validates destinations and preserves the configured plan links', async () => {
+  const withLink = (annualUrl: string) => ({ ...template, plans: template.plans.map(plan => ({ ...plan, annualUrl })) })
+  for (const value of ['invalid', 'javascript:alert(1)', 'http://example.org', 'https://user@example.org']) {
+    expect(await savePricing({ ...input, catalog: withLink(value) })).toHaveProperty('error')
+  }
+  expect(from).not.toHaveBeenCalled()
+  const catalog = withLink('https://example.org/annual')
+  result.mockResolvedValueOnce({ data: { revision: 1 } })
+  expect(await savePricing({ ...input, catalog })).toEqual({ revision: 1 })
+  expect(query.insert).toHaveBeenCalledWith({ city_id: cityId, catalog })
+})

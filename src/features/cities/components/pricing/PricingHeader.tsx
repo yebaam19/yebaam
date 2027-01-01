@@ -24,7 +24,7 @@ export function PricingHeader({ city, cover }: Props) {
           {city ? 'Planes y servicios de ' + city.name : 'Planes y servicios por ciudad'}
         </h1>
         <p className="max-w-xl text-sm leading-relaxed text-white/95">
-          {city ? 'Solicita información al equipo local sin activar una suscripción.'
+          {city ? 'Consulta las opciones y modalidades de cada plan o servicio.'
             : 'Los nombres de los planes son ejemplos. Puedes explorar los formularios sin enviar solicitudes.'}
         </p>
       </header>

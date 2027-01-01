@@ -43,3 +43,20 @@ it('does not advertise prices or a free tier in the demo', () => {
   expect(comparison).not.toHaveTextContent(/Gratis|\bCOP\b|\d|Por definir/i)
   expect(screen.queryByText('Cotizar')).toBeNull()
 })
+
+it('shows the annual destination and keeps institutional links separate from individual requests', () => {
+  const plans = template.plans.map(plan => ({ ...plan, annualUrl: 'https://example.org/year', annualBadge: 'Anual especial' }))
+  const services = template.services.map(service => ({ ...service, institutionUrl: 'https://example.org/school' }))
+  const { container } = render(<PublicPricing cityId="city" slug="cali" registered revision={1}
+    catalog={{ ...template, plans, services }} />)
+  const dialog = container.querySelector('dialog')!
+  dialog.showModal = () => { dialog.open = true }
+  fireEvent.click(screen.getByText('Anual'))
+  expect(screen.getAllByText('Anual especial')).toHaveLength(4)
+  fireEvent.click(screen.getByLabelText('Elegir plan Básico'))
+  expect(screen.getByText('Continuar al sitio externo')).toHaveAttribute('href', 'https://example.org/year')
+  fireEvent.click(screen.getByText('Solicitar convenio institucional'))
+  expect(screen.getByText('Continuar al sitio externo')).toHaveAttribute('href', 'https://example.org/school')
+  fireEvent.click(screen.getByText('Verificar estudios'))
+  expect(screen.getByLabelText('Correo de contacto')).toBeEnabled()
+})

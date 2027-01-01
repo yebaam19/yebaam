@@ -32,13 +32,18 @@ export const services = [
   },
 ].map(service => ({ ...service, visible: true, price: '', icon: service.id }))
 
-export type Plan = typeof plans[number]
-export type Service = typeof services[number]
+export type Plan = typeof plans[number] & {
+  frequency?: 'monthly' | 'annual' | 'both'
+  annualBadge?: string
+  monthlyUrl?: string
+  annualUrl?: string
+}
+export type Service = typeof services[number] & { url?: string; institutionUrl?: string }
 
 export const template = { title: 'Servicios adicionales y verificaciones', plans, benefits, services }
-export type Catalog = typeof template
+export type Catalog = { title: string; plans: Plan[]; benefits: Benefit[]; services: Service[] }
 
-export type Offer = { kind: 'monthly' | 'annual' | 'service' | 'institution'; id: string; name: string }
+export type Offer = { kind: 'monthly' | 'annual' | 'service' | 'institution'; id: string; name: string; url?: string }
 export const offerLabels = {
   monthly: 'Plan mensual', annual: 'Plan anual', service: 'Servicio', institution: 'Convenio institucional',
 }
